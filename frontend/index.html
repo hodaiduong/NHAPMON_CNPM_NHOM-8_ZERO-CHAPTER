@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZeroChapter — Thư viện truyện</title>
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem("zerochapter_tv2_theme") === "cosmic") {
+          document.documentElement.setAttribute("data-theme", "cosmic");
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./reader.css" />
+</head>
+<body>
+  <div class="page-container">
+    <header class="top-nav">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="./index.html">Thư viện</a>
+        <span>/</span>
+        <span class="bc-current">Danh sách truyện</span>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="./reader.html?comic=TR001" class="nav-chip">Trang đọc</a>
+        <button type="button" id="themeToggleBtn" class="nav-chip" title="Đổi chế độ sáng/tối">
+          🌙 Tối
+        </button>
+      </div>
+    </header>
+
+    <section class="card" aria-label="Bộ lọc thư viện">
+      <div class="library-head">
+        <h1 class="library-title">Thư viện truyện</h1>
+        <span class="library-count" id="libraryCount">6 truyện</span>
+      </div>
+
+      <form class="filter-form" id="filterForm">
+        <div class="filter-field">
+          <label for="searchInput">Tên truyện, tác giả hoặc mã truyện</label>
+          <input type="text" id="searchInput" class="filter-control" placeholder="Nhập từ khóa..." />
+        </div>
+
+        <div class="filter-field">
+          <label for="genreSelect">Thể loại</label>
+          <select id="genreSelect" class="filter-control">
+            <option value="">Tất cả thể loại</option>
+            <option value="Phiêu lưu">Phiêu lưu</option>
+            <option value="Giả tưởng">Giả tưởng</option>
+            <option value="Trinh thám">Trinh thám</option>
+          </select>
+        </div>
+
+        <button type="submit" id="searchBtn" class="btn-primary">Tìm kiếm</button>
+        <button type="button" id="resetBtn" class="btn-outline">Đặt lại</button>
+      </form>
+    </section>
+
+    <section class="cover-grid" id="coverGrid" aria-label="Danh sách bìa truyện"></section>
+  </div>
+
+  <script src="./reader.js"></script>
+</body>
+</html>

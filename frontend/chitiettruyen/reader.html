@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<<<<<<< HEAD:frontend/reader.html
+  <title>ZeroChapter — Chi tiết &amp; Đọc truyện</title>
+  <link rel="stylesheet" href="./reader.css" />
+=======
   <title>ZeroChapter — Đọc truyện &amp; Chi tiết (TV2)</title>
   <link rel="stylesheet" href="reader.css" />
   <link rel="icon" href="../giaodien/logo.svg">
@@ -10,10 +14,26 @@
   <link rel="stylesheet" href="../giaodien/brand.css">
   <script src="../giaodien/appearance.js"></script>
   <script src="../giaodien/samples.js"></script>
+>>>>>>> origin/main:frontend/chitiettruyen/reader.html
 </head>
 <body>
   <div class="page-container">
+    <!-- Thanh điều hướng trên -->
     <header class="top-nav">
+<<<<<<< HEAD:frontend/reader.html
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a id="libraryLink" href="./index.html">Thư viện</a>
+        <span class="bc-sep">/</span>
+        <span class="bc-current" id="bcComicTitle">Truyện mẫu 01</span>
+      </nav>
+
+      <div class="nav-actions">
+        <a id="libraryBtn" href="./index.html" class="nav-chip">Thư viện</a>
+        <select id="comicSelect" class="comic-select" aria-label="Chọn truyện"></select>
+        <button type="button" id="themeToggleBtn" class="nav-chip theme-btn" title="Đổi chế độ sáng/tối">
+          🌙 Tối
+        </button>
+=======
       <div class="nav-links">
         <a class="brand zc-logo" href="../giaodien/index.html"><img src="../giaodien/logo.png" alt="ZeroChapter"></a>
         <a href="../giaodien/index.html" class="nav-link">Kho truyện</a>
@@ -25,95 +45,88 @@
         <label for="comicSelect">Truyện:</label>
         <select id="comicSelect"></select>
         <button type="button" id="toggleImportBtn" class="nav-btn">Nạp JSON</button>
+>>>>>>> origin/main:frontend/chitiettruyen/reader.html
       </div>
     </header>
 
-    <!-- Khung nạp JSON tùy chọn khi test -->
-    <section id="importDataCard" class="card-box import-box hidden">
-      <h2>Nạp dữ liệu JSON để test</h2>
-      <p class="muted-text">
-        Chọn file <code>.json</code> hoặc dán mảng truyện JSON vào bên dưới rồi bấm <strong>Áp dụng</strong>.
-      </p>
-      <div class="import-row">
-        <input type="file" id="jsonFileInput" accept=".json,application/json" />
-        <button type="button" id="resetSampleBtn" class="btn-outline">Khôi phục mẫu test</button>
-      </div>
-      <textarea
-        id="jsonTextInput"
-        rows="5"
-        class="json-textarea"
-        placeholder='[{"id":"test-01","code":"TEST01","title":"Truyện test","author":"Tác giả","genre":"Phiêu lưu","status":"Đang tiến hành","description":"Mô tả","chapters":[{"id":"c1","title":"Chương 1","pages":["Trang 1"]}]}]'
-      ></textarea>
-      <div class="import-actions">
-        <button type="button" id="applyJsonBtn" class="btn-forest">Áp dụng</button>
-        <button type="button" id="closeImportBtn" class="btn-outline">Đóng</button>
-        <span id="importErrorMsg" class="error-text" role="alert"></span>
-      </div>
-    </section>
-
-    <!-- Thông báo lỗi khi truyện hoặc chương không tồn tại -->
-    <section id="errorCard" class="card-box error-box hidden" role="alert">
-      <h2 id="errorTitle">Không tìm thấy nội dung</h2>
-      <p id="errorDesc">Truyện hoặc chương bạn yêu cầu không tồn tại.</p>
-      <button type="button" id="recoverBtn" class="btn-forest">Về chương 1</button>
-    </section>
-
-    <!-- GIAO DIỆN ĐỌC TRUYỆN (MỞ MẶC ĐỊNH KHI TEST) -->
-    <section id="readerView" aria-label="Giao diện đọc truyện">
-      <div class="reader-head-card">
-        <div>
-          <p id="readerComicSub" class="muted-text"></p>
-          <h1 id="readerChapterHeading" class="reader-title"></h1>
-        </div>
-        <select id="chapterSelect" class="chapter-select" aria-label="Chọn chương"></select>
+    <!-- Khung Hero 2 cột: Bìa bên trái · Nội dung bên phải -->
+    <section class="card hero-card" id="detailSection" aria-label="Thông tin truyện">
+      <div class="hero-cover-wrap">
+        <span class="status-badge" id="comicStatusBadge">Đang tiến hành</span>
+        <div class="cover-tile" id="comicCover">Truyện mẫu 01</div>
       </div>
 
-      <div class="pager-bar">
-        <button type="button" id="prevChapterTop" class="btn-outline">← Chương trước</button>
-        <span id="chapterIndicatorTop" class="indicator-text"></span>
-        <button type="button" id="nextChapterTop" class="btn-forest">Chương sau →</button>
-      </div>
+      <div class="hero-body">
+        <h1 class="comic-title" id="comicTitle">Truyện mẫu 01</h1>
 
-      <article id="chapterPagesBox" class="pages-box"></article>
+        <ul class="meta-list">
+          <li><span class="meta-icon">✍️</span><strong>Tác giả:</strong> <span id="comicAuthor"></span></li>
+          <li><span class="meta-icon">🏷️</span><strong>Thể loại:</strong> <span class="genre-tags" id="comicGenres"></span></li>
+          <li><span class="meta-icon">📌</span><strong>Trạng thái:</strong> <span id="comicStatus"></span></li>
+        </ul>
 
-      <div class="pager-bar">
-        <button type="button" id="prevChapterBottom" class="btn-outline">← Chương trước</button>
-        <span id="chapterIndicatorBottom" class="indicator-text"></span>
-        <button type="button" id="nextChapterBottom" class="btn-forest">Chương sau →</button>
-      </div>
-    </section>
-
-    <!-- TRANG CHI TIẾT TRUYỆN -->
-    <main id="detailView" class="hidden">
-      <h1 class="main-title">Chi tiết truyện</h1>
-
-      <section class="detail-card" aria-label="Thông tin truyện">
-        <div id="coverBox" class="cover-tile">TEST</div>
-
-        <div class="detail-body">
-          <h2 id="comicTitle" class="comic-title">Tên truyện</h2>
-          <p class="meta-line"><strong>Tác giả:</strong> <span id="comicAuthor">—</span></p>
-          <p class="meta-line"><strong>Thể loại:</strong> <span id="comicGenre" class="genre-text">—</span></p>
-          <p class="meta-line"><strong>Trạng thái:</strong> <span id="comicStatus">—</span></p>
-          <p id="comicDesc" class="comic-desc"></p>
-
-          <div class="action-row">
-            <button type="button" id="readFirstBtn" class="btn-forest">Đọc chương đầu</button>
-            <button type="button" id="readLatestBtn" class="btn-outline">Đọc chương mới nhất</button>
+        <div class="stat-row">
+          <div class="stat-item">
+            <span class="stat-num" id="statChapters">0</span>
+            <span class="stat-label">Chương</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-num" id="statViews">0</span>
+            <span class="stat-label">Lượt đọc</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-num" id="statRating">5.0</span>
+            <span class="stat-label">Đánh giá</span>
           </div>
         </div>
-      </section>
 
-      <section class="chapters-card" aria-label="Danh sách chương">
-        <div class="chapters-header">
-          <h2>Danh sách chương</h2>
-          <span id="chapterCountLabel" class="muted-text">0 chương</span>
+        <p class="comic-desc" id="comicDesc"></p>
+
+        <div class="action-row">
+          <button type="button" id="readFirstBtn" class="btn-primary btn-lg">Đọc chương đầu</button>
+          <button type="button" id="readLatestBtn" class="btn-outline btn-lg">Đọc chương mới nhất</button>
         </div>
-        <ul id="chapterList" class="chapter-list"></ul>
-      </section>
-    </main>
+      </div>
+    </section>
+
+    <!-- Danh sách chương -->
+    <section class="card section-card" id="chaptersSection" aria-label="Danh sách chương">
+      <div class="chapters-header">
+        <h2 class="section-title">Danh sách chương</h2>
+        <span class="muted" id="chapterCountLabel">0 chương</span>
+      </div>
+
+      <ul class="chapter-list" id="chapterList"></ul>
+    </section>
+
+    <!-- Khung đọc chương -->
+    <section class="card hidden" id="readerSection" aria-label="Nội dung chương">
+      <div class="reader-heading">
+        <p class="reader-story-name" id="readerStoryName"></p>
+        <h2 class="reader-chapter-title" id="readerChapterTitle"></h2>
+        <p class="reader-meta" id="readerMeta"></p>
+      </div>
+
+      <div class="reader-nav-bar">
+        <button type="button" id="prevChapterBtn" class="btn-outline pager-btn">← Chương trước</button>
+        <select id="chapterSelect" class="chapter-select-visible" aria-label="Chọn chương"></select>
+        <button type="button" id="nextChapterBtn" class="btn-outline pager-btn">Chương sau →</button>
+      </div>
+
+      <div class="pages-box" id="pagesBox">
+        <div class="page-panel">
+          <p class="page-panel-text" id="chapterContent"></p>
+        </div>
+      </div>
+
+      <div class="reader-nav-bar reader-nav-bottom">
+        <button type="button" id="prevChapterBottomBtn" class="btn-outline pager-btn">← Chương trước</button>
+        <button type="button" id="backToDetailBtn" class="btn-primary chapter-menu-btn">Danh sách chương</button>
+        <button type="button" id="nextChapterBottomBtn" class="btn-outline pager-btn">Chương sau →</button>
+      </div>
+    </section>
   </div>
 
-  <script src="reader.js"></script>
+  <script src="./reader.js"></script>
 </body>
 </html>
