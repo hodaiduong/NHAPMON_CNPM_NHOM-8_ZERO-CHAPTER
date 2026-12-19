@@ -13,17 +13,19 @@ app.use(express.static(path.join(__dirname, 'public')));
 // 1. KHO DỮ LIỆU MẪU (IN-MEMORY DATABASE)
 // ==========================================
 let GENRES = [
-  { id: 'tien-hiep', name: 'Tiên Hiệp' },
-  { id: 'huyen-huyen', name: 'Huyền Huyễn' },
-  { id: 'do-thi', name: 'Đô Thị' },
-  { id: 'kiem-hiep', name: 'Kiếm Hiệp' },
-  { id: 'trinh-tham', name: 'Trinh Thám' },
-  { id: 'ngon-tinh', name: 'Ngôn Tình' }
+  { id: 1, name: 'Tiên Hiệp' },
+  { id: 2, name: 'Huyền Huyễn' },
+  { id: 3, name: 'Đô Thị' },
+  { id: 4, name: 'Kiếm Hiệp' },
+  { id: 5, name: 'Trinh Thám' },
+  { id: 6, name: 'Ngôn Tình' }
 ];
 
 let AUTHORS = [
   { id: 1, name: 'Vong Ngữ' },
-  { id: 2, name: 'Thiên Tằm Thổ Đậu' }
+  { id: 2, name: 'Thiên Tằm Thổ Đậu' },
+  { id: 3, name: 'Mây Xanh' },
+  { id: 4, name: 'Bút Mực Đêm' }
 ];
 
 let TRANSLATION_TEAMS = [
@@ -31,7 +33,7 @@ let TRANSLATION_TEAMS = [
   { id: 2, name: 'Nhóm dịch Sách Ảo' }
 ];
 let nextGenreId = 7;
-let nextAuthorId = 3;
+let nextAuthorId = 5;
 let nextTeamId = 3;
 
 let stories = [
@@ -39,31 +41,65 @@ let stories = [
     id: 1,
     title: 'Phàm Nhân Tu Tiên',
     author: 'Vong Ngữ',
-    description: 'Một thiếu niên bình thường ở sơn thôn gia nhập giang hồ tiểu môn phái, từng bước bước lên con đường tu tiên.',
-    genres: ['tien-hiep', 'huyen-huyen'],
+    description: 'Một thiếu niên bình thường ở một ngôi thôn nhỏ gia nhập Tiểu Môn phái, từng bước bước lên con đường tu tiên.',
+    genres: [1, 2],
     cover: '',
-    status: 'ongoing',
+    status: 'DANG_TIEN_HANH',
     labels: ['Hot'],
     authorId: 1,
     teamId: 1,
     hidden: false,
     format: 'text',
-    updatedAt: new Date().toISOString()
+    createdAt: '2026-01-01T08:00:00+07:00',
+    updatedAt: '2026-01-03T10:00:00+07:00'
   },
   {
     id: 2,
     title: 'Đấu Phá Thương Khung',
     author: 'Thiên Tằm Thổ Đậu',
-    description: 'Thế giới đấu khí không có ma pháp hoa lệ, chỉ có đấu khí phồn thịnh đến đỉnh phong.',
-    genres: ['huyen-huyen'],
+    description: 'Trong thế giới đấu khí hùng mạnh, thiên tài sa sút Tiêu Viêm tìm lại niềm tin và ý chí để đột phá giới hạn.',
+    genres: [2],
     cover: '',
-    status: 'completed',
+    status: 'HOAN_THANH',
     labels: ['Full'],
     authorId: 2,
     teamId: 1,
     hidden: false,
     format: 'text',
-    updatedAt: new Date().toISOString()
+    createdAt: '2026-01-01T08:00:00+07:00',
+    updatedAt: '2026-01-03T10:00:00+07:00'
+  },
+  {
+    id: 3,
+    title: 'Lời Hẹn Dưới Trời Sao',
+    author: 'Mây Xanh',
+    description: 'Trên cao nguyên ven biển, hai người bạn cũ cùng khám phá bí mật của ngôi đền cổ và lời hứa đã được giữ suốt mười năm.',
+    genres: [6, 3],
+    cover: '',
+    status: 'DANG_TIEN_HANH',
+    labels: ['Mới'],
+    authorId: 3,
+    teamId: 2,
+    hidden: false,
+    format: 'text',
+    createdAt: '2026-01-01T08:00:00+07:00',
+    updatedAt: '2026-01-03T10:00:00+07:00'
+  },
+  {
+    id: 4,
+    title: 'Mật Mã Hòn Đảo',
+    author: 'Bút Mực Đêm',
+    description: 'Sau một chuyến du thuyền bất ngờ, nhà báo Lan An phát hiện hòn đảo bị bỏ hoang đang che giấu một âm mưu tội ác.',
+    genres: [5, 3],
+    cover: '',
+    status: 'DANG_TIEN_HANH',
+    labels: ['Hot'],
+    authorId: 4,
+    teamId: 1,
+    hidden: false,
+    format: 'text',
+    createdAt: '2026-01-01T08:00:00+07:00',
+    updatedAt: '2026-01-03T10:00:00+07:00'
   }
 ];
 
@@ -72,39 +108,65 @@ let chapters = [
     id: 101,
     storyId: 1,
     chapterNumber: 1,
-    title: 'Sơn biên tiểu thôn',
-    content: 'Nhị Lăng Tử đứng trên sườn đồi nhìn về phía trấn Thanh Ngưu...'
+    title: 'Cậu bé núi rừng',
+    content: 'Buổi sáng sương phủ trắng đường núi, Hàn Lập nắm chặt túi gạo mỏng manh bước theo cha đến trấn Thanh Ngưu. Cậu biết nhà mình nghèo, biết cậu phải học giỏi hơn người khác và biết con đường tu tiên sẽ không dành cho kẻ thiếu quyết tâm.'
   },
   {
     id: 102,
     storyId: 1,
     chapterNumber: 2,
     title: 'Thất Huyền Môn',
-    content: 'Hàn Lập chính thức bước chân vào ngưỡng cửa giang hồ...'
+    content: 'Khi cánh cửa Thất Huyền Môn mở ra, Hàn Lập không dám ngẩng đầu nhìn những bậc tiền bối áo xanh đứng hai bên. Chỉ một câu nhắc nhở ngắn gọn về sự kiên trì khiến bàn tay cậu siết chặt dây đeo túi đồ. Từ hôm nay, con đường tu tiên của cậu bắt đầu.'
   },
   {
     id: 103,
     storyId: 2,
     chapterNumber: 1,
-    title: 'Vẫn lạc thiên tài',
-    content: 'Đấu Chi Khí, ba đoạn! Nhìn dòng chữ trên bia đá, Tiêu Viêm khẽ thở dài...'
+    title: 'Vẫn Lạc Thiên Tài',
+    content: 'Trên bia kiểm tra cạnh quảng trường, ba chữ “Đấu Chi Khí, tam đoạn” ánh lên trong im lặng. Tiêu Viêm nắm chặt nắm tay, cúi đầu chịu lấy ánh mắt thương hại của mọi người. Nhưng phía sau ánh mắt thất vọng, cậu đã âm thầm nhặt lại lòng kiêu hãnh và quyết định luyện lại từ đầu.'
+  },
+  {
+    id: 104,
+    storyId: 3,
+    chapterNumber: 1,
+    title: 'Ngọn đèn dưới gác thuyền',
+    content: 'Sau mười năm xa cách, Linh trở lại cao nguyên ven biển đúng lúc thủy triều rút. Ngoài cửa sổ cũ của ngôi nhà gỗ, ngọn đèn màu vàng vẫn lặng lẽ cháy. Tên gã lúc trước, dù đã là phóng viên nổi tiếng, vẫn nhớ lời hẹn rằng họ sẽ cùng tìm lại chiếc hộp gỗ dưới chân ngọn hải đăng.'
+  },
+  {
+    id: 105,
+    storyId: 3,
+    chapterNumber: 2,
+    title: 'Bức thư chưa gửi',
+    content: 'Trong ngăn bí mật của chiếc bàn gỗ, Linh tìm thấy bức thư đã ngả vàng. Dòng chữ đầu tiên là tên cô, còn dòng cuối cùng khiến đôi tay cô run lên: “Nếu em đọc được thư này, xin đừng tin người đang canh đèn ở hải đăng.” Ngoài cửa, tiếng bước chân nặng nề dừng lại.'
+  },
+  {
+    id: 106,
+    storyId: 4,
+    chapterNumber: 1,
+    title: 'Cơn bão đêm',
+    content: 'Tàu du lịch của Lan An mất liên lạc với cảng lúc nửa đêm. Giữa cơn bão, một tia chớp soi rõ mỏm đá cao nằm ngoài hải đồ. Khi trời sáng, cả đoàn lên bờ và phát hiện một ngôi trại thuỷ văn đã bỏ hoang từ ba thập kỷ trước.'
+  },
+  {
+    id: 107,
+    storyId: 4,
+    chapterNumber: 2,
+    title: 'Phòng thí nghiệm số ba',
+    content: 'Bên trong phòng thí nghiệm số ba, Lan An tìm thấy một cuốn nhật ký và năm bản đồ có đánh dấu các ngôi sao. Tờ trang cuối ghi: “Tàu Mặt Trăng không chìm. Nó đang chờ tín hiệu.” Ngang qua hành lang, một bóng người áo trắng vừa lóe lên rồi biến mất.'
   }
 ];
 
-let nextStoryId = 3;
-let nextChapterId = 104;
+let nextStoryId = 5;
+let nextChapterId = 108;
 
 // ==========================================
 // 2. MIDDLEWARE KIỂM TRA QUYỀN ADMIN PHÍA SERVER
 // ==========================================
 function requireAdmin(req, res, next) {
-  // Lấy vai trò từ header giả lập (trong thực tế sẽ giải mã từ JWT/Session)
-  const role = req.headers['x-user-role'];
-
-  if (role !== 'admin') {
+  // Phiên đăng nhập thật chưa được triển khai trong module demo.
+  // Không chấp nhận role hoặc UID do client gửi.
+  if (req.headers.cookie?.includes('zc_admin=1') !== true) {
     return res.status(403).json({
-      success: false,
-      message: 'TRUY CẬP BỊ TỪ CHỐI (403): Chỉ tài khoản Admin mới có quyền thực hiện thao tác quản trị này!'
+      message: 'Chỉ tài khoản quản trị đã đăng nhập mới có quyền thực hiện thao tác này.'
     });
   }
   next();
@@ -114,7 +176,7 @@ function requireAdmin(req, res, next) {
 // 3. CÁC API ĐỌC DỮ LIỆU (MEMBER & ADMIN ĐỀU XEM ĐƯỢC)
 // ==========================================
 app.get('/api/genres', (req, res) => {
-  res.json({ success: true, data: GENRES });
+  res.json(GENRES);
 });
 
 app.get('/api/catalog', requireAdmin, (req, res) => {
@@ -127,7 +189,7 @@ app.post('/api/catalog/:type', requireAdmin, (req, res) => {
   if (!name) return res.status(400).json({ success: false, message: 'Tên danh mục không được để trống!' });
 
   if (type === 'genres') {
-    const id = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `the-loai-${nextGenreId}`;
+    const id = nextGenreId++;
     if (GENRES.some(g => g.id === id)) return res.status(409).json({ success: false, message: 'Thể loại đã tồn tại!' });
     GENRES.push({ id, name });
     return res.status(201).json({ success: true, message: 'Thêm thể loại thành công!', data: GENRES });
@@ -146,19 +208,74 @@ app.post('/api/catalog/:type', requireAdmin, (req, res) => {
 });
 
 app.get('/api/stories', (req, res) => {
-  const enrichedStories = stories.map(story => ({
-    ...story,
-    chapterCount: chapters.filter(c => c.storyId === story.id).length
+  const catalogStories = stories.map(story => ({
+    id: story.id,
+    title: story.title,
+    authors: story.author ? [story.author] : [],
+    genres: story.genres.map(genreId => {
+      const genre = GENRES.find(item => item.id === genreId);
+      return genre ? genre.name : '';
+    }).filter(Boolean),
+    cover: story.cover || null,
+    description: story.description || '',
+    status: story.status,
+    totalChapters: chapters.filter(chapter => chapter.storyId === story.id).length,
+    createdAt: story.createdAt || new Date().toISOString(),
+    updatedAt: story.updatedAt || new Date().toISOString()
   }));
-  res.json({ success: true, data: enrichedStories });
+  res.json(catalogStories);
 });
 
 app.get('/api/stories/:storyId/chapters', (req, res) => {
   const storyId = Number(req.params.storyId);
   const storyChapters = chapters
     .filter(c => c.storyId === storyId)
-    .sort((a, b) => a.chapterNumber - b.chapterNumber);
-  res.json({ success: true, data: storyChapters });
+    .sort((a, b) => a.chapterNumber - b.chapterNumber)
+    .map(chapter => ({
+      id: chapter.id,
+      storyId: chapter.storyId,
+      number: chapter.chapterNumber,
+      title: chapter.title || `Chương ${chapter.chapterNumber}`
+    }));
+  res.json(storyChapters);
+});
+
+app.get('/api/stories/:storyId', (req, res) => {
+  const storyId = Number(req.params.storyId);
+  const story = stories.find(item => item.id === storyId);
+  if (!story) return res.status(404).json({ message: 'Không tìm thấy truyện.' });
+
+  res.json({
+    id: story.id,
+    title: story.title,
+    authors: story.author ? [story.author] : [],
+    genres: story.genres.map(genreId => GENRES.find(item => item.id === genreId)?.name).filter(Boolean),
+    cover: story.cover || null,
+    description: story.description || '',
+    status: story.status,
+    totalChapters: chapters.filter(chapter => chapter.storyId === story.id).length,
+    createdAt: story.createdAt || new Date().toISOString(),
+    updatedAt: story.updatedAt || new Date().toISOString()
+  });
+});
+
+app.get('/api/chapters/:chapterId', (req, res) => {
+  const chapterId = Number(req.params.chapterId);
+  const chapter = chapters.find(item => item.id === chapterId);
+  if (!chapter) return res.status(404).json({ message: 'Không tìm thấy chương.' });
+
+  res.json({
+    id: chapter.id,
+    storyId: chapter.storyId,
+    number: chapter.chapterNumber,
+    title: chapter.title || `Chương ${chapter.chapterNumber}`,
+    text: chapter.content || '',
+    pages: Array.isArray(chapter.images) ? chapter.images : []
+  });
+});
+
+app.get('/api/auth/me', (req, res) => {
+  res.status(401).json({ message: 'Chưa đăng nhập.' });
 });
 
 app.post('/api/import-stories', requireAdmin, async (req, res) => {
@@ -285,12 +402,13 @@ app.post('/api/stories', requireAdmin, (req, res) => {
     description: (description || '').trim(),
     genres,
     cover: String(cover || '').trim(),
-    status: ['ongoing', 'completed'].includes(status) ? status : 'ongoing',
+    status: ['DANG_TIEN_HANH', 'HOAN_THANH', 'TAM_NGUNG'].includes(status) ? status : 'DANG_TIEN_HANH',
     labels: Array.isArray(labels) ? labels : [],
     authorId: authorId ? Number(authorId) : null,
     teamId: teamId ? Number(teamId) : null,
     hidden: Boolean(hidden),
     format: format === 'comic' ? 'comic' : 'text',
+    createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
   };
 
@@ -327,7 +445,7 @@ app.put('/api/stories/:id', requireAdmin, (req, res) => {
     description: (description || '').trim(),
     genres,
     cover: String(cover || '').trim(),
-    status: ['ongoing', 'completed'].includes(status) ? status : 'ongoing',
+    status: ['DANG_TIEN_HANH', 'HOAN_THANH', 'TAM_NGUNG'].includes(status) ? status : 'DANG_TIEN_HANH',
     labels: Array.isArray(labels) ? labels : [],
     authorId: authorId ? Number(authorId) : null,
     teamId: teamId ? Number(teamId) : null,
