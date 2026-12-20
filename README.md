@@ -28,7 +28,7 @@
 | 4 | Nguyễn Phương Nam| 25S1020072 | Developer | dpnam432007 |
 | 5 | Lê Thị Nhi | 25S1020075 | Developer | nhile08 |
 | 6 | Nguyễn Đắc Thông | 25S1020104 | Developer | thongdocthan404 |
-| 7 | Hồ Đại Dương | 25S1020022 | Developer | daiho007 |
+| 7 | Hồ Đại Dương | 25S1020022 | Developer | hodaiduong |
 ---
 
 ## 🚀 3. Các Phân hệ Chức năng Chính (Key Features)
