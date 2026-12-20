@@ -640,11 +640,11 @@ button:disabled {
 :root{--cream-bg:#fafaf7;--filter-bg:#eaf2ee;--forest:#12695e;--forest-dark:#09483f;--ink:#172e2d;--genre:#12695e;--border:#d9e2df}
 :root[data-theme="cosmic"]{color-scheme:dark;--cream-bg:#101919;--card-bg:#192626;--filter-bg:#223532;--border:#344946;--ink:#edf6f3;--genre:#85dfcc;--muted:#b1c5c0;--forest:#12695e}
 body,button,select,input,textarea{font-family:"Be Vietnam Pro",system-ui,sans-serif}
-.reader-title,.comic-title,.cover-tile{font-family:Lora,Georgia,serif}
+.main-title,.reader-title,.comic-title,.cover-tile{font-family:Lora,Georgia,serif;font-weight:700;line-height:1.45}
 .cover-tile{background:linear-gradient(#112e32c9,#112e3244),url(../giaodien/mountain.svg) 80% center/240% 100%;text-align:center;padding:10px;text-shadow:0 2px 6px #102424}
 .cover-tile:has(img){padding:0}
 .btn-outline,.chapter-item-title{color:var(--genre)}
-.page-panel-text{font:clamp(17px,2vw,20px)/1.95 Georgia,serif;max-width:68ch;margin:auto;overflow-wrap:anywhere}
+.page-panel-text{font:clamp(17px,2vw,20px)/1.95 "Be Vietnam Pro",system-ui,sans-serif;max-width:68ch;margin:auto;overflow-wrap:anywhere}
 .comic-selector,select{max-width:100%;min-width:0}
 @media(max-width:650px){
  .page-container{padding:14px 12px 48px}
