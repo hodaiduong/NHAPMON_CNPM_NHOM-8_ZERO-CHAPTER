@@ -275,7 +275,20 @@ app.get('/api/chapters/:chapterId', (req, res) => {
 });
 
 app.get('/api/auth/me', (req, res) => {
+  if (req.headers.cookie?.includes('zc_admin=1')) {
+    return res.json({ authenticated: true, role: 'admin', name: 'Quản trị viên ZERO-CHAPTER' });
+  }
   res.status(401).json({ message: 'Chưa đăng nhập.' });
+});
+
+app.post('/api/auth/demo-login', (req, res) => {
+  res.setHeader('Set-Cookie', 'zc_admin=1; Path=/; HttpOnly; SameSite=Lax');
+  res.json({ authenticated: true, role: 'admin', name: 'Quản trị viên ZERO-CHAPTER' });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  res.setHeader('Set-Cookie', 'zc_admin=; Path=/; HttpOnly; Max-Age=0; SameSite=Lax');
+  res.json({ authenticated: false });
 });
 
 app.post('/api/import-stories', requireAdmin, async (req, res) => {
