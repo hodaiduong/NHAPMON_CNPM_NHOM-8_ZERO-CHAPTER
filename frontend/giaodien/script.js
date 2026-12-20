@@ -26,7 +26,9 @@ const localHost=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
 const liveServer=localHost&&location.port==='5500'&&configured==='/api/'
 const base=new URL(liveServer?'http://127.0.0.1:5000/api/':configured.replace(/\/?$/, '/'),location.href)
 // Hai bản Flask SQLite và D1 cũ trên máy chỉ dùng cookie. Không chuyển chế độ khi API lỗi.
-const cookieMode=localHost&&base.origin===location.origin&&['5050','8787'].includes(location.port)&&configured==='/api/'
+const workerHost=['iamduonq.id.vn','www.iamduonq.id.vn','zerochapter.iamduonq.workers.dev'].includes(location.hostname)
+const cookieMode=base.origin===location.origin&&configured==='/api/'&&
+ (workerHost||(localHost&&['5050','8787'].includes(location.port)))
 const tokenKey='zerochapter_access_token:'+base.href
 const progress=new Map()
 const pageSize=24

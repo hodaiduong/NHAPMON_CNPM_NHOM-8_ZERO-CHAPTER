@@ -1,6 +1,6 @@
 
 // TV3 - Đăng ký và đăng nhập ZeroChapter
-// Phiên bản thử nghiệm Frontend
+// Phiên bản Frontend
 
 const USERS_KEY = "zerochapter_demo_users";
 const SESSION_KEY = "zerochapter_current_user";
@@ -10,7 +10,7 @@ function getUsers() {
     return JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
 }
 
-// Băm mật khẩu thử nghiệm
+// Băm mật khẩu cục bộ
 async function hashPassword(password, salt) {
     const encoder = new TextEncoder();
 
@@ -123,7 +123,7 @@ if (registerForm) {
 
             showMessage(
                 message,
-                "Đăng ký thử nghiệm thành công!",
+                "Đăng ký thành công!",
                 "success"
             );
 
@@ -176,7 +176,7 @@ if (loginForm) {
             if (!user.passwordHash || !user.salt) {
                 showMessage(
                     message,
-                    "Tài khoản thử nghiệm cũ. Vui lòng đăng ký bằng email mới!",
+                    "Tài khoản cũ. Vui lòng đăng ký bằng email mới!",
                     "error"
                 );
                 return;
@@ -210,7 +210,7 @@ if (loginForm) {
 
             showMessage(
                 message,
-                "Đăng nhập thử nghiệm thành công!",
+                "Đăng nhập thành công!",
                 "success"
             );
 
@@ -262,8 +262,7 @@ if (forgotPasswordForm) {
         // Backend sẽ xử lý việc gửi email thật sau.
 
         message.textContent =
-            "Yêu cầu khôi phục thử nghiệm đã được tiếp nhận. " +
-            "Chức năng gửi email thật chưa được kết nối.";
+            "Chức năng khôi phục qua email hiện chưa khả dụng.";
 
         message.className = "success";
 

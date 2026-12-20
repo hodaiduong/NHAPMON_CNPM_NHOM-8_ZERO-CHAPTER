@@ -2,8 +2,8 @@
  * ZERO CHAPTER - Logic xử lý trang cá nhân (profile.js)
  */
 
-document.addEventListener("DOMContentLoaded", () => {
-  // TV3 - Đọc thông tin tài khoản đăng nhập thử nghiệm
+document.addEventListener("DOMContentLoaded", async () => {
+
   let currentUser = null;
 
   try {
@@ -12,7 +12,27 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   } catch {
     currentUser = null;
-  }  // 1. Trạng thái dữ liệu người dùng
+  }
+  const key = "zerochapter_current_user";
+  const home = "../giaodien/index.html";
+  if (location.protocol !== "file:") {
+    try {
+      const res = await fetch("/api/auth/me", {cache:"no-store", credentials:"include"});
+      if (res.ok) {
+        const u = await res.json();
+        currentUser = {userId:u.id, name:u.name, email:u.email, source:"api"};
+        sessionStorage.setItem(key, JSON.stringify(currentUser));
+      } else if (res.status !== 404 || currentUser?.source === "api") {
+        currentUser = null;
+      }
+    } catch {
+      return location.replace(home);
+    }
+  }
+  if (!currentUser) {
+    sessionStorage.removeItem(key);
+    return location.replace(home + "?access=login");
+  }
    const accountEmail = document.getElementById("accountEmail");
 
   if (accountEmail) {
@@ -285,13 +305,22 @@ const state = {
   });
 
   // 7. Đổi mật khẩu
-  document.getElementById("passwordForm").addEventListener("submit", (e) => {
+  document.getElementById("passwordForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const newPass = document.getElementById("newPass").value;
-    if (newPass.length < 6) {
-      showToast("Mật khẩu mới cần tối thiểu 6 ký tự.");
+    if (newPass.length < 8) {
+      showToast("Mật khẩu mới cần tối thiểu 8 ký tự.");
       return;
     }
+    if (currentUser.source !== "api") return showToast("Cần kết nối máy chủ để đổi mật khẩu.");
+    try {
+      const res = await fetch("/api/profile/password", {
+        method:"PUT", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({oldPassword:document.getElementById("oldPass").value,password:newPass})
+      });
+      if (res.status===403) return showToast("Mật khẩu hiện tại chưa đúng.");
+      if (!res.ok) throw Error();
+    } catch {return showToast("Không đổi được mật khẩu. Hãy kiểm tra phiên đăng nhập.");}
     e.target.reset();
     showToast("Cập nhật mật khẩu thành công!");
   });
