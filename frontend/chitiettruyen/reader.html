@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ZeroChapter — Đọc truyện &amp; Chi tiết (TV2)</title>
+  <title>ZeroChapter — Đọc truyện &amp; Chi tiết</title>
   <link rel="stylesheet" href="reader.css" />
   <link rel="icon" href="../giaodien/logo.svg">
   <link rel="stylesheet" href="../giaodien/fonts.css">
@@ -30,19 +30,19 @@
 
     <!-- Khung nạp JSON tùy chọn khi test -->
     <section id="importDataCard" class="card-box import-box hidden">
-      <h2>Nạp dữ liệu JSON để test</h2>
+      <h2>Nạp dữ liệu JSON</h2>
       <p class="muted-text">
         Chọn file <code>.json</code> hoặc dán mảng truyện JSON vào bên dưới rồi bấm <strong>Áp dụng</strong>.
       </p>
       <div class="import-row">
         <input type="file" id="jsonFileInput" accept=".json,application/json" />
-        <button type="button" id="resetSampleBtn" class="btn-outline">Khôi phục mẫu test</button>
+        <button type="button" id="resetSampleBtn" class="btn-outline">Khôi phục dữ liệu</button>
       </div>
       <textarea
         id="jsonTextInput"
         rows="5"
         class="json-textarea"
-        placeholder='[{"id":"test-01","code":"TEST01","title":"Truyện test","author":"Tác giả","genre":"Phiêu lưu","status":"Đang tiến hành","description":"Mô tả","chapters":[{"id":"c1","title":"Chương 1","pages":["Trang 1"]}]}]'
+        placeholder='[{"id":"test-01","code":"TEST01","title":"Tên truyện","author":"Tác giả","genre":"Phiêu lưu","status":"Đang tiến hành","description":"Mô tả","chapters":[{"id":"c1","title":"Chương 1","pages":["Trang 1"]}]}]'
       ></textarea>
       <div class="import-actions">
         <button type="button" id="applyJsonBtn" class="btn-forest">Áp dụng</button>

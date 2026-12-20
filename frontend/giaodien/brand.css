@@ -38,7 +38,7 @@ html:not([data-theme="cosmic"]) .zc-logo img{mix-blend-mode:multiply}
 #logout:not([hidden]){
  position:fixed;z-index:9;bottom:calc(20px + env(safe-area-inset-bottom));right:calc(22px + env(safe-area-inset-right));
  display:flex;align-items:center;gap:8px;min-height:46px;background:#c62338;color:white;border:0;
- border-radius:25px;box-shadow:0 6px 18px #81132436;font-size:14px;padding:12px 19px
+ border-radius:25px;box-shadow:0 6px 18px #81132436;font-size:14px;padding:0;width:46px;height:46px;justify-content:center
 }
 #logout:not([hidden]):hover{background:#aa152a;transform:translateY(-2px)}
 body:has(#logout:not([hidden])) footer{padding-bottom:105px}
@@ -47,5 +47,5 @@ body:has(#logout:not([hidden])) footer{padding-bottom:105px}
  #account-link[aria-expanded] #account-label{display:none}
 }
 @media(max-width:650px){
- #logout:not([hidden]){right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:10px 14px;font-size:13px}
+ #logout:not([hidden]){right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:0;font-size:13px}
 }
