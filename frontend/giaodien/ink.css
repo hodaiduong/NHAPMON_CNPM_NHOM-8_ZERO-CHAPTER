@@ -5,7 +5,7 @@
 body {font-weight:400}
 nav.nav, nav .account-link, #tabs button, .hero .action, #genre, #books h3 {font-weight:400}
 .hero {position:relative; isolation:isolate; overflow:hidden; padding-block:clamp(40px,5vw,74px); border-radius:26px}
-.hero small {font:400 12px var(--body-font); letter-spacing:.24em}
+
 .hero h1,.shell h2,#detail h1 {font-family:var(--body-font);font-weight:300;letter-spacing:-.045em;line-height:1.32}
 .hero h1 {font-size:clamp(34px,4.65vw,64px);margin:14px 0 10px;text-wrap:balance}
 .hero h1 em {font-style:normal;color:#006657;white-space:nowrap}
@@ -27,8 +27,8 @@ nav.nav, nav .account-link, #tabs button, .hero .action, #genre, #books h3 {font
  html {scroll-behavior:smooth}
  #filters {scroll-margin-top:24px}
  .hero {animation:none}
- .hero small,.hero h1 span,.hero h1 em {display:inline-block}
- .hero small,.hero h1 span,.hero h1 em,.hero p,.hero>div {animation:zc-rise .7s var(--ease) backwards}
+ .hero h1 span,.hero h1 em {display:inline-block}
+ .hero h1 span,.hero h1 em,.hero p {animation:zc-rise .7s var(--ease) backwards}
  .hero h1 span {animation-delay:.08s}
  .hero h1 em {animation-delay:.19s}
  .hero p {animation-delay:.3s}
