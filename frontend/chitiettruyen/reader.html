@@ -3,17 +3,49 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
   <title>ZeroChapter — Đọc truyện &amp; Chi tiết</title>
+
+
+  <title>ZeroChapter — Đọc truyện &amp; Chi tiết</title>
+
+
+  <title>ZeroChapter — Chi tiết &amp; Đọc truyện</title>
+  <link rel="stylesheet" href="./reader.css" />
+
+  <title>ZeroChapter — Đọc truyện &amp; Chi tiết (TV2)</title>
+
+
   <link rel="stylesheet" href="reader.css" />
   <link rel="icon" href="../giaodien/logo.svg">
   <link rel="stylesheet" href="../giaodien/fonts.css">
   <link rel="stylesheet" href="../giaodien/brand.css">
   <script src="../giaodien/appearance.js"></script>
   <script src="../giaodien/samples.js"></script>
+
+
+
+
 </head>
 <body>
   <div class="page-container">
     <header class="top-nav">
+
+
+
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a id="libraryLink" href="./index.html">Thư viện</a>
+        <span class="bc-sep">/</span>
+        <span class="bc-current" id="bcComicTitle">Truyện mẫu 01</span>
+      </nav>
+
+      <div class="nav-actions">
+        <a id="libraryBtn" href="./index.html" class="nav-chip">Thư viện</a>
+        <select id="comicSelect" class="comic-select" aria-label="Chọn truyện"></select>
+        <button type="button" id="themeToggleBtn" class="nav-chip theme-btn" title="Đổi chế độ sáng/tối">
+          🌙 Tối
+        </button>
+
       <div class="nav-links">
         <a class="brand zc-logo" href="../giaodien/index.html"><img src="../giaodien/logo.png" alt="ZeroChapter"></a>
         <a href="../giaodien/index.html" class="nav-link">Kho truyện</a>
@@ -25,8 +57,16 @@
         <label for="comicSelect">Truyện:</label>
         <select id="comicSelect"></select>
         <button type="button" id="toggleImportBtn" class="nav-btn">Nạp JSON</button>
+
       </div>
     </header>
+
+
+
+      </div>
+    </header>
+
+
 
     <!-- Khung nạp JSON tùy chọn khi test -->
     <section id="importDataCard" class="card-box import-box hidden">
@@ -37,6 +77,27 @@
       <div class="import-row">
         <input type="file" id="jsonFileInput" accept=".json,application/json" />
         <button type="button" id="resetSampleBtn" class="btn-outline">Khôi phục dữ liệu</button>
+
+
+      </div>
+      <textarea
+        id="jsonTextInput"
+        rows="5"
+        class="json-textarea"
+        placeholder='[{"id":"test-01","code":"TEST01","title":"Tên truyện","author":"Tác giả","genre":"Phiêu lưu","status":"Đang tiến hành","description":"Mô tả","chapters":[{"id":"c1","title":"Chương 1","pages":["Trang 1"]}]}]'
+      ></textarea>
+      <div class="import-actions">
+        <button type="button" id="applyJsonBtn" class="btn-forest">Áp dụng</button>
+        <button type="button" id="closeImportBtn" class="btn-outline">Đóng</button>
+        <span id="importErrorMsg" class="error-text" role="alert"></span>
+
+    <!-- Khung Hero 2 cột: Bìa bên trái · Nội dung bên phải -->
+    <section class="card hero-card" id="detailSection" aria-label="Thông tin truyện">
+      <div class="hero-cover-wrap">
+        <span class="status-badge" id="comicStatusBadge">Đang tiến hành</span>
+        <div class="cover-tile" id="comicCover">Truyện mẫu 01</div>
+
+
       </div>
       <textarea
         id="jsonTextInput"
