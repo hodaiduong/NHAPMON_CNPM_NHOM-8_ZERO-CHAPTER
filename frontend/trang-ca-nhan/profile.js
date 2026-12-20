@@ -4,75 +4,51 @@
 
 document.addEventListener("DOMContentLoaded", async () => {
 
-  let currentUser = null;
-
-  try {
-    currentUser = JSON.parse(
-      sessionStorage.getItem("zerochapter_current_user")
-    );
-  } catch {
-    currentUser = null;
-  }
-  const key = "zerochapter_current_user";
+  const {api, clearSession, sessionKey} = zcSession;
   const home = "../giaodien/index.html";
-  if (location.protocol !== "file:") {
-    try {
-      const res = await fetch("/api/auth/me", {cache:"no-store", credentials:"include"});
-      if (res.ok) {
-        const u = await res.json();
-        currentUser = {userId:u.id, name:u.name, email:u.email, source:"api"};
-        sessionStorage.setItem(key, JSON.stringify(currentUser));
-      } else if (res.status !== 404 || currentUser?.source === "api") {
-        currentUser = null;
-      }
-    } catch {
-      return location.replace(home);
+  let currentUser;
+  try {
+    const user = await zcSession.me();
+    if (!user) {
+      clearSession();
+      return location.replace(home + "?access=login");
     }
+    currentUser = {...user, userId:user.id, source:"api"};
+    sessionStorage.setItem(sessionKey, JSON.stringify(currentUser));
+  } catch {
+    return location.replace(home);
   }
-  if (!currentUser) {
-    sessionStorage.removeItem(key);
-    return location.replace(home + "?access=login");
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) location.reload();
+  });
+  const role = currentUser.role === "admin" ? "Quản trị viên" : "Độc giả";
+  for (const id of ["sidebarRoleBadge", "cardRoleBadge"]) {
+    document.getElementById(id).textContent = role;
   }
-   const accountEmail = document.getElementById("accountEmail");
+  const accountEmail = document.getElementById("accountEmail");
 
   if (accountEmail) {
     accountEmail.textContent =
       currentUser?.email || "Chưa có thông tin email";
   }
 
-    // TV3 - Chức năng đăng xuất tài khoản
+  zcMenu(document.getElementById("headerUserPill"),document.getElementById("user-menu"));
+  const logoutBtn = document.getElementById("logoutBtn");
+  logoutBtn.hidden = false;
+  logoutBtn.addEventListener("click", async () => {
+    if (!confirm("Bạn có chắc chắn muốn đăng xuất không?")) return;
+    logoutBtn.disabled = true;
+    let failed = false;
+    try {
+      await api("auth/logout", "POST");
+    } catch (error) {
+      failed = error.status !== 401;
+    }
+    clearSession();
+    location.replace(failed ? home + "?logout=local" : home);
+  });
 
-const logoutBtn = document.getElementById("logoutBtn");
-
-zcMenu(document.getElementById("headerUserPill"),document.getElementById("user-menu"));
-if (logoutBtn) {
-
-    logoutBtn.hidden = !currentUser;
-
-    logoutBtn.addEventListener("click", async function () {
-
-        const confirmed = confirm(
-            "Bạn có chắc chắn muốn đăng xuất không?"
-        );
-
-        if (confirmed) {
-
-            if(currentUser?.source==="api"){
-              try{
-                const res=await fetch("/api/auth/logout",{method:"POST",credentials:"include"});
-                if(!res.ok && res.status!==401)throw Error();
-              }catch{return showToast("Không đăng xuất được. Hãy thử lại.")}
-            }
-            sessionStorage.removeItem("zerochapter_current_user");
-
-            window.location.replace("../giaodien/index.html");
-
-        }
-
-    });
-}
-
-const state = {
+  const state = {
     displayName: currentUser?.name || "Khách",
     isVip: false,
     vipDaysRemaining: 0,
@@ -248,32 +224,13 @@ const state = {
   document.getElementById("profileForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const newName = document.getElementById("displayNameInput").value.trim();
-    if (!newName) return;
-    if (!currentUser) return showToast("Hãy đăng nhập từ trang chủ trước.");
+    if (newName.length < 2 || newName.length > 100) return showToast("Tên cần từ 2 đến 100 ký tự.");
     try {
-      if (currentUser.source === "api") {
-        const res = await fetch("/api/profile", {
-          method:"PUT", credentials:"include",
-          headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({name:newName})
-        });
-        if (!res.ok) throw Error();
-      } else {
-        const users=JSON.parse(localStorage.getItem("zerochapter_demo_users")||"[]");
-        const user=users.find(u=>u.userId===currentUser.userId);
-        if (!user) throw Error();
-        user.name=newName;
-        localStorage.setItem("zerochapter_demo_users",JSON.stringify(users));
-      }
-    } catch {return showToast("Không lưu được tên. Vui lòng đăng nhập lại.");}
-    state.displayName = newName;
-    if (currentUser) {
-      currentUser.name = newName;
-      sessionStorage.setItem(
-        "zerochapter_current_user",
-        JSON.stringify(currentUser)
-      );
-    }    syncUserDisplay();
+      await api("profile", "PUT", {name:newName});
+    } catch {return showToast("Không lưu được tên. Vui lòng kiểm tra phiên đăng nhập.");}
+    state.displayName = currentUser.name = newName;
+    sessionStorage.setItem(sessionKey, JSON.stringify(currentUser));
+    syncUserDisplay();
     showToast("Đã lưu tên hiển thị mới!");
   });
 
@@ -312,15 +269,13 @@ const state = {
       showToast("Mật khẩu mới cần tối thiểu 8 ký tự.");
       return;
     }
-    if (currentUser.source !== "api") return showToast("Cần kết nối máy chủ để đổi mật khẩu.");
     try {
-      const res = await fetch("/api/profile/password", {
-        method:"PUT", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({oldPassword:document.getElementById("oldPass").value,password:newPass})
+      await api("profile/password", "PUT", {
+        oldPassword:document.getElementById("oldPass").value, password:newPass
       });
-      if (res.status===403) return showToast("Mật khẩu hiện tại chưa đúng.");
-      if (!res.ok) throw Error();
-    } catch {return showToast("Không đổi được mật khẩu. Hãy kiểm tra phiên đăng nhập.");}
+    } catch (error) {
+      return showToast(error.status === 403 ? "Mật khẩu hiện tại chưa đúng." : "Không đổi được mật khẩu. Kiểm tra mật khẩu mới và phiên đăng nhập.");
+    }
     e.target.reset();
     showToast("Cập nhật mật khẩu thành công!");
   });
@@ -353,7 +308,7 @@ const state = {
       document.getElementById("vipExpireText").textContent = `${formatted} (còn ${state.vipDaysRemaining} ngày)`;
       ["sidebarRoleBadge", "cardRoleBadge"].forEach((id) => {
         const badge = document.getElementById(id);
-        badge.textContent = "Thành viên VIP";
+        badge.textContent = role + " · VIP";
         badge.classList.add("vip");
       });
 

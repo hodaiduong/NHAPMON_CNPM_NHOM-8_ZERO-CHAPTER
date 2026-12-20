@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from supabase import create_client, Client
+from supabase import create_client, Client, ClientOptions
 
 
 # Xác định đường dẫn file .env trong thư mục backend
@@ -32,6 +32,9 @@ def get_supabase() -> Client:
     """Trả về Supabase client dùng chung."""
     return supabase
 
+
 def create_supabase_client() -> Client:
     """Tạo client riêng cho từng yêu cầu xác thực."""
-    return create_client(SUPABASE_URL, SUPABASE_KEY)
+    # Trình duyệt chủ động làm mới phiên. Không tạo timer sau mỗi request.
+    options = ClientOptions(auto_refresh_token=False, persist_session=False)
+    return create_client(SUPABASE_URL, SUPABASE_KEY, options=options)

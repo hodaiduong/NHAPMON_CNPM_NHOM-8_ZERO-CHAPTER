@@ -20,16 +20,7 @@ $('#theme').onclick=()=>{
 }
 window.addEventListener('storage',refreshAppearance)
 const fold=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d')
-// API_BASE dùng chung trong TV1. Đổi meta api-base trong index.html khi triển khai Flask riêng.
-const configured=$('meta[name="api-base"]').content.trim()
-const localHost=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
-const liveServer=localHost&&location.port==='5500'&&configured==='/api/'
-const base=new URL(liveServer?'http://127.0.0.1:5000/api/':configured.replace(/\/?$/, '/'),location.href)
-// Hai bản Flask SQLite và D1 cũ trên máy chỉ dùng cookie. Không chuyển chế độ khi API lỗi.
-const workerHost=['iamduonq.id.vn','www.iamduonq.id.vn','zerochapter.iamduonq.workers.dev'].includes(location.hostname)
-const cookieMode=base.origin===location.origin&&configured==='/api/'&&
- (workerHost||(localHost&&['5050','8787'].includes(location.port)))
-const tokenKey='zerochapter_access_token:'+base.href
+const {configured,base,cookieMode,sessionKey,clearSession,api}=zcSession
 const progress=new Map()
 const pageSize=24
 let books=[], favorites=new Set(), mode=0, term='', limit=pageSize
@@ -40,38 +31,10 @@ let account=null, sessionKnown=false, favoritesReady=false
 const pending=new Set()
 const isId=id=>Number.isSafeInteger(id)&&id>0
 const guestKey='zerochapter_tv1_guest_favorites'
-const sessionKey='zerochapter_current_user'
-const demoAuth=preview
 const storageKey=()=>preview?'zerochapter_tv1_sample_favorites:'+(account?.userId??account?.id??'guest'):guestKey
 function guestFavorites(){
  try{return new Set(JSON.parse(localStorage.getItem(storageKey())||'[]').filter(isId))}
  catch{return new Set()}
-}
-function clearSession(){
- sessionStorage.removeItem(tokenKey)
- sessionStorage.removeItem(sessionKey)
-}
-async function api(path,method='GET',body){
- const url=new URL(path,base)
- if(url.origin!==base.origin||!url.pathname.startsWith(base.pathname))throw Error('API URL')
- const options={method,credentials:cookieMode?'same-origin':'omit',cache:'no-store',redirect:'error',
-  headers:{Accept:'application/json'},signal:AbortSignal.timeout(10000)}
- const privateRoute=/^(auth\/(me|logout)|favorites|history)(\/|$)/.test(path)
- const token=privateRoute&&!cookieMode?sessionStorage.getItem(tokenKey):null
- if(token)options.headers.Authorization='Bearer '+token
- if(body){
-  options.headers['Content-Type']='application/json'
-  options.body=JSON.stringify(body)
- }
- const response=await fetch(url,options)
- if(!response.ok){
-  if(response.status===401&&privateRoute&&(!token||sessionStorage.getItem(tokenKey)===token)){
-   clearSession()
-   if(account&&path!=='auth/logout')location.reload()
-  }
-  throw Object.assign(Error(path),{status:response.status})
- }
- return response.status===204?null:response.json()
 }
 function notice(message,retry=false){
  const box=$('#api-status')
@@ -254,24 +217,7 @@ function validBook(b){
   Number.isFinite(Date.parse(b.createdAt))&&Number.isFinite(Date.parse(b.updatedAt))
 }
 async function loadAccount(){
- if(!cookieMode&&!sessionStorage.getItem(tokenKey)){
-  sessionKnown=true
-  return
- }
- try{
-  const data=await api('auth/me')
-  const user=cookieMode?data:data?.user
-  if(!user&&cookieMode){sessionKnown=true;return}
-  const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
-  if(!(cookieMode?isId(user?.id):uuid.test(user?.id)))throw Error('auth/me')
-  // main hiện chỉ trả email. Dùng phần trước @ cho tới khi API bổ sung name.
-  const name=user.name?.trim()||user.email?.split('@')[0]
-  if(!name)throw Error('auth/me')
-  account={...user,name}
- }catch(err){
-  if(err.status!==401)throw err
-  account=null
- }
+ account=await zcSession.me()
  sessionKnown=true
 }
 let pendingAccountLink=null
@@ -281,7 +227,7 @@ function bindAccount(){
  renderHomeAccount(logged?{displayName:account.name}:null)
  $('#register-link').hidden=logged
  $('#logout').hidden=!logged
- if(!demoAuth&&sessionKnown){
+ if(sessionKnown){
   // Chỉ chia sẻ thông tin hiển thị, không chép token vào hồ sơ.
   if(account){
    const {id,name,email,role}=account
@@ -292,7 +238,7 @@ function bindAccount(){
   $('#logout').disabled=true
   let failed=false
   try{
-   if(!demoAuth)await api('auth/logout','POST')
+   await api('auth/logout','POST')
   }catch(err){failed=err.status!==401}
   finally{
    clearSession()
@@ -317,8 +263,7 @@ function bindAccount(){
  }
  function show(register){
   if(!ready){
-   if(demoAuth)pendingAccountLink=register?$('#register-link'):$('#account-link')
-   else notice('Chưa kết nối được chức năng tài khoản.',true)
+   notice('Chưa kết nối được chức năng tài khoản.',true)
    return
   }
   $('#loginForm').hidden=register
@@ -335,15 +280,6 @@ function bindAccount(){
  $('#access .close').onclick=()=>dialog.close()
  dialog.onclose=()=>{
   for(const field of dialog.querySelectorAll('input[type=password]'))field.value=''
- }
- if(demoAuth){
-  $('#access-note').textContent='Tài khoản chỉ lưu trên trình duyệt này. Không dùng lại mật khẩu cá nhân.'
-  const auth=document.createElement('script')
-  auth.src='../login/auth.js'
-  auth.onload=enableForms
-  auth.onerror=()=>notice('Không tải được ../login/auth.js',true)
-  document.head.append(auth)
-  return
  }
  if(!sessionKnown)return
  enableForms()
@@ -362,11 +298,7 @@ function bindAccount(){
    msg.textContent='Đang xử lý…'
    try{
     const result=await api('auth/'+action,'POST',payload)
-    if(action==='login'){
-     if(!cookieMode){
-      if(typeof result?.access_token!=='string'||!result.access_token.trim())throw Error('access_token')
-      sessionStorage.setItem(tokenKey,result.access_token)
-     }
+    if(action==='login'||(!cookieMode&&result?.access_token)){
      location.reload()
      return
     }
@@ -377,7 +309,7 @@ function bindAccount(){
     $('#loginMessage').textContent=!cookieMode&&!result?.access_token?
      'Kiểm tra email để xác nhận tài khoản trước khi đăng nhập.':'Đã đăng ký. Bạn có thể đăng nhập.'
    }catch(err){
-    msg.textContent=err.status===409?'Email đã được dùng.':err.status===403?'Tài khoản không được phép truy cập.':err.status===401?'Sai email hoặc mật khẩu.':'Không thể xử lý. Kiểm tra lại dữ liệu và máy chủ.'
+    msg.textContent=err.status===409?'Email đã được dùng.':err.status===403?'Tài khoản không được phép truy cập.':err.status===401?'Kiểm tra email, mật khẩu và xác nhận email.':err.status===429?'Quá nhiều yêu cầu. Hãy thử lại sau.':'Không thể xử lý. Kiểm tra lại dữ liệu và máy chủ.'
    }finally{button.disabled=false}
   }
  }
@@ -398,17 +330,12 @@ async function start(){
   }
  }
  if(!sessionKnown)account=null
- if(demoAuth){
-  try{
-   const saved=JSON.parse(sessionStorage.getItem(sessionKey))
-   if(saved?.source!=='api'&&saved?.userId&&saved?.name)account=saved
-  }catch{/* Phiên thử không hợp lệ */}
- }
+ if(preview)sessionStorage.removeItem(sessionKey)
  bindAccount()
  const library=account&&!preview?Promise.allSettled([api('favorites'),cookieMode?[]:api('history')]):null
  const [catalog,genres]=await catalogRequest||[]
  if(preview){
-  if(staticPages)notice("Kho truyện mẫu · Tài khoản trên bản này chỉ lưu trong trình duyệt.")
+  if(staticPages)notice("Kho truyện mẫu · Cần kết nối máy chủ để đăng nhập.")
   books=sample
   favorites=guestFavorites()
   favoritesReady=true
