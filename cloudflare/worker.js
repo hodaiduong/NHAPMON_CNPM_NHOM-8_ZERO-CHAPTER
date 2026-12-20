@@ -126,6 +126,21 @@ async function api(req,db,url) {
     if (!result.meta.changes) fail(409)
     return json(null,204)
   }
+  if (route === 'GET /api/history') {
+    return json(await all(`SELECT h.MaTruyen storyId,h.MaChuong chapterId,1 pageNumber,
+      t.TenTruyen title,c.SoChuong chapterNumber FROM LICHSUDOC h
+      JOIN TRUYEN t USING(MaTruyen) JOIN CHUONG c USING(MaTruyen,MaChuong)
+      WHERE h.MaNguoiDung=? ORDER BY h.ThoiGianDoc DESC`,user.id))
+  }
+  if (route === 'PUT /api/history') {
+    const {storyId,chapterId} = await payload(req)
+    if (![storyId,chapterId].every(id => Number.isSafeInteger(id) && id > 0)) fail(400)
+    if (!await first('SELECT 1 FROM CHUONG WHERE MaTruyen=? AND MaChuong=?',storyId,chapterId)) fail(404)
+    await sql(`INSERT INTO LICHSUDOC(MaNguoiDung,MaTruyen,MaChuong) VALUES(?,?,?)
+      ON CONFLICT(MaNguoiDung,MaTruyen) DO UPDATE SET MaChuong=excluded.MaChuong,
+      ThoiGianDoc=CURRENT_TIMESTAMP`,user.id,storyId,chapterId).run()
+    return json(null,204)
+  }
   if (route === 'GET /api/favorites') return json((await all('SELECT story FROM favorites WHERE uid=?',user.id)).map(r=>r.story))
   if (route === 'POST /api/favorites') {
     const {storyId} = await payload(req)

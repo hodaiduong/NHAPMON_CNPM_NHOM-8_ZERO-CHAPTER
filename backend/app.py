@@ -14,6 +14,7 @@ load_dotenv(BASE_DIR / ".env")
 # Import các module sau khi nạp môi trường
 from database.supabase_client import get_supabase
 from routes.health import health_bp
+from routes.reading import reading
 
 
 app = Flask(__name__)
@@ -37,6 +38,7 @@ CORS(
 # Đăng ký API
 app.register_blueprint(health_bp)
 app.register_blueprint(auth_bp)
+app.register_blueprint(reading)
 
 
 @app.route("/")

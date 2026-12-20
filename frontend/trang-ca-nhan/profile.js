@@ -67,11 +67,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       "Ngôn tình",
       "Kinh dị"
     ],
-    purchasedStories: [
-      { code: "ZC001", title: "Truyện mẫu 01", author: "Tác giả A", chapters: "Full 120 chương" },
-      { code: "ZC002", title: "Truyện mẫu 02", author: "Tác giả A", chapters: "Chương 1 - 85" },
-      { code: "ZC003", title: "Truyện mẫu 03", author: "Tác giả B", chapters: "Trọn bộ VIP" }
-    ],
     likedComments: [
       { user: "MinhAnh_Reader", story: "Truyện mẫu 01", content: "Cốt truyện cuốn từ chương đầu tiên, dịch mượt!" },
       { user: "TuanKiet99", story: "Truyện mẫu 03", content: "Plot twist ở chương 42 thực sự không ngờ tới." }
@@ -84,10 +79,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       { name: "Top truyện trinh thám hay nhất 2026", count: 6, visibility: "Công khai" },
       { name: "Truyện nghe audio trước khi ngủ", count: 4, visibility: "Riêng tư" }
     ],
-    storyRequests: [
-      { title: "Hành Trình Vô Tận", author: "Lâm Phong", status: "Đã duyệt" },
-      { title: "Bóng Đêm Thành Phố Cảng", author: "Trần Vũ", status: "Đang xử lý" }
-    ]
   };
 
   // Meta thông tin tiêu đề từng tab
@@ -97,10 +88,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       title: "Thông tin tài khoản",
       desc: "Quản lý gu đọc, tên hiển thị, giao diện màu sắc và mật khẩu của bạn."
     },
-    purchased: {
-      eyebrow: "GIAO DỊCH",
-      title: "Truyện đã mua",
-      desc: "Danh sách các bộ truyện và chương lẻ bạn đã mở khóa trên ZERO CHAPTER."
+    reading: {
+      eyebrow: "THƯ VIỆN",
+      title: "Truyện đang đọc",
+      desc: "Chọn truyện để đọc tiếp từ chương gần nhất."
     },
     "liked-comments": {
       eyebrow: "TƯƠNG TÁC",
@@ -117,11 +108,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       title: "Danh sách truyện của tôi",
       desc: "Quản lý các danh sách đề cử truyện do chính bạn tổng hợp."
     },
-    requests: {
-      eyebrow: "ĐÓNG GÓP",
-      title: "Yêu cầu truyện của tôi",
-      desc: "Theo dõi tiến độ các đầu truyện bạn đã đề xuất đội ngũ biên tập bổ sung."
-    }
   };
 
   // 2. Hàm hiển thị thông báo Toast
@@ -151,7 +137,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   applyTheme(state.theme,false);
   window.addEventListener("storage",()=>applyTheme(zcAppearance.current(),false));
-  window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 
   document.querySelectorAll(".theme-option").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -196,6 +181,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         panel.classList.toggle("active", panel.id === `tab-${targetTab}`);
       });
 
+      if (targetTab === "reading") loadReading();
       const meta = tabMeta[targetTab];
       if (meta) {
         document.getElementById("pageEyebrow").textContent = meta.eyebrow;
@@ -325,24 +311,55 @@ document.addEventListener("DOMContentLoaded", async () => {
     showToast("Đang mở trình tải lên ảnh đại diện VIP...");
   });
 
+  async function loadReading() {
+    const list = document.getElementById("readingList");
+    const status = document.getElementById("readingStatus");
+    if (list.getAttribute("aria-busy") === "true") return;
+    list.setAttribute("aria-busy", "true");
+    list.replaceChildren();
+    status.textContent = "Đang tải…";
+    try {
+      const entries = await api("history");
+      for (const item of entries) {
+        const card = document.createElement("a");
+        card.className = "story-card";
+        const query = new URLSearchParams({
+          comic: item.storyId, chapter: item.chapterId, page: item.pageNumber
+        });
+        card.href = "../chitiettruyen/reader.html?" + query;
+        const cover = document.createElement("span");
+        cover.className = "story-cover";
+        cover.setAttribute("aria-hidden", "true");
+        cover.textContent = Array.from(item.title.trim())[0] || "📖";
+        const info = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = item.title;
+        const detail = document.createElement("p");
+        detail.className = "muted-text";
+        detail.textContent = "Chương " + item.chapterNumber +
+          (item.pageNumber > 1 ? " · Trang " + item.pageNumber : "");
+        const resume = document.createElement("small");
+        resume.textContent = "Đọc tiếp →";
+        info.append(title, detail, resume);
+        card.append(cover, info);
+        list.append(card);
+      }
+      status.textContent = entries.length ? "" : "Bạn chưa đọc truyện nào. Hãy mở một chương để lưu vào đây.";
+    } catch (error) {
+      if (error.status === 401) return location.replace(home + "?access=login");
+      status.textContent = "Chưa tải được truyện đang đọc. ";
+      const retry = document.createElement("button");
+      retry.className = "btn btn-outline";
+      retry.textContent = "Thử lại";
+      retry.onclick = loadReading;
+      status.append(retry);
+    } finally {
+      list.removeAttribute("aria-busy");
+    }
+  }
+
   // 9. Render dữ liệu các tab phụ
   function renderSubTabs() {
-    // Truyện đã mua
-    const purchasedEl = document.getElementById("purchasedList");
-    purchasedEl.innerHTML = state.purchasedStories
-      .map(
-        (item) => `
-      <div class="story-card">
-        <div class="story-cover">${item.code}</div>
-        <div>
-          <div style="font-weight:700; font-size:14.5px;">${item.title}</div>
-          <div class="muted-text" style="font-size:12.5px;">${item.author}</div>
-          <div style="font-size:12px; color:var(--accent); font-weight:600; margin-top:6px;">${item.chapters}</div>
-        </div>
-      </div>`
-      )
-      .join("");
-
     // Bình luận yêu thích
     document.getElementById("likedCommentsList").innerHTML = state.likedComments
       .map(
@@ -379,19 +396,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       )
       .join("");
 
-    // Lịch sử yêu cầu truyện
-    document.getElementById("requestHistoryList").innerHTML = state.storyRequests
-      .map(
-        (req) => `
-      <div class="comment-item row-between">
-        <div>
-          <div style="font-weight:700; font-size:14px;">${req.title}</div>
-          <div class="muted-text" style="font-size:12.5px;">Tác giả: ${req.author}</div>
-        </div>
-        <span style="font-size:12px; font-weight:700; color:var(--accent);">${req.status}</span>
-      </div>`
-      )
-      .join("");
   }
 
   renderSubTabs();
@@ -406,23 +410,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
     renderSubTabs();
     showToast("Đã tạo danh sách truyện mới!");
-  });
-
-  // Gửi yêu cầu truyện mới
-  document.getElementById("requestStoryForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const title = document.getElementById("reqTitle").value.trim();
-    const author = document.getElementById("reqAuthor").value.trim();
-    if (!title || !author) return;
-
-    state.storyRequests.unshift({
-      title,
-      author,
-      status: "Đang xử lý"
-    });
-    e.target.reset();
-    renderSubTabs();
-    showToast("Đã gửi yêu cầu truyện đến ZERO CHAPTER!");
   });
 
   // Thông báo & Tìm kiếm nhanh trên Header

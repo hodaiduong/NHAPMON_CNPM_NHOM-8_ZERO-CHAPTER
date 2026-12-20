@@ -31,7 +31,14 @@ python -m http.server 5500 --bind 127.0.0.1 --directory frontend
 
 Với lệnh trên, mở [trang chủ](http://localhost:5500/giaodien/index.html). Nếu dùng Live Server từ gốc repo, đường dẫn có thêm `/frontend`.
 
-Khi triển khai, ưu tiên cùng tên miền HTTPS với Flask tại `/api/`. Nếu dùng tên miền riêng, đặt `configured` trong `frontend/login/session.js` thành URL đầy đủ kết thúc bằng `/api/` và đặt FRONTEND_URL bằng origin của frontend. Bản Cloudflare D1 dùng cookie và cơ sở dữ liệu riêng, không hỗ trợ mã khôi phục Supabase. Trang mở bằng file chỉ xem được truyện mẫu. Các API kho truyện và thư viện chưa có trong Flask của nhánh này.
+Khi triển khai, ưu tiên cùng tên miền HTTPS với Flask tại `/api/`. Nếu dùng tên miền riêng, đặt `configured` trong `frontend/login/session.js` thành URL đầy đủ kết thúc bằng `/api/` và đặt FRONTEND_URL bằng origin của frontend. Bản Cloudflare D1 dùng cookie và cơ sở dữ liệu riêng, không hỗ trợ mã khôi phục Supabase. Trang mở bằng file chỉ xem được truyện mẫu.
+
+## Truyện đang đọc
+
+- Flask đọc danh sách truyện, chương và trang đã xuất bản từ Supabase. Đặt `SUPABASE_PUBLIC_BUCKET` trong `.env` nếu `cover_path` hoặc nội dung trang ảnh lưu đường dẫn tương đối trong một bucket công khai. URL ảnh HTTPS đầy đủ dùng trực tiếp.
+- Mở một chương có nội dung khi đã đăng nhập. Trên Flask, `PUT /api/history` lưu truyện, chương và trang vào `reading_history` theo tài khoản đã xác thực. Mỗi truyện chỉ có một vị trí gần nhất. Bản D1 dùng bảng `LICHSUDOC` có sẵn và lưu tới chương.
+- Vào **Trang cá nhân → Truyện đang đọc** rồi chọn **Đọc tiếp**. Kiểm tra truyện vừa mở nằm trên cùng và đổi chương không tạo bản trùng. Đăng nhập tài khoản khác để kiểm tra lịch sử riêng.
+- Nếu danh sách trống, kiểm tra truyện và chương đều có `visibility = 'published'` và có nội dung trong `chapter_pages`. Dữ liệu mẫu và JSON nhập tay không ghi lịch sử.
 
 ## Kiểm tra
 

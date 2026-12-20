@@ -81,5 +81,9 @@ window.zcSession = (() => {
     }
   }
 
-  return {api, me, clearSession, base, cookieMode, configured, sessionKey}
+  function hasSession() {
+    return cookieMode || Boolean(read()?.access)
+  }
+
+  return {api, me, clearSession, base, cookieMode, configured, sessionKey, hasSession}
 })()

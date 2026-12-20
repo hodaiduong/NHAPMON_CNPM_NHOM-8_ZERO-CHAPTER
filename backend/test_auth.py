@@ -23,6 +23,7 @@ class AuthTest(unittest.TestCase):
         self.client = app.test_client()
         self.calls = []
         self.locked = False
+        self.auto_confirm = False
 
         def send(client, req, **kwargs):
             path = req.url.path
@@ -34,8 +35,21 @@ class AuthTest(unittest.TestCase):
                 self.assertEqual(req.url.params["id"], "eq." + USER["id"])
                 data = [{"display_name": "Thông", "role": "reader",
                          "account_status": "locked" if self.locked else "active"}]
+            elif path == "/rest/v1/chapter_pages":
+                self.assertEqual(req.url.params["chapters.story_id"], "eq.7")
+                data = [{"id": 9}] if req.url.params["chapter_id"] == "eq.4" else []
+            elif path == "/rest/v1/reading_history":
+                self.assertEqual(req.headers["Authorization"], "Bearer access")
+                if req.method == "POST":
+                    self.assertEqual(body["user_id"], USER["id"])
+                    self.assertEqual(req.url.params["on_conflict"], "user_id,story_id")
+                    data = [body]
+                else:
+                    self.assertEqual(req.url.params["user_id"], "eq." + USER["id"])
+                    data = [{"story_id": 7, "last_chapter_id": 4, "last_page_number": 2,
+                             "stories": {"title": "Truyện"}, "chapters": {"chapter_number": 3}}]
             elif path == "/auth/v1/signup":
-                data = USER
+                data = SESSION if self.auto_confirm else USER
             elif path == "/auth/v1/user":
                 data = USER
             elif path in ("/auth/v1/token", "/auth/v1/verify"):
@@ -99,3 +113,26 @@ class AuthTest(unittest.TestCase):
                                        json={**CREDENTIALS, "oldPassword": old})
             self.assertEqual(response.status_code, status)
         self.assertEqual(self.calls[-2][2]["password"], CREDENTIALS["password"])
+
+    def test_history_is_private(self):
+        self.assertEqual(self.client.get("/api/history").status_code, 401)
+        response = self.client.get("/api/history", headers=HEADERS)
+        self.assertEqual(response.json, [{"storyId": 7, "chapterId": 4, "pageNumber": 2,
+                                         "title": "Truyện", "chapterNumber": 3}])
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+
+    def test_save_progress(self):
+        body = {"storyId": 7, "chapterId": 4, "pageNumber": 2, "user_id": "ignored"}
+        self.assertEqual(self.client.put("/api/history", json=body).status_code, 401)
+        for chapter, status in [(False, 400), (123, 404), (4, 204)]:
+            response = self.client.put("/api/history", headers=HEADERS,
+                                       json={**body, "chapterId": chapter})
+            self.assertEqual(response.status_code, status)
+        self.assertEqual(self.calls[-1][2]["last_page_number"], 2)
+
+    def test_signup_with_auto_confirmation(self):
+        self.auto_confirm = True
+        response = self.client.post("/api/auth/register", json={**CREDENTIALS, "name": "Thông"})
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json["user"]["name"], "Thông")
+        self.assertEqual(response.json["refresh_token"], "refresh")

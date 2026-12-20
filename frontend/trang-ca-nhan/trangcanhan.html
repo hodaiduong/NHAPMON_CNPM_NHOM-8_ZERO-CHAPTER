@@ -594,6 +594,12 @@
       background-color: var(--bg-surface);
     }
 
+    #readingList { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+    #readingList .story-card { align-items: center; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+    #readingList .story-card:is(:hover, :focus-visible) { border-color: var(--accent); }
+    #readingList .muted-text { margin: 5px 0; }
+    #readingList small { color: var(--accent); font-weight: 700; }
+
     .story-cover {
       width: 56px;
       height: 76px;
@@ -774,8 +780,8 @@
             </button>
           </li>
           <li>
-            <button class="nav-item" data-tab="purchased">
-              <span class="nav-item-left">🛍️ Truyện đã mua</span>
+            <button class="nav-item" data-tab="reading">
+              <span class="nav-item-left">📖 Truyện đang đọc</span>
             </button>
           </li>
           <li>
@@ -791,11 +797,6 @@
           <li>
             <button class="nav-item" data-tab="my-lists">
               <span class="nav-item-left">📑 Danh sách truyện của tôi</span>
-            </button>
-          </li>
-          <li>
-            <button class="nav-item" data-tab="requests">
-              <span class="nav-item-left">📩 Yêu cầu truyện của tôi</span>
             </button>
           </li>
         </ul>
@@ -914,12 +915,11 @@
         </div>
       </section>
 
-      <!-- TAB 2: TRUYỆN ĐÃ MUA -->
-      <section class="tab-panel" id="tab-purchased">
+      <section class="tab-panel" id="tab-reading">
         <div class="card">
-          <div class="section-title">🛍️ Danh sách truyện đã mua chương / trọn bộ</div>
-          <p class="muted-text" style="margin-bottom: 14px;">Các đầu truyện bạn đã mở khóa vĩnh viễn trên ZeroChapter.</p>
-          <div class="item-grid" id="purchasedList"></div>
+          <div class="section-title">📖 Đọc tiếp</div>
+          <p class="muted-text" role="status" id="readingStatus"></p>
+          <div class="item-grid" id="readingList"></div>
         </div>
       </section>
 
@@ -953,30 +953,6 @@
         </div>
       </section>
 
-      <!-- TAB 6: YÊU CẦU TRUYỆN CỦA TÔI -->
-      <section class="tab-panel" id="tab-requests">
-        <div class="card">
-          <div class="section-title">📩 Gửi yêu cầu dịch / đăng truyện mới</div>
-          <form id="requestStoryForm" class="form-grid">
-            <div class="form-group">
-              <label for="reqTitle">Tên truyện yêu cầu</label>
-              <input type="text" id="reqTitle" class="input-field" placeholder="Ví dụ: Quỷ Bí Chi Chủ" required />
-            </div>
-            <div class="form-group">
-              <label for="reqAuthor">Tác giả / Nguồn gốc</label>
-              <input type="text" id="reqAuthor" class="input-field" placeholder="Ví dụ: Ái Tiềm Thủy Đích Ô Tặc" required />
-            </div>
-            <div class="form-group" style="justify-content: flex-end;">
-              <button type="submit" class="btn btn-primary" style="width: fit-content;">Gửi yêu cầu</button>
-            </div>
-          </form>
-        </div>
-
-        <div class="card">
-          <div class="section-title">Trạng thái yêu cầu đã gửi</div>
-          <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px;" id="requestHistoryList"></div>
-        </div>
-      </section>
     </main>
   </div>
 

@@ -332,7 +332,7 @@ async function start(){
  if(!sessionKnown)account=null
  if(preview)sessionStorage.removeItem(sessionKey)
  bindAccount()
- const library=account&&!preview?Promise.allSettled([api('favorites'),cookieMode?[]:api('history')]):null
+ const library=account&&!preview?Promise.allSettled([api('favorites'),api('history')]):null
  const [catalog,genres]=await catalogRequest||[]
  if(preview){
   if(staticPages)notice("Kho truyện mẫu · Cần kết nối máy chủ để đăng nhập.")
