@@ -158,6 +158,63 @@ let chapters = [
 let nextStoryId = 5;
 let nextChapterId = 108;
 
+let members = [
+  {
+    id: 1,
+    username: 'minhthu_88',
+    name: 'Nguyễn Minh Thư',
+    email: 'minhthu88@example.com',
+    joinedAt: '2026-03-12T08:30:00+07:00',
+    lastActiveAt: '2026-12-19T20:15:00+07:00',
+    coins: 1250,
+    status: 'active',
+    readingHistory: [
+      { storyId: 1, chapterNumber: 2, lastReadAt: '2026-12-19T20:10:00+07:00' },
+      { storyId: 3, chapterNumber: 1, lastReadAt: '2026-12-17T19:40:00+07:00' }
+    ]
+  },
+  {
+    id: 2,
+    username: 'doc_truyen_vui',
+    name: 'Trần Quốc Bảo',
+    email: 'quocbao.reader@example.com',
+    joinedAt: '2026-04-05T14:00:00+07:00',
+    lastActiveAt: '2026-12-18T21:05:00+07:00',
+    coins: 340,
+    status: 'active',
+    readingHistory: [
+      { storyId: 2, chapterNumber: 1, lastReadAt: '2026-12-18T21:00:00+07:00' }
+    ]
+  },
+  {
+    id: 3,
+    username: 'spam_commenter',
+    name: 'Lê Văn Nam',
+    email: 'nam.reader@example.com',
+    joinedAt: '2026-05-22T09:15:00+07:00',
+    lastActiveAt: '2026-12-16T11:25:00+07:00',
+    coins: 0,
+    status: 'banned',
+    readingHistory: [
+      { storyId: 4, chapterNumber: 2, lastReadAt: '2026-12-15T10:20:00+07:00' }
+    ]
+  },
+  {
+    id: 4,
+    username: 'linhchi_2002',
+    name: 'Phạm Linh Chi',
+    email: 'linhchi@example.com',
+    joinedAt: '2026-08-03T17:45:00+07:00',
+    lastActiveAt: '2026-12-20T08:40:00+07:00',
+    coins: 780,
+    status: 'active',
+    readingHistory: [
+      { storyId: 3, chapterNumber: 2, lastReadAt: '2026-12-20T08:35:00+07:00' },
+      { storyId: 1, chapterNumber: 1, lastReadAt: '2026-12-11T22:10:00+07:00' }
+    ]
+  }
+];
+
 // ==========================================
 // 2. MIDDLEWARE KIỂM TRA QUYỀN ADMIN PHÍA SERVER
 // ==========================================
@@ -224,6 +281,59 @@ app.get('/api/stories', (req, res) => {
     updatedAt: story.updatedAt || new Date().toISOString()
   }));
   res.json(catalogStories);
+});
+
+app.get('/api/members', requireAdmin, (req, res) => {
+  const query = String(req.query.q || '').trim().toLocaleLowerCase();
+  const status = String(req.query.status || 'all').toLowerCase();
+  if (!['all', 'active', 'banned'].includes(status)) {
+    return res.status(400).json({ success: false, message: 'Bộ lọc trạng thái không hợp lệ.' });
+  }
+
+  const data = members
+    .filter(member => status === 'all' || member.status === status)
+    .filter(member => !query || [member.username, member.name, member.email]
+      .some(value => value.toLocaleLowerCase().includes(query)))
+    .map(member => ({
+      ...member,
+      readingHistory: member.readingHistory.map(item => {
+        const story = stories.find(entry => entry.id === item.storyId);
+        const chapter = chapters.find(entry => entry.storyId === item.storyId && entry.chapterNumber === item.chapterNumber);
+        return {
+          ...item,
+          storyTitle: story ? story.title : 'Truyện không còn tồn tại',
+          chapterTitle: chapter ? chapter.title : `Chương ${item.chapterNumber}`
+        };
+      })
+    }));
+
+  res.json({
+    success: true,
+    data,
+    stats: {
+      total: members.length,
+      active: members.filter(member => member.status === 'active').length,
+      banned: members.filter(member => member.status === 'banned').length
+    }
+  });
+});
+
+app.patch('/api/members/:id/status', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const member = members.find(item => item.id === id);
+  if (!member) return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản thành viên.' });
+
+  const status = String(req.body.status || '').toLowerCase();
+  if (!['active', 'banned'].includes(status)) {
+    return res.status(400).json({ success: false, message: 'Trạng thái tài khoản không hợp lệ.' });
+  }
+
+  member.status = status;
+  res.json({
+    success: true,
+    message: status === 'banned' ? 'Đã khóa tài khoản thành viên.' : 'Đã mở khóa tài khoản thành viên.',
+    data: { id: member.id, status: member.status }
+  });
 });
 
 app.get('/api/stories/:storyId/chapters', (req, res) => {
