@@ -1,26 +1,42 @@
 
 import os
-from flask import Flask
 
-from database.db import init_app, init_db
+from routes.auth.auth import auth_bp
+from pathlib import Path
+from dotenv import load_dotenv
+from flask import Flask
+from flask_cors import CORS
+
+# Đọc cấu hình từ file .env
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
+
+# Import các module sau khi nạp môi trường
+from database.supabase_client import get_supabase
 from routes.health import health_bp
 
 
 app = Flask(__name__)
 
-# Cấu hình đường dẫn database
-os.makedirs(app.instance_path, exist_ok=True)
+# Đưa Supabase client vào Flask application
+app.extensions["supabase"] = get_supabase()
 
-app.config["DATABASE"] = os.path.join(
-    app.instance_path,
-    "zerochapter.db"
+# Cấu hình CORS
+CORS(
+    app,
+    resources={
+        r"/api/*": {
+            "origins": os.getenv(
+                "FRONTEND_URL",
+                "http://localhost:5500"
+            )
+        }
+    }
 )
-
-# Đăng ký quản lý database
-init_app(app)
 
 # Đăng ký API
 app.register_blueprint(health_bp)
+app.register_blueprint(auth_bp)
 
 
 @app.route("/")
@@ -31,11 +47,9 @@ def home():
     }
 
 
-@app.cli.command("init-db")
-def initialize_database():
-    init_db()
-    print("Database initialized successfully!")
-
-
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(
+        host="0.0.0.0",
+        port=int(os.getenv("PORT", 5000)),
+        debug=os.getenv("FLASK_DEBUG", "true").lower() == "true"
+    )
