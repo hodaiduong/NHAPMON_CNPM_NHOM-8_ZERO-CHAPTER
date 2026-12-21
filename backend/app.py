@@ -1,6 +1,6 @@
 
 import os
-from routes.stories import stories_bp
+
 from routes.auth.auth import auth_bp
 from pathlib import Path
 from dotenv import load_dotenv
@@ -14,6 +14,7 @@ load_dotenv(BASE_DIR / ".env")
 # Import các module sau khi nạp môi trường
 from database.supabase_client import get_supabase
 from routes.health import health_bp
+from routes.stories import stories_bp
 
 
 app = Flask(__name__)
@@ -28,7 +29,7 @@ CORS(
         r"/api/*": {
             "origins": os.getenv(
                 "FRONTEND_URL",
-                "http://localhost:5500"
+                ["http://localhost:5500", "http://127.0.0.1:5500"]
             )
         }
     }
@@ -38,6 +39,7 @@ CORS(
 app.register_blueprint(health_bp)
 app.register_blueprint(auth_bp)
 app.register_blueprint(stories_bp)
+
 
 @app.route("/")
 def home():
@@ -51,5 +53,5 @@ if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
         port=int(os.getenv("PORT", 5000)),
-        debug=os.getenv("FLASK_DEBUG", "true").lower() == "true"
+        debug=os.getenv("FLASK_DEBUG", "false").lower() == "true"
     )

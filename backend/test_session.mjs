@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import test from 'node:test'
+import vm from 'node:vm'
+
+function browser(fetch, port = 5500) {
+  const storage = new Map()
+  const window = {}
+  vm.runInNewContext(readFileSync(new URL('../frontend/login/session.js', import.meta.url), 'utf8'), {
+    window, URL, AbortSignal, fetch, location: new URL('http://localhost:' + port + '/'),
+    sessionStorage: {
+      getItem: key => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: key => storage.delete(key)
+    }
+  })
+  return window.zcSession
+}
+
+const session = {access_token: 'old', refresh_token: 'first'}
+const user = {id: '123', email: 'a@example.com', name: 'Thông', role: 'reader'}
+
+test('Concurrent requests refresh once and use the rotated token', async () => {
+  let refreshes = 0
+  const client = browser(async (url, options) => {
+    if (url.pathname === '/api/auth/login') return Response.json(session)
+    if (url.pathname === '/api/auth/refresh') {
+      refreshes++
+      assert.equal(JSON.parse(options.body).refresh_token, 'first')
+      return Response.json({access_token: 'new', refresh_token: 'second'})
+    }
+    if (options.headers.Authorization === 'Bearer old') return new Response(null, {status: 401})
+    assert.equal(options.headers.Authorization, 'Bearer new')
+    return Response.json({user})
+  })
+  await client.api('auth/login', 'POST', {})
+  const users = await Promise.all([client.me(), client.me()])
+  assert.equal(refreshes, 1)
+  assert.equal(users[1].name, user.name)
+  client.clearSession()
+  assert.equal(await client.me(), null)
+})
+
+test('Rejected refresh clears credentials', async () => {
+  let calls = 0
+  const client = browser(async url => {
+    calls++
+    if (url.pathname.endsWith('/login')) return Response.json(session)
+    return new Response(null, {status: 401})
+  })
+  await client.api('auth/login', 'POST', {})
+  assert.equal(await client.me(), null)
+  assert.equal(await client.me(), null)
+  assert.equal(calls, 3)
+})
+
+test('D1 continues to use same-origin cookies', async () => {
+  const client = browser(async (url, options) => {
+    assert.equal(options.credentials, 'same-origin')
+    assert.equal(options.headers.Authorization, undefined)
+    return Response.json(user)
+  }, 8787)
+  assert.equal((await client.me()).name, user.name)
+})
