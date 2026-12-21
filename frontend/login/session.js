@@ -1,8 +1,7 @@
 // Cấu hình chung cho trang chủ, tài khoản và trang cá nhân.
 window.zcSession = (() => {
-  // Chỉ GitHub Pages dùng Flask trên Render. Giữ nguyên API nội bộ và Workers.
-  const pages = location.hostname === 'hodaiduong.github.io'
-  const configured = pages ? 'https://zerochapter-api.onrender.com/api/' : '/api/'
+  // Nếu Flask chạy khác tên miền, đặt URL HTTPS chung tại đây.
+  const configured = '/api/'
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
   const live = local && location.port === '5500' && configured === '/api/'
   const base = new URL(live ? 'http://127.0.0.1:5000/api/' : configured.replace(/\/?$/, '/'), location.href)
@@ -41,7 +40,7 @@ window.zcSession = (() => {
     if (body) headers['Content-Type'] = 'application/json'
     const response = await fetch(url, {
       method, headers, body: JSON.stringify(body), cache: 'no-store', redirect: 'error',
-      credentials: cookieMode ? 'same-origin' : 'omit', signal: AbortSignal.timeout(pages ? 90000 : 15000)
+      credentials: cookieMode ? 'same-origin' : 'omit', signal: AbortSignal.timeout(15000)
     })
     if (response.status === 401 && privateRoute) {
       const current = read()

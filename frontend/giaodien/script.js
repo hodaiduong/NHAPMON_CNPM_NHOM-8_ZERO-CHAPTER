@@ -26,7 +26,7 @@ const pageSize=24
 let books=[], favorites=new Set(), mode=0, term='', limit=pageSize
 // Bản Pages tĩnh chỉ dùng mẫu cho đến khi nhóm cấu hình URL Flask.
 const staticPages=location.hostname==='hodaiduong.github.io'&&configured==='/api/'
-let preview=location.protocol==='file:'||staticPages
+const preview=location.protocol==='file:'||staticPages
 let account=null, sessionKnown=false, favoritesReady=false
 const pending=new Set()
 const isId=id=>Number.isSafeInteger(id)&&id>0
@@ -332,13 +332,8 @@ async function start(){
  if(!sessionKnown)account=null
  if(preview)sessionStorage.removeItem(sessionKey)
  bindAccount()
- const [catalog,genres]=await catalogRequest||[]
- // Kho mẫu dùng lưu trữ riêng, không gửi mã truyện mẫu vào Supabase.
- if(location.hostname==='hodaiduong.github.io' && Array.isArray(catalog?.value) && !catalog.value.length){
-  preview=true
-  notice('Kho truyện chưa có nội dung xuất bản. Truyện mẫu và mục yêu thích mẫu chỉ lưu trên thiết bị này.')
- }
  const library=account&&!preview?Promise.allSettled([api('favorites'),api('history')]):null
+ const [catalog,genres]=await catalogRequest||[]
  if(preview){
   if(staticPages)notice("Kho truyện mẫu · Cần kết nối máy chủ để đăng nhập.")
   books=sample
