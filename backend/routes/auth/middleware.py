@@ -1,13 +1,16 @@
 from functools import wraps
 from flask import request, jsonify, g
-from database.supabase_client import create_supabase_client
+
+from database.supabase_client import (
+    create_supabase_client,
+    get_user_supabase
+)
 
 
 def require_auth(func):
     @wraps(func)
     def wrapper(*args, **kwargs):
 
-        # Lấy token từ Header
         auth_header = request.headers.get("Authorization")
 
         if not auth_header or not auth_header.startswith("Bearer "):
@@ -25,9 +28,9 @@ def require_auth(func):
             }), 401
 
         try:
-            # Xác thực token với Supabase
-            supabase = create_supabase_client()
-            result = supabase.auth.get_user(token)
+            # Xác thực token
+            auth_client = create_supabase_client()
+            result = auth_client.auth.get_user(token)
 
             if not result.user:
                 return jsonify({
@@ -35,8 +38,11 @@ def require_auth(func):
                     "message": "Token không hợp lệ hoặc đã hết hạn"
                 }), 401
 
-            # Lưu thông tin người dùng cho API
+            # Lưu thông tin người dùng
             g.current_user = result.user
+
+            # Client Database gắn JWT của người dùng
+            g.supabase = get_user_supabase(token)
 
             return func(*args, **kwargs)
 
