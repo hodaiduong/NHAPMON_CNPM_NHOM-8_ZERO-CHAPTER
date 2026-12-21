@@ -28,7 +28,7 @@
         radial-gradient(circle at 96% 10%, rgba(50, 168, 154, .06), transparent 20rem),
         #f6f7fb;
       color: var(--ink);
-      font-family: "Be Vietnam Pro", "Segoe UI", sans-serif;
+      font-family: "Segoe UI", "Trebuchet MS", Arial, sans-serif;
       line-height: 1.55;
       overflow-x: hidden;
     }
@@ -108,10 +108,12 @@
     }
     .brand-mark svg { width: 23px; height: 23px; }
     .brand-name {
-      font-family: "Noto Serif", "Times New Roman", serif;
-      font-size: 21px;
+      font-family: "Segoe UI", "Trebuchet MS", Arial, sans-serif;
+      font-size: 20px;
+      font-weight: 800;
+      white-space: nowrap;
       line-height: 1;
-      letter-spacing: -.3px;
+      letter-spacing: .4px;
     }
     .brand-sub { color: var(--muted); font-size: 11px; margin-top: 5px; }
     .header-actions { display: flex; align-items: center; gap: 10px; }
@@ -366,6 +368,29 @@
       border-color: #29324a;
       color: #edf1fa;
     }
+    body[data-theme="dark"] main [class*="bg-white"],
+    body[data-theme="dark"] main [class*="bg-slate-50"],
+    body[data-theme="dark"] main [class*="bg-slate-100"] {
+      background-color: #151d2f !important;
+    }
+    body[data-theme="dark"] main [class*="border-slate-"] {
+      border-color: #29324a !important;
+    }
+    body[data-theme="dark"] main [class*="text-slate-800"],
+    body[data-theme="dark"] main [class*="text-slate-900"] {
+      color: #edf1fa !important;
+    }
+    body[data-theme="dark"] main [class*="text-slate-700"] {
+      color: #cbd4e4 !important;
+    }
+    body[data-theme="dark"] main [class*="text-slate-600"],
+    body[data-theme="dark"] main [class*="text-slate-500"],
+    body[data-theme="dark"] main label {
+      color: #aeb8cc !important;
+    }
+    body[data-theme="dark"] main [class*="text-slate-400"] {
+      color: #8794ab !important;
+    }
 
     @media (max-width: 1023px) {
       #chapterPanel { position: static; }
@@ -402,6 +427,11 @@
       </div>
 
       <div class="header-actions">
+        <div class="role-control">
+          <label for="demoIdentitySelect">Demo role</label>
+          <select id="demoIdentitySelect" class="max-w-40 bg-white text-xs font-semibold" aria-label="Chọn tài khoản demo"></select>
+          <button type="button" id="switchIdentityBtn" class="text-xs font-bold text-indigo-600">Chuyển</button>
+        </div>
         <button type="button" id="motionToggle" class="theme-toggle" title="Tắt nền động" aria-label="Tắt nền động">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 14c2-4 4-4 6 0s4 4 6 0 4-4 4 0"/>
@@ -422,6 +452,8 @@
     <button type="button" class="nav-pill" data-scroll="catalogPanel">Danh mục</button>
     <button type="button" class="nav-pill" data-scroll="crawlPanel">Leech / Crawl</button>
     <button type="button" class="nav-pill" data-scroll="memberPanel">Thành viên</button>
+    <button type="button" class="nav-pill" data-scroll="commentPanel">Bình luận</button>
+    <button type="button" class="nav-pill" data-scroll="rolePanel">Phân quyền</button>
   </nav>
 
   <div id="alertBox" class="hidden">
@@ -670,12 +702,54 @@
         </div>
       </div>
     </section>
+    <section id="rolePanel" class="mt-6">
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <h2 class="text-lg font-bold text-slate-800">Vai trò & quyền hạn</h2>
+        <p id="currentRoleLabel" class="text-sm text-slate-500 mt-1">Đang tải phiên đăng nhập...</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+          <article class="rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
+            <h3 class="font-bold text-indigo-800">Super Admin</h3>
+            <p class="text-xs text-slate-600 mt-1">Toàn quyền: truyện, chương, bình luận, thành viên, danh mục và phân quyền.</p>
+          </article>
+          <article class="rounded-xl border border-violet-100 bg-violet-50/60 p-4">
+            <h3 class="font-bold text-violet-800">Moderator / Mod</h3>
+            <p class="text-xs text-slate-600 mt-1">Xem nội dung, xóa truyện/chương/bình luận vi phạm và khóa/mở khóa thành viên. Không sửa nội dung hay gán vai trò.</p>
+          </article>
+          <article class="rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
+            <h3 class="font-bold text-emerald-800">Uploader / Translator / Author</h3>
+            <p class="text-xs text-slate-600 mt-1">Tạo truyện và chỉ sửa/xóa truyện cùng chương do chính tài khoản đó sở hữu.</p>
+          </article>
+          <article class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <h3 class="font-bold text-slate-800">Bình luận & thành viên</h3>
+            <p class="text-xs text-slate-600 mt-1">Tài khoản đăng nhập có thể gửi bình luận; Mod/Super Admin kiểm duyệt. Danh sách thành viên chỉ Mod/Super Admin truy cập.</p>
+          </article>
+        </div>
+        <div id="roleAssignmentBox" class="mt-6 border-t border-slate-100 pt-5">
+          <h3 class="font-bold text-slate-800">Gán vai trò demo <span class="text-xs font-normal text-slate-500">(chỉ Super Admin)</span></h3>
+          <div id="roleIdentityList" class="mt-3 space-y-2" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+    <section id="commentPanel" class="mt-6">
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">Kiểm duyệt bình luận</h2>
+            <p class="text-xs text-slate-500 mt-1">Moderator/Super Admin có thể xóa bình luận vi phạm.</p>
+          </div>
+          <button type="button" id="refreshCommentsBtn" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold">Làm mới</button>
+        </div>
+        <div id="commentList" class="mt-4 space-y-2" aria-live="polite"></div>
+      </div>
+    </section>
   </main>
 
   <script>
     let allGenres = [];
     let allStories = [];
     let allMembers = [];
+    let demoIdentities = [];
+    let currentIdentity = null;
     let memberRequestId = 0;
     let selectedStoryId = null;
 
@@ -863,14 +937,17 @@
     // Khởi tạo dữ liệu ban đầu
     async function init() {
       try {
-        await fetch('/api/auth/demo-login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include'
-        });
+        currentIdentity = await apiRequest('/api/auth/me');
       } catch {
-        // Trang vẫn có thể hiển thị dữ liệu công khai.
+        currentIdentity = await apiRequest('/api/auth/demo-login', {
+          method: 'POST',
+          body: JSON.stringify({ identity: 'superadmin' })
+        });
       }
+      demoIdentities = await apiRequest('/api/auth/demo-identities');
+      renderIdentityControls();
+      applyRoleVisibility();
+      bindRoleActions();
       const genreRes = await apiRequest('/api/genres');
       allGenres = Array.isArray(genreRes) ? genreRes : [];
       renderGenreCheckboxes();
@@ -883,6 +960,114 @@
       bindDashboardActions();
       bindMemberActions();
       await loadMembers();
+      await loadComments();
+    }
+
+    const roleNames = {
+      superadmin: 'Super Admin',
+      moderator: 'Moderator / Mod',
+      uploader: 'Uploader',
+      translator: 'Translator',
+      author: 'Author'
+    };
+
+    function renderIdentityControls() {
+      const options = demoIdentities.map(identity =>
+        `<option value="${escapeHTML(identity.id)}">${escapeHTML(identity.name)} · ${escapeHTML(roleNames[identity.role] || identity.role)}</option>`
+      ).join('');
+      const accountSelect = document.getElementById('demoIdentitySelect');
+      accountSelect.innerHTML = options;
+      accountSelect.value = currentIdentity.id;
+      document.getElementById('currentRoleLabel').textContent =
+        `Đang đăng nhập: ${currentIdentity.name} — ${roleNames[currentIdentity.role] || currentIdentity.role}`;
+      const roleOptions = Object.entries(roleNames).map(([role, label]) =>
+        `<option value="${role}">${label}</option>`
+      ).join('');
+      document.getElementById('roleIdentityList').innerHTML = demoIdentities.map(identity => `
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3">
+          <div><strong class="text-sm">${escapeHTML(identity.name)}</strong><span class="ml-2 text-xs text-slate-500">${escapeHTML(identity.id)}</span></div>
+          <div class="flex items-center gap-2">
+            <select data-identity-role="${escapeHTML(identity.id)}" class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs" ${currentIdentity.role !== 'superadmin' ? 'disabled' : ''}>
+              ${roleOptions}
+            </select>
+            <button type="button" data-save-role="${escapeHTML(identity.id)}" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40" ${currentIdentity.role !== 'superadmin' ? 'disabled' : ''}>Lưu vai trò</button>
+          </div>
+        </div>
+      `).join('');
+      demoIdentities.forEach(identity => {
+        const select = document.querySelector(`[data-identity-role="${identity.id}"]`);
+        if (select) select.value = identity.role;
+      });
+    }
+
+    function applyRoleVisibility() {
+      const isSuperAdmin = currentIdentity.role === 'superadmin';
+      const isModerator = currentIdentity.role === 'moderator';
+      const canCreateStories = isSuperAdmin || ['uploader', 'translator', 'author'].includes(currentIdentity.role);
+      document.getElementById('roleAssignmentBox').classList.toggle('hidden', !isSuperAdmin);
+      document.getElementById('memberPanel').classList.toggle('hidden', !isSuperAdmin && !isModerator);
+      document.querySelector('[data-scroll="memberPanel"]').classList.toggle('hidden', !isSuperAdmin && !isModerator);
+      document.getElementById('commentPanel').classList.toggle('hidden', !isSuperAdmin && !isModerator);
+      document.querySelector('[data-scroll="commentPanel"]').classList.toggle('hidden', !isSuperAdmin && !isModerator);
+      ['catalogPanel', 'crawlPanel'].forEach(id =>
+        document.getElementById(id).classList.toggle('hidden', !isSuperAdmin)
+      );
+      document.getElementById('storyForm').classList.toggle('hidden', !canCreateStories);
+      document.getElementById('importStoriesBtn').classList.toggle('hidden', !isSuperAdmin);
+      document.getElementById('bulkChapterBtn').classList.toggle('hidden', !canCreateStories && !isSuperAdmin);
+    }
+
+    function canManageStory(story) {
+      return currentIdentity.role === 'superadmin' || story.ownerId === currentIdentity.id;
+    }
+
+    function bindRoleActions() {
+      document.getElementById('switchIdentityBtn').addEventListener('click', async () => {
+        try {
+          currentIdentity = await apiRequest('/api/auth/demo-login', {
+            method: 'POST',
+            body: JSON.stringify({ identity: document.getElementById('demoIdentitySelect').value })
+          });
+          renderIdentityControls();
+          applyRoleVisibility();
+          await refreshRoleData();
+        } catch (err) { showAlert(err.message, 'error'); }
+      });
+      document.getElementById('roleIdentityList').addEventListener('click', async event => {
+        const button = event.target.closest('[data-save-role]');
+        if (!button) return;
+        const identityId = button.dataset.saveRole;
+        const role = document.querySelector(`[data-identity-role="${identityId}"]`).value;
+        try {
+          await apiRequest(`/api/auth/demo-identities/${encodeURIComponent(identityId)}/role`, {
+            method: 'PUT',
+            body: JSON.stringify({ role })
+          });
+          demoIdentities = await apiRequest('/api/auth/demo-identities');
+          currentIdentity = await apiRequest('/api/auth/me');
+          renderIdentityControls();
+          applyRoleVisibility();
+          await refreshRoleData();
+          showAlert('Đã cập nhật vai trò demo.', 'success');
+        } catch (err) { showAlert(err.message, 'error'); }
+      });
+      document.getElementById('refreshCommentsBtn').addEventListener('click', loadComments);
+      document.getElementById('commentList').addEventListener('click', async event => {
+        const button = event.target.closest('[data-delete-comment]');
+        if (!button) return;
+        try {
+          await apiRequest(`/api/comments/${button.dataset.deleteComment}`, { method: 'DELETE' });
+          await loadComments();
+          showAlert('Đã xóa bình luận vi phạm.', 'success');
+        } catch (err) { showAlert(err.message, 'error'); }
+      });
+    }
+
+    async function refreshRoleData() {
+      try { await loadCatalog(); } catch (err) { showAlert(err.message, 'error'); }
+      await loadStories();
+      await loadMembers();
+      await loadComments();
     }
 
     let catalogData = { genres: [], authors: [], teams: [] };
@@ -1033,6 +1218,25 @@
       }
     }
 
+    async function loadComments() {
+      if (!['superadmin', 'moderator'].includes(currentIdentity.role)) return;
+      const list = document.getElementById('commentList');
+      try {
+        const result = await apiRequest('/api/comments');
+        list.innerHTML = result.length ? result.map(comment => `
+          <article class="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-slate-200 p-3">
+            <div>
+              <p class="text-sm">${escapeHTML(comment.content)}</p>
+              <p class="mt-1 text-xs text-slate-500">${escapeHTML(comment.authorName)} · Truyện #${comment.storyId}, chương #${comment.chapterId}</p>
+            </div>
+            <button type="button" data-delete-comment="${comment.id}" class="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700">Xóa vi phạm</button>
+          </article>
+        `).join('') : '<p class="text-sm text-slate-500 italic">Chưa có bình luận nào.</p>';
+      } catch (err) {
+        list.innerHTML = `<p class="text-sm text-red-600">${escapeHTML(err.message)}</p>`;
+      }
+    }
+
     function renderGenreCheckboxes() {
       const container = document.getElementById('genreCheckboxes');
       container.innerHTML = allGenres.map(g => `
@@ -1070,6 +1274,13 @@
         const labelTags = (story.labels || []).map(label => `<span class="mini-label">${label}</span>`).join('');
         const cover = story.cover ? `<img src="${story.cover}" alt="" class="w-12 h-16 object-cover rounded-lg border" onerror="this.style.display='none'" />` : `<div class="w-12 h-16 rounded-lg bg-slate-100 grid place-items-center text-slate-400 text-xs">ZC</div>`;
         const author = (story.authors || []).join(', ') || 'Chưa rõ';
+        const canManage = canManageStory(story);
+        const canDelete = canManage || ['superadmin', 'moderator'].includes(currentIdentity.role);
+        const storyActions = `
+          <button onclick="selectStoryForChapters(${story.id})" class="px-2.5 py-1 text-xs font-semibold bg-slate-800 text-white rounded hover:bg-slate-700">Chương</button>
+          ${canManage ? `<button onclick="editStory(${story.id})" class="px-2.5 py-1 text-xs font-semibold bg-amber-100 text-amber-800 rounded hover:bg-amber-200">Sửa</button>` : ''}
+          ${canDelete ? `<button onclick="deleteStory(${story.id}, '${story.title.replace(/'/g, "\\'")}')" class="px-2.5 py-1 text-xs font-semibold bg-red-100 text-red-700 rounded hover:bg-red-200">Xóa</button>` : ''}
+        `;
 
         return `
           <div class="p-4 rounded-lg border transition ${isSelected ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-200 hover:border-slate-300'}">
@@ -1083,15 +1294,7 @@
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="selectStoryForChapters(${story.id})" class="px-2.5 py-1 text-xs font-semibold bg-slate-800 text-white rounded hover:bg-slate-700">
-                  Chương
-                </button>
-                <button onclick="editStory(${story.id})" class="px-2.5 py-1 text-xs font-semibold bg-amber-100 text-amber-800 rounded hover:bg-amber-200">
-                  Sửa
-                </button>
-                <button onclick="deleteStory(${story.id}, '${story.title.replace(/'/g, "\\'")}')" class="px-2.5 py-1 text-xs font-semibold bg-red-100 text-red-700 rounded hover:bg-red-200">
-                  Xóa
-                </button>
+                ${storyActions}
               </div>
             </div>
             <div class="mt-2 flex flex-wrap gap-1">${genreTags}</div>
@@ -1212,7 +1415,7 @@
       selectedStoryId = storyId;
       const story = allStories.find(s => s.id === storyId);
       document.getElementById('selectedStoryHeading').textContent = `Truyện: ${story.title}`;
-      document.getElementById('chapterForm').classList.remove('hidden');
+      document.getElementById('chapterForm').classList.toggle('hidden', !canManageStory(story));
       document.getElementById('chapterListWrapper').classList.remove('hidden');
       resetChapterForm();
       renderStoryList();
@@ -1236,12 +1439,8 @@
             <p class="text-sm font-bold text-slate-800">Chương ${ch.number}: ${ch.title}</p>
           </div>
           <div class="flex gap-1.5 shrink-0">
-            <button onclick="editChapter(${ch.id})" class="px-2 py-1 text-xs font-semibold bg-amber-100 text-amber-800 rounded hover:bg-amber-200">
-              Sửa
-            </button>
-            <button onclick="deleteChapter(${ch.id}, ${ch.number})" class="px-2 py-1 text-xs font-semibold bg-red-100 text-red-700 rounded hover:bg-red-200">
-              Xóa
-            </button>
+            ${canManageStory(allStories.find(story => story.id === ch.storyId)) ? `<button onclick="editChapter(${ch.id})" class="px-2 py-1 text-xs font-semibold bg-amber-100 text-amber-800 rounded hover:bg-amber-200">Sửa</button>` : ''}
+            ${canManageStory(allStories.find(story => story.id === ch.storyId)) || ['superadmin', 'moderator'].includes(currentIdentity.role) ? `<button onclick="deleteChapter(${ch.id}, ${ch.number})" class="px-2 py-1 text-xs font-semibold bg-red-100 text-red-700 rounded hover:bg-red-200">Xóa</button>` : ''}
           </div>
         </div>
       `).join('');
