@@ -2,8 +2,10 @@
 
 ## Cấu hình Flask và Supabase
 
-1. Dùng dự án đã có bảng `public.profiles`, trigger `on_auth_user_created` và các chính sách RLS trong [schema.sql](database/schema.sql). Chỉ chạy toàn bộ schema trên cơ sở dữ liệu mới. Tài khoản cũ thiếu hồ sơ cần được quản trị viên bổ sung hồ sơ trước khi đăng nhập.
-2. Tạo `backend/.env` theo mẫu dưới đây. Dùng khóa publishable hoặc anon. Không đưa file này lên Git.
+1. Dự án zerochapter đã được khởi tạo. Không chạy lại schema trên dự án này. Dùng [verify_tv3.sql](database/verify_tv3.sql) trong SQL Editor để kiểm tra cấu trúc và quyền đọc. Danh mục trống có thể trả về `false`. Hàm `is_admin()` dùng trong các chính sách nằm trong schema `zerochapter_private`.
+
+   Backend cần bảng `public.profiles`, trigger `on_auth_user_created` và các chính sách RLS trong [schema.sql](database/schema.sql). Chỉ chạy toàn bộ schema trên cơ sở dữ liệu mới. Tài khoản cũ thiếu hồ sơ cần được quản trị viên bổ sung hồ sơ trước khi đăng nhập.
+2. Nếu chưa có `backend/.env`, sao chép [mẫu cấu hình](.env.example) thành `backend/.env` rồi điền thông tin của cùng dự án. Dùng khóa publishable hoặc anon. Không đưa file này lên Git.
 3. Bật Email trong Supabase Auth. Đặt Site URL trỏ đến trang đăng nhập, ví dụ `http://localhost:5500/login/login.html`. Nếu bật Confirm email, người dùng cần xác nhận trước khi đăng nhập.
 4. Trong [mẫu thư Supabase Auth](https://supabase.com/docs/guides/auth/auth-email-templates), chỉnh **Reset password** để gửi mã một lần. Ví dụ nội dung HTML là `<p>Mã đặt lại mật khẩu ZeroChapter của bạn là <strong>{{ .Token }}</strong>. Nhập mã trên trang Quên mật khẩu. Không chia sẻ mã này.</p>`. Giao diện dùng mã nhập tay. Nếu chỉ gửi đường dẫn mặc định thì người dùng sẽ không có mã để nhập. Kiểm tra cấu hình SMTP và quyền gửi tới địa chỉ nhận.
 
@@ -20,7 +22,7 @@ Cửa sổ thứ nhất chạy Flask trong môi trường Python đã kích ho�
 
 ```sh
 python -m pip install -r backend/requirements.txt
-python backend/app.py
+python -m flask --app backend/app.py run --host 127.0.0.1 --port 5000
 ```
 
 Cửa sổ thứ hai chạy máy chủ tĩnh chỉ phục vụ frontend.
