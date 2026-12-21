@@ -53,3 +53,17 @@ python -m unittest test_auth -v
 Kiểm thử tự động giả lập phản hồi HTTP. Khi có cấu hình thật, đăng ký bằng email nhận được thư, xác nhận, đăng nhập rồi tải lại trang. Đổi tên ở trang cá nhân và kiểm tra tên trên trang chủ. Quyền lấy từ profiles, email lấy từ Auth. Thử mật khẩu cũ sai rồi đổi đúng, đăng nhập lại và đăng xuất. Cuối cùng yêu cầu mã ở Quên mật khẩu, nhập mã cùng mật khẩu mới và kiểm tra đăng nhập lại.
 
 Phiên Flask lưu trong sessionStorage của tab. Khi API trả 401, trình duyệt thử làm mới một lần. Đăng xuất thu hồi phiên hiện tại tại Supabase và xóa phiên trên tab. JWT đã phát hành có thể còn hiệu lực tới khi hết hạn.
+
+## Kiểm thử đăng ký, đăng nhập và khôi phục với Supabase thật
+
+Chạy riêng từ thư mục gốc sau khi cấu hình `backend/.env` và cài thư viện. Lệnh sử dụng Flask test client để gọi các route thật của ứng dụng, không cần mở máy chủ. Nó không tự chạy trong bộ unittest.
+
+```sh
+python backend/check_tv3_live.py
+```
+
+- Kiểm tra tên máy chủ trước khi nhập `TV3`. Chỉ dùng địa chỉ email mới do bạn quản lý, có thể nhận thư từ dự án. Với dịch vụ gửi thư mặc định, dùng địa chỉ thành viên của tổ chức Supabase.
+- Lệnh tạo tài khoản thử có mật khẩu ngẫu nhiên. Nếu dự án yêu cầu xác nhận, mở thư đăng ký và nhấn xác nhận trước khi tiếp tục. Nếu đã đăng ký trước đây, dùng email thử khác.
+- Lệnh đăng nhập, kiểm tra hồ sơ người đọc và đăng xuất. Sau đó lệnh yêu cầu thư khôi phục. Chỉ nhập mã và mật khẩu mới trong terminal riêng trên máy của bạn. Nếu thư chỉ có liên kết, kiểm tra mẫu Reset password ở trên.
+- Kiểm thử chỉ hoàn tất khi tài khoản cũ đăng nhập được bằng mật khẩu mới và mật khẩu trước đó bị từ chối. Tài khoản thử vẫn tồn tại kể cả khi dừng giữa chừng. Không dùng lại mật khẩu cá nhân.
+- HTTP 429 báo giới hạn yêu cầu. Chờ trước khi thử lại. HTTP 202 chỉ xác nhận máy chủ nhận yêu cầu gửi thư, chưa xác nhận email đã đến.
