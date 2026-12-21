@@ -146,7 +146,53 @@ function showError(title, desc) {
   errorCardEl.classList.remove("hidden");
 }
 
-async function showReader(comicId, chapterIdx) {
+let saves = Promise.resolve();
+let stopTracking = () => {};
+const saveStatus = document.getElementById("saveStatus");
+
+function trackReading(comic, chapter, request, initialPage) {
+  const panels = Array.from(chapterPagesBoxEl.children);
+  const numbers = chapter.items?.map(item => item.page_number) || [1];
+  const first = Math.max(0, numbers.indexOf(initialPage));
+  if (first) panels[first].scrollIntoView();
+  else window.scrollTo(0, 0);
+  if (!zcSession.hasSession()) return;
+
+  let last = null;
+  let timer;
+  function save(index) {
+    const pageNumber = numbers[index];
+    if (request !== readerRequest || pageNumber === last) return;
+    last = pageNumber;
+    const body = {storyId: Number(comic.id), chapterId: chapter.id, pageNumber};
+    // Gửi tuần tự để phản hồi chậm không làm lùi tiến độ.
+    saves = saves.then(() => zcSession.api("history", "PUT", body))
+      .then(() => { if (readerRequest === request) saveStatus.textContent = ""; })
+      .catch(error => {
+        if (readerRequest !== request || error.status === 401) return;
+        last = null;
+        saveStatus.textContent = "Chưa lưu được tiến độ đọc.";
+      });
+  }
+  save(first);
+  if (numbers.length < 2) return;
+  function onScroll() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const index = panels.findLastIndex(panel => panel.getBoundingClientRect().top <= innerHeight / 2);
+      save(Math.max(0, index));
+    }, 300);
+  }
+  window.addEventListener("scroll", onScroll);
+  stopTracking = () => {
+    clearTimeout(timer);
+    window.removeEventListener("scroll", onScroll);
+  };
+}
+
+async function showReader(comicId, chapterIdx, initialPage = 1) {
+  stopTracking();
+  saveStatus.textContent = "";
   const request = ++readerRequest;
   const comic = comics.find((item) => item.id === comicId);
   if (!comic) {
@@ -166,9 +212,10 @@ async function showReader(comicId, chapterIdx) {
 
   if (comic.remote && !chapter.pages) {
     try {
-      const content=await loadJSON('/api/chapters/'+chapter.id)
+      const content=await zcSession.api('chapters/'+chapter.id)
       if(request!==readerRequest)return
-      chapter.pages=[...(content.text?[content.text]:[]),...(content.pages||[]).map(url=>new URL(url,location.href).href)]
+      chapter.items = content.items
+      chapter.pages = content.items ? content.items.map(item => item.content) : [...(content.text?[content.text]:[]),...(content.pages||[]).map(url=>new URL(url,location.href).href)]
     } catch {
       if(request===readerRequest)showError("Không tải được chương", "Hãy thử lại sau.")
       return
@@ -178,6 +225,7 @@ async function showReader(comicId, chapterIdx) {
     const url=new URL(location.href)
     url.searchParams.set('comic',comic.id)
     url.searchParams.set('chapter',chapter.id)
+    url.searchParams.delete('page')
     history.replaceState(null,'',url)
   }
   document.title=chapter.title+' · '+comic.title+' | ZeroChapter'
@@ -226,11 +274,11 @@ async function showReader(comicId, chapterIdx) {
 
       const label = document.createElement("div");
       label.className = "page-panel-label";
-      label.textContent = `Trang ${pIdx + 1}`;
+      label.textContent = `Trang ${chapter.items?.[pIdx]?.page_number ?? pIdx + 1}`;
       panel.appendChild(label);
 
       if (
-        typeof pageItem === "string" &&
+        (chapter.items ? chapter.items[pIdx].page_type === "image" : typeof pageItem === "string") &&
         (pageItem.startsWith("data:image") || pageItem.startsWith("http"))
       ) {
         const img = document.createElement("img");
@@ -249,10 +297,12 @@ async function showReader(comicId, chapterIdx) {
     });
   }
 
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (comic.remote && pages.length) trackReading(comic, chapter, request, initialPage);
+  else window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function showDetail(comicId) {
+  stopTracking();
   ++readerRequest;
   const comic = comics.find((item) => item.id === comicId) || comics[0];
   currentComicId = comic.id;
@@ -325,7 +375,7 @@ function applyRawJson(rawText) {
       importErrorMsgEl.textContent = "JSON không chứa danh sách truyện hợp lệ.";
       return;
     }
-    comics = list;
+    comics = list.map(item => ({...item, remote: false}));
     currentComicId = comics[0].id || "test-1";
     importErrorMsgEl.textContent = "";
     importDataCardEl.classList.add("hidden");
@@ -409,11 +459,6 @@ themeBtn.onclick=()=>{
 updateMode()
 window.addEventListener('storage',updateMode)
 window.addEventListener('pageshow',updateMode)
-async function loadJSON(path){
- const res=await fetch(path,{credentials:'include',signal:AbortSignal.timeout(10000)})
- if(!res.ok)throw Error(path)
- return res.json()
-}
 async function openStory(){
  const id=params.get('comic')
  const requested=params.get('chapter')
@@ -429,7 +474,7 @@ async function openStory(){
  let source
  if(demo)source=zcSamples
  else{
-  const [story,chapters]=await Promise.all([loadJSON('/api/stories/'+id),loadJSON('/api/stories/'+id+'/chapters')])
+  const [story,chapters]=await Promise.all([zcSession.api('stories/'+id),zcSession.api('stories/'+id+'/chapters')])
   source=[{...story,chapters}]
  }
  comics=source.map(b=>({
@@ -442,6 +487,6 @@ async function openStory(){
  const comic=comics.find(c=>c.id===id)
  if(!comic)throw Error()
  if(!requested)showDetail(id)
- else showReader(id,comic.chapters.findIndex(c=>String(c.id)===requested))
+ else showReader(id,comic.chapters.findIndex(c=>String(c.id)===requested),Number(params.get('page')))
 }
 openStory().catch(()=>showError('Không tải được truyện','Kiểm tra mã truyện hoặc kết nối máy chủ.'))

@@ -16,9 +16,8 @@ def health_check():
             "message": "Backend và Supabase hoạt động bình thường"
         }), 200
 
-    except Exception as e:
+    except Exception:
         return jsonify({
             "status": "error",
-            "message": "Backend chạy nhưng không thể kết nối Supabase",
-            "error": str(e)
-        }), 500
+            "message": "Backend chạy nhưng không thể kết nối Supabase"
+        }), 503

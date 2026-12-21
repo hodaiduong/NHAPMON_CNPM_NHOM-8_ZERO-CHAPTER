@@ -589,7 +589,7 @@ function authorize(resource, action, findEntity) {
 // ==========================================
 // 3. API ĐỌC CÔNG KHAI VÀ CÁC API QUẢN LÝ CÓ PHÂN QUYỀN
 // ==========================================
-app.get('/api/genres', (req, res) => {
+app.get(['/api/genres','/api/stories/genres'], (req, res) => {
   res.json(GENRES);
 });
 
@@ -621,8 +621,10 @@ app.post('/api/catalog/:type', authorize('catalog', 'write'), (req, res) => {
   res.status(400).json({ success: false, message: 'Loại danh mục không hợp lệ!' });
 });
 
-app.get('/api/stories', (req, res) => {
-  const catalogStories = stories.map(story => ({
+app.get(['/api/stories','/api/stories/genre/:genreId'], (req, res) => {
+  const selected = req.params.genreId === undefined ? stories :
+    stories.filter(story => story.genres.some(id => String(id) === req.params.genreId));
+  const catalogStories = selected.map(story => ({
     id: story.id,
     title: story.title,
     ownerId: story.ownerId,
@@ -744,7 +746,11 @@ app.get('/api/chapters/:chapterId', (req, res) => {
     number: chapter.chapterNumber,
     title: chapter.title || `Chương ${chapter.chapterNumber}`,
     text: chapter.content || '',
-    pages: Array.isArray(chapter.images) ? chapter.images : []
+    pages: Array.isArray(chapter.images) ? chapter.images : [],
+    items: [
+      ...(chapter.content ? [{page_type:'text',content:chapter.content}] : []),
+      ...(Array.isArray(chapter.images) ? chapter.images : []).map(content => ({page_type:'image',content}))
+    ].map((item,index) => ({...item,page_number:index+1}))
   });
 });
 

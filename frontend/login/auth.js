@@ -1,273 +1,90 @@
+'use strict'
 
-// TV3 - Đăng ký và đăng nhập ZeroChapter
-// Phiên bản Frontend
+const byId = id => document.getElementById(id)
+const {api, clearSession, cookieMode} = zcSession
+const home = '../giaodien/index.html'
 
-const USERS_KEY = "zerochapter_demo_users";
-const SESSION_KEY = "zerochapter_current_user";
-
-// Lấy danh sách tài khoản
-function getUsers() {
-    return JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
+function bind(formId, messageId, submit) {
+  const form = byId(formId)
+  if (!form) return
+  const button = form.querySelector('button[type="submit"]')
+  const message = byId(messageId)
+  form.addEventListener('submit', async event => {
+    event.preventDefault()
+    if (button.disabled) return
+    button.disabled = true
+    message.className = ''
+    message.textContent = 'Đang xử lý…'
+    try {
+      const text = await submit(form, button)
+      message.className = 'success'
+      message.textContent = text || ''
+    } catch (error) {
+      message.className = 'error'
+      const errors = {
+        400: 'Kiểm tra lại thông tin đã nhập hoặc yêu cầu mã mới.',
+        401: 'Email hoặc mật khẩu chưa đúng. Hãy kiểm tra xác nhận email.',
+        403: 'Tài khoản không được phép truy cập.',
+        409: 'Email đã được sử dụng.',
+        429: 'Quá nhiều yêu cầu. Vui lòng thử lại sau.'
+      }
+      message.textContent = errors[error.status] || error.validation ||
+        'Không thể kết nối dịch vụ tài khoản. Vui lòng thử lại sau.'
+    } finally {
+      button.disabled = false
+    }
+  })
 }
 
-// Băm mật khẩu cục bộ
-async function hashPassword(password, salt) {
-    const encoder = new TextEncoder();
-
-    const key = await crypto.subtle.importKey(
-        "raw",
-        encoder.encode(password),
-        "PBKDF2",
-        false,
-        ["deriveBits"]
-    );
-
-    const hash = await crypto.subtle.deriveBits(
-        {
-            name: "PBKDF2",
-            salt: encoder.encode(salt),
-            iterations: 600000,
-            hash: "SHA-256"
-        },
-        key,
-        256
-    );
-
-    return Array.from(new Uint8Array(hash))
-        .map(byte => byte.toString(16).padStart(2, "0"))
-        .join("");
+function validate(condition, validation) {
+  if (!condition) throw Object.assign(Error(validation), {validation})
 }
 
-// Hiển thị thông báo
-function showMessage(element, text, type) {
-    element.textContent = text;
-    element.className = type;
+function checkPassword(password) {
+  validate(password.length >= 8, 'Mật khẩu cần ít nhất 8 ký tự.')
+  validate(password === byId('confirmPassword').value, 'Mật khẩu xác nhận không khớp.')
 }
 
-// ==========================
-// CHỨC NĂNG ĐĂNG KÝ
-// ==========================
+bind('registerForm', 'registerMessage', async form => {
+  const name = byId('registerName').value.trim()
+  const email = byId('registerEmail').value.trim()
+  const password = byId('registerPassword').value
+  validate(name.length >= 2 && name.length <= 100, 'Họ tên cần từ 2 đến 100 ký tự.')
+  checkPassword(password)
+  const data = await api('auth/register', 'POST', {email, password, name})
+  form.reset()
+  if (!cookieMode && data?.access_token) return location.replace(home)
+  return cookieMode ? 'Đã đăng ký. Bạn có thể đăng nhập.' :
+    'Kiểm tra email để xác nhận tài khoản trước khi đăng nhập.'
+})
 
-const registerForm = document.getElementById("registerForm");
+bind('loginForm', 'loginMessage', async form => {
+  await api('auth/login', 'POST', {
+    email: byId('loginEmail').value.trim(), password: byId('loginPassword').value
+  })
+  form.reset()
+  location.replace(home)
+})
 
-if (registerForm) {
-    registerForm.addEventListener("submit", async function (event) {
-        event.preventDefault();
-
-        const name = document.getElementById("registerName").value.trim();
-
-        const email = document.getElementById("registerEmail")
-            .value.trim().toLowerCase();
-
-        const password = document.getElementById("registerPassword").value;
-
-        const confirmPassword = document.getElementById("confirmPassword").value;
-
-        const message = document.getElementById("registerMessage");
-
-        if (name.length < 2) {
-            showMessage(message, "Vui lòng nhập họ tên hợp lệ!", "error");
-            return;
-        }
-
-        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (!emailPattern.test(email)) {
-            showMessage(message, "Email không hợp lệ!", "error");
-            return;
-        }
-
-        if (password.length < 8) {
-            showMessage(message, "Mật khẩu phải có ít nhất 8 ký tự!", "error");
-            return;
-        }
-
-        if (password !== confirmPassword) {
-            showMessage(message, "Mật khẩu xác nhận không khớp!", "error");
-            return;
-        }
-
-        const button = registerForm.querySelector("button");
-        button.disabled = true;
-
-        try {
-            const salt = crypto.randomUUID();
-            const passwordHash = await hashPassword(password, salt);
-
-            const users = getUsers();
-
-            const existingUser = users.find(
-                user => user.email === email
-            );
-
-            if (existingUser) {
-                showMessage(message, "Email này đã được đăng ký!", "error");
-                return;
-            }
-
-            const newUser = {
-                userId: crypto.randomUUID(),
-                name: name,
-                email: email,
-                salt: salt,
-                passwordHash: passwordHash,
-                role: "member"
-            };
-
-            users.push(newUser);
-
-            localStorage.setItem(
-                USERS_KEY,
-                JSON.stringify(users)
-            );
-
-            showMessage(
-                message,
-                "Đăng ký thành công!",
-                "success"
-            );
-
-            registerForm.reset();
-
-        } catch (error) {
-            showMessage(message, "Không thể đăng ký tài khoản!", "error");
-        } finally {
-            button.disabled = false;
-        }
-    });
-}
-
-// ==========================
-// CHỨC NĂNG ĐĂNG NHẬP
-// ==========================
-
-const loginForm = document.getElementById("loginForm");
-
-if (loginForm) {
-    loginForm.addEventListener("submit", async function (event) {
-        event.preventDefault();
-
-        const email = document.getElementById("loginEmail")
-            .value.trim().toLowerCase();
-
-        const password = document.getElementById("loginPassword").value;
-
-        const message = document.getElementById("loginMessage");
-
-        const button = loginForm.querySelector("button");
-        button.disabled = true;
-
-        try {
-            const users = getUsers();
-
-            const user = users.find(
-                item => item.email === email
-            );
-
-            if (!user) {
-                showMessage(
-                    message,
-                    "Email hoặc mật khẩu không chính xác!",
-                    "error"
-                );
-                return;
-            }
-
-            if (!user.passwordHash || !user.salt) {
-                showMessage(
-                    message,
-                    "Tài khoản cũ. Vui lòng đăng ký bằng email mới!",
-                    "error"
-                );
-                return;
-            }
-
-            const passwordHash = await hashPassword(
-                password,
-                user.salt
-            );
-
-            if (passwordHash !== user.passwordHash) {
-                showMessage(
-                    message,
-                    "Email hoặc mật khẩu không chính xác!",
-                    "error"
-                );
-                return;
-            }
-
-            const currentUser = {
-                userId: user.userId,
-                name: user.name,
-                email: user.email,
-                role: user.role
-            };
-
-            sessionStorage.setItem(
-                SESSION_KEY,
-                JSON.stringify(currentUser)
-            );
-
-            showMessage(
-                message,
-                "Đăng nhập thành công!",
-                "success"
-            );
-
-            loginForm.reset();
-
-            setTimeout(function () {
-window.location.href = "../giaodien/index.html";
-            }, 1500);
-
-        } catch (error) {
-            showMessage(
-                message,
-                "Đã xảy ra lỗi khi đăng nhập!",
-                "error"
-            );
-        } finally {
-            button.disabled = false;
-        }
-    });
-}
-
-// =================================
-// TV3 - CHỨC NĂNG QUÊN MẬT KHẨU
-// =================================
-
-const forgotPasswordForm =
-    document.getElementById("forgotPasswordForm");
-
-if (forgotPasswordForm) {
-
-    forgotPasswordForm.addEventListener("submit", function (event) {
-
-        event.preventDefault();
-
-        const email = document.getElementById("forgotEmail")
-            .value.trim().toLowerCase();
-
-        const message = document.getElementById("forgotMessage");
-
-        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (!emailPattern.test(email)) {
-            message.textContent = "Vui lòng nhập email hợp lệ!";
-            message.className = "error";
-            return;
-        }
-
-        // Mô phỏng giao diện gửi yêu cầu.
-        // Backend sẽ xử lý việc gửi email thật sau.
-
-        message.textContent =
-            "Chức năng khôi phục qua email hiện chưa khả dụng.";
-
-        message.className = "success";
-
-        forgotPasswordForm.reset();
-
-    });
-
-}
+bind('forgotPasswordForm', 'forgotMessage', async (form, button) => {
+  const email = byId('forgotEmail').value.trim()
+  const fields = byId('resetFields')
+  if (fields.hidden) {
+    validate(!cookieMode, 'Bản máy chủ này chưa hỗ trợ khôi phục qua Supabase.')
+    await api('auth/forgot-password', 'POST', {email})
+    byId('forgotEmail').readOnly = true
+    fields.hidden = byId('retry').hidden = false
+    for (const input of fields.querySelectorAll('input')) input.disabled = false
+    button.textContent = 'Đặt lại mật khẩu'
+    byId('otp').focus()
+    return 'Nếu email đã đăng ký, bạn sẽ nhận được mã xác nhận. Hãy kiểm tra cả thư rác.'
+  }
+  const password = byId('newPassword').value
+  checkPassword(password)
+  await api('auth/reset-password', 'POST', {email, password, otp: byId('otp').value.trim()})
+  clearSession()
+  form.reset()
+  fields.hidden = button.hidden = byId('retry').hidden = true
+  for (const input of fields.querySelectorAll('input')) input.disabled = true
+  return 'Đã đặt lại mật khẩu. Hãy quay lại đăng nhập bằng mật khẩu mới.'
+})

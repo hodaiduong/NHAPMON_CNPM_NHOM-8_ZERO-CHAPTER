@@ -1,5 +1,5 @@
 Flask
 Flask-Cors
-supabase
+supabase>=2.34.3,<3
 python-dotenv
 PyJWT
