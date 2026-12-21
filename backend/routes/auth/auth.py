@@ -1,6 +1,7 @@
 
+
 from flask import g
-from routes.auth.middleware import require_auth
+from routes.auth.middleware import require_auth, require_admin
 
 from flask import Blueprint, request, jsonify
 from database.supabase_client import create_supabase_client
@@ -107,4 +108,12 @@ def get_current_user():
             "id": user.id,
             "email": user.email
         }
+    }), 200
+
+@auth_bp.route("/admin-check", methods=["GET"])
+@require_admin
+def admin_check():
+    return jsonify({
+        "status": "success",
+        "message": "Bạn có quyền Admin"
     }), 200

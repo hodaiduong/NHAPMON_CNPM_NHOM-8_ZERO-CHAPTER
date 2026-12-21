@@ -46,10 +46,46 @@ def require_auth(func):
 
             return func(*args, **kwargs)
 
-        except Exception:
+        except Exception as e:
+            print("LỖI XÁC THỰC:", repr(e))
+
             return jsonify({
                 "status": "error",
-                "message": "Token không hợp lệ hoặc đã hết hạn"
+                "message": "Lỗi xác thực token"
             }), 401
+
+    return wrapper
+
+def require_admin(func):
+    @wraps(func)
+    @require_auth
+    def wrapper(*args, **kwargs):
+        try:
+            result = (
+                g.supabase.table("profiles")
+                .select("role")
+                .eq("id", g.current_user.id)
+                .execute()
+            )
+
+            if not result.data:
+                return jsonify({
+                    "status": "error",
+                    "message": "Không tìm thấy thông tin tài khoản"
+                }), 403
+
+            if result.data[0]["role"] != "admin":
+                return jsonify({
+                    "status": "error",
+                    "message": "Bạn không có quyền Admin"
+                }), 403
+
+            return func(*args, **kwargs)
+
+        except Exception as e:
+            return jsonify({
+                "status": "error",
+                "message": str(e)
+            }), 500
 
     return wrapper
