@@ -7,7 +7,7 @@ import httpx
 from playwright.sync_api import sync_playwright
 from test_auth import AuthTest, USER
 
-ROOT = Path(__file__).resolve().parents[1] / "frontend" / "login"
+ROOT = Path(__file__).resolve().parents[1] / "frontend"
 ORIGIN = "http://localhost:5500"
 
 
@@ -39,8 +39,10 @@ def check(browser, width):
             result = fixture.client.post(url.split("5000", 1)[1], json=r.request.post_data_json)
             statuses.append(result.status_code)
             return r.fulfill(status=result.status_code, headers=headers, json=result.json)
-        if url.startswith(ORIGIN + "/login/"):
-            file = ROOT / url.rsplit("/", 1)[-1]
+        if url.startswith("http://127.0.0.1:5000/api/"):
+            return r.fulfill(json=[], headers={"Access-Control-Allow-Origin": ORIGIN})
+        if url.startswith((ORIGIN + "/login/", ORIGIN + "/giaodien/")):
+            file = ROOT / url.split("?", 1)[0].removeprefix(ORIGIN + "/")
             if file.is_file():
                 return r.fulfill(path=file)
         return r.fulfill(status=204)
@@ -52,6 +54,12 @@ def check(browser, width):
             page.goto(ORIGIN + "/login/forgot-password.html")
             if width == 360:
                 page.click("#theme")
+            page.click("#back")
+            page.wait_for_selector("#access[open] #loginEmail")
+            assert page.url == ORIGIN + "/giaodien/index.html"
+            box = page.locator("#access").bounding_box()
+            assert abs(box["x"] + box["width"] / 2 - width / 2) < 2
+            page.click("#loginForm a")
             page.fill("#forgotEmail", USER["email"])
             page.click("#submitRecovery")
             page.wait_for_selector("#otp")
@@ -78,6 +86,7 @@ def check(browser, width):
             page.click("#submitRecovery")
             page.get_by_text("Đã đổi mật khẩu").wait_for()
             page.click("#back")
+            page.wait_for_selector("#access[open] #loginEmail")
             page.fill("#loginEmail", USER["email"])
             for password, expected in [("ExampleOld!", 401), ("Example123!", 200)]:
                 page.fill("#loginPassword", password)
