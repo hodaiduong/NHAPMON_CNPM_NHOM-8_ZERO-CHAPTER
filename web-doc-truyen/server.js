@@ -1,9 +1,19 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const crypto = require('crypto');
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
+const sessions = new Map();
+const demoIdentities = [
+  { id: 'superadmin', name: 'Super Admin', role: 'superadmin' },
+  { id: 'moderator', name: 'Điều hành viên', role: 'moderator' },
+  { id: 'uploader', name: 'Người đăng truyện', role: 'uploader' },
+  { id: 'translator', name: 'Nhóm dịch', role: 'translator' },
+  { id: 'author', name: 'Tác giả', role: 'author' }
+];
+const ROLES = ['superadmin', 'moderator', 'uploader', 'translator', 'author'];
 
 app.use(cors());
 app.use(express.json());
@@ -80,6 +90,7 @@ let stories = [
     labels: ['Mới'],
     authorId: 3,
     teamId: 2,
+    ownerId: 'translator',
     hidden: false,
     format: 'text',
     createdAt: '2026-01-01T08:00:00+07:00',
@@ -100,6 +111,108 @@ let stories = [
     format: 'text',
     createdAt: '2026-01-01T08:00:00+07:00',
     updatedAt: '2026-01-03T10:00:00+07:00'
+  },
+  {
+    id: 5,
+    title: 'Thành Phố Sau Màn Sương',
+    author: 'Mây Xanh',
+    description: 'Một người đưa thư lần theo những bức thư không người nhận để khám phá khu phố biến mất sau mỗi đêm sương.',
+    genres: [3, 5],
+    cover: 'https://www.gstatic.com/webp/gallery/1.jpg',
+    status: 'DANG_TIEN_HANH',
+    labels: ['Mới'],
+    authorId: 3,
+    teamId: 2,
+    ownerId: 'translator',
+    hidden: false,
+    format: 'text',
+    createdAt: '2026-01-04T08:00:00+07:00',
+    updatedAt: '2026-01-04T08:00:00+07:00'
+  },
+  {
+    id: 6,
+    title: 'Kiếm Ảnh Trên Đỉnh Vân',
+    author: 'Bút Mực Đêm',
+    description: 'Một kiếm khách trẻ tìm lại những mảnh ký ức bị phong ấn trong các bức họa cổ.',
+    genres: [4, 1],
+    cover: 'https://www.gstatic.com/webp/gallery/2.jpg',
+    status: 'DANG_TIEN_HANH',
+    labels: ['Phiêu lưu'],
+    authorId: 4,
+    teamId: 1,
+    ownerId: 'author',
+    hidden: false,
+    format: 'comic',
+    createdAt: '2026-01-04T08:00:00+07:00',
+    updatedAt: '2026-01-04T08:00:00+07:00'
+  },
+  {
+    id: 7,
+    title: 'Khu Vườn Mùa Hạ',
+    author: 'Mây Xanh',
+    description: 'Hai người bạn cùng chăm lại khu vườn cũ và dần hiểu những lá thư được cất dưới gốc cây.',
+    genres: [6, 3],
+    cover: 'https://www.gstatic.com/webp/gallery/3.jpg',
+    status: 'HOAN_THANH',
+    labels: ['Chữa lành'],
+    authorId: 3,
+    teamId: 2,
+    ownerId: 'translator',
+    hidden: false,
+    format: 'text',
+    createdAt: '2026-01-04T08:00:00+07:00',
+    updatedAt: '2026-01-04T08:00:00+07:00'
+  },
+  {
+    id: 8,
+    title: 'Linh Đan Của Tiểu Y Sư',
+    author: 'Vong Ngữ',
+    description: 'Một tiểu y sư dùng kiến thức thảo mộc và lòng can đảm để giúp những người dân nơi biên giới.',
+    genres: [1, 2],
+    cover: 'https://www.gstatic.com/webp/gallery/4.jpg',
+    status: 'DANG_TIEN_HANH',
+    labels: ['Tiên hiệp'],
+    authorId: 1,
+    teamId: 1,
+    ownerId: 'uploader',
+    hidden: false,
+    format: 'comic',
+    createdAt: '2026-01-04T08:00:00+07:00',
+    updatedAt: '2026-01-04T08:00:00+07:00'
+  },
+  {
+    id: 9,
+    title: 'Tín Hiệu Từ Ga Cuối',
+    author: 'Bút Mực Đêm',
+    description: 'Một kỹ sư âm thanh nghe thấy tín hiệu lạ trong bản ghi của chuyến tàu đêm đã dừng hoạt động.',
+    genres: [5, 3],
+    cover: 'https://www.gstatic.com/webp/gallery/5.jpg',
+    status: 'DANG_TIEN_HANH',
+    labels: ['Bí ẩn'],
+    authorId: 4,
+    teamId: 1,
+    ownerId: 'author',
+    hidden: false,
+    format: 'text',
+    createdAt: '2026-01-04T08:00:00+07:00',
+    updatedAt: '2026-01-04T08:00:00+07:00'
+  },
+  {
+    id: 10,
+    title: 'Long Vân Ký',
+    author: 'Thiên Tằm Thổ Đậu',
+    description: 'Trên lục địa nơi những ngọn núi biết dịch chuyển, một học đồ lần theo dấu tích của đoàn thám hiểm mất tích.',
+    genres: [2, 4],
+    cover: 'https://www.gstatic.com/webp/gallery/1.jpg',
+    status: 'DANG_TIEN_HANH',
+    labels: ['Phiêu lưu'],
+    authorId: 2,
+    teamId: 2,
+    ownerId: 'author',
+    hidden: false,
+    format: 'comic',
+    createdAt: '2026-01-04T08:00:00+07:00',
+    updatedAt: '2026-01-04T08:00:00+07:00'
   }
 ];
 
@@ -155,35 +268,336 @@ let chapters = [
   }
 ];
 
-let nextStoryId = 5;
+let nextStoryId = 11;
 let nextChapterId = 108;
+const seededChapterPlans = [
+  {
+    storyId: 1,
+    firstNumber: 3,
+    titles: ['Luyện thể giữa rừng', 'Bí mật chiếc bình', 'Đêm ở dược viên', 'Lời nhắc của sư huynh', 'Con đường xuống núi', 'Dấu chân bên khe đá', 'Lần thử sức đầu tiên', 'Ánh sáng nơi chân trời'],
+    beats: [
+      'Hàn Lập bắt đầu những ngày luyện thể gian khổ và học cách quan sát mọi dấu vết quanh mình.',
+      'Một món đồ cũ tưởng bình thường lại hé lộ điều kỳ lạ sau nhiều đêm được cất giữ.',
+      'Ca trực muộn trong dược viên đưa cậu đến gần bí mật của những loại linh thảo.',
+      'Một người đồng môn chỉ cho Hàn Lập cách giữ bình tĩnh trước thử thách.',
+      'Lần đầu rời khỏi nơi tu luyện, cậu nhận ra thế giới rộng hơn những gì mình từng biết.',
+      'Dấu chân lạ bên khe núi báo hiệu có người khác cũng đang tìm kiếm điều gì đó.',
+      'Hàn Lập bước vào cuộc so tài đầu tiên với hành trang chỉ gồm sự kiên nhẫn.',
+      'Một ánh sáng xa xăm khiến cậu quyết định tiếp tục tiến về phía trước.'
+    ]
+  },
+  {
+    storyId: 2,
+    firstNumber: 2,
+    titles: ['Người thầy bí ẩn', 'Ngọn lửa đầu tiên', 'Thử thách ở hậu sơn', 'Lời hẹn ba năm', 'Bước ngoặt của gia tộc', 'Đường đến học viện', 'Cuộc gặp trên đường', 'Ngày trở lại', 'Cuộc chiến dưới chân thành'],
+    beats: [
+      'Tiêu Viêm gặp một vị khách lạ, người nhận ra ý chí chưa từng tắt trong cậu.',
+      'Một tia lửa nhỏ mở đầu cho quá trình rèn luyện mới đầy gian nan.',
+      'Bài thử sức ở hậu sơn buộc cậu phải dựa vào sự khéo léo thay vì sức mạnh.',
+      'Lời hẹn ba năm trở thành động lực để Tiêu Viêm đặt ra mục tiêu rõ ràng.',
+      'Những biến động trong gia tộc khiến cậu phải đứng lên bảo vệ người thân.',
+      'Chuyến đi đến học viện đưa cậu gặp những đối thủ và đồng đội mới.',
+      'Một cuộc gặp bất ngờ làm sáng tỏ phần nào bí mật về chiếc nhẫn cổ.',
+      'Tiêu Viêm trở lại quê nhà với lựa chọn đã thay đổi tương lai của mình.',
+      'Trước trận chiến dưới chân thành, cậu cùng đồng đội lên kế hoạch bảo vệ những người dân vô tội.'
+    ]
+  },
+  {
+    storyId: 3,
+    firstNumber: 3,
+    titles: ['Con đường lên đền', 'Người giữ hải đăng', 'Bản đồ trong hộp gỗ', 'Đêm nghe sóng kể', 'Dấu khắc trên đá', 'Cơn mưa bất chợt', 'Lời hứa năm xưa', 'Bình minh mới'],
+    beats: [
+      'Linh và người bạn cũ men theo con đường ven biển để tìm dấu tích ngôi đền.',
+      'Người giữ hải đăng kể một câu chuyện khác hẳn những gì họ nghe trước đó.',
+      'Tấm bản đồ trong hộp gỗ dẫn cả hai đến một vịnh nhỏ không có trên hải đồ.',
+      'Tiếng sóng đêm gợi lại kỷ niệm mà họ từng cố quên suốt nhiều năm.',
+      'Một ký hiệu trên phiến đá kết nối ngôi đền với bí mật của gia đình Linh.',
+      'Cơn mưa buộc họ trú lại trong căn chòi cũ, nơi có thêm một manh mối.',
+      'Hai người đối diện lời hứa năm xưa và quyết định tin tưởng nhau lần nữa.',
+      'Bình minh trên cao nguyên mở ra một khởi đầu mà cả hai cùng lựa chọn.'
+    ]
+  },
+  {
+    storyId: 4,
+    firstNumber: 3,
+    titles: ['Bản ghi bị xé', 'Người sống sót', 'Mốc tọa độ thứ hai', 'Căn nhà trên vách đá', 'Tín hiệu lúc nửa đêm', 'Cuốn sổ thủy văn', 'Lối đi dưới triều', 'Bí mật con tàu'],
+    beats: [
+      'Lan An ghép những mảnh bản ghi và phát hiện tên một người đã mất tích.',
+      'Một người sống sót xuất hiện với câu chuyện không khớp lời khai của đoàn.',
+      'Tọa độ thứ hai dẫn nhóm điều tra sâu hơn vào phần đảo bị che khuất.',
+      'Trong căn nhà trên vách đá, Lan An tìm thấy dấu vết của một cuộc rời đi vội vã.',
+      'Tín hiệu vô tuyến lúc nửa đêm lặp lại một câu nói từ hồ sơ cũ.',
+      'Cuốn sổ thủy văn giúp cô hiểu vì sao con tàu biến mất khỏi hải đồ.',
+      'Lối đi chỉ lộ ra khi triều xuống dẫn đến một khoang kín dưới bờ đá.',
+      'Sự thật về con tàu buộc mọi người trên đảo phải chọn đứng về phía nào.'
+    ]
+  },
+  {
+    storyId: 5,
+    firstNumber: 1,
+    titles: ['Bức thư không địa chỉ', 'Con hẻm thứ mười ba', 'Người bán ô giấy', 'Bản đồ bằng mực xanh', 'Cánh cửa không số', 'Tiếng chuông cuối phố', 'Bưu kiện gửi ngày mai', 'Khu phố biến mất', 'Người nhận bí ẩn', 'Sáng mai có nắng'],
+    beats: [
+      'Người đưa thư An nhận một phong thư không ghi nơi đến, chỉ có tên con phố cậu chưa từng nghe.',
+      'Con hẻm thứ mười ba hiện ra trong màn sương rồi biến mất khỏi bản đồ thành phố.',
+      'Một người bán ô giấy nói rằng những con đường lạc lối luôn cần người nhớ tên chúng.',
+      'Vệt mực xanh trên tấm bản đồ dẫn An đến căn nhà có cửa sổ sáng suốt đêm.',
+      'Sau cánh cửa không số, cậu tìm thấy hàng trăm lá thư chưa từng được chuyển đi.',
+      'Tiếng chuông cuối phố vang lên đúng lúc sương phủ kín mọi lối về.',
+      'Một bưu kiện ghi ngày mai hé lộ điều sẽ xảy ra nếu An tiếp tục cuộc tìm kiếm.',
+      'Khu phố biến mất trở lại và người dân nơi đó nhờ cậu chuyển một lời nhắn.',
+      'An nhận ra người nhận bí ẩn có liên quan đến gia đình mình.',
+      'Khi trời sáng, cậu chọn một địa chỉ mới và để lại cánh cửa mở cho những người lạc đường.'
+    ]
+  },
+  {
+    storyId: 6,
+    firstNumber: 1,
+    titles: ['Bức họa đầu tiên', 'Vết kiếm trên giấy', 'Đường lên đỉnh Vân', 'Trận đấu dưới trăng', 'Người thợ vẽ già', 'Mảnh ký ức thứ hai', 'Cây cầu mây', 'Bí mật trong thư phòng', 'Kiếm ảnh hợp nhất', 'Mây tan trên đỉnh núi'],
+    beats: [
+      'Kiếm khách Lạc Vân tìm thấy bức họa cũ có bóng người mang dáng kiếm pháp của mình.',
+      'Một vết kiếm trên giấy dẫn cậu đến xưởng vẽ bị bỏ quên dưới chân núi.',
+      'Con đường lên đỉnh Vân chỉ mở khi người đi đường biết buông bỏ nỗi sợ.',
+      'Lạc Vân đối đầu một đối thủ bí ẩn trong trận đấu không phân thắng bại.',
+      'Người thợ vẽ già kể về đoàn kiếm khách đã biến mất khỏi sử sách.',
+      'Mảnh ký ức thứ hai cho thấy chính Lạc Vân từng xuất hiện trong bức họa.',
+      'Cây cầu mây thử thách lòng tin giữa cậu và người bạn đồng hành.',
+      'Trong thư phòng khóa kín, họ tìm thấy bản phác thảo của một thanh kiếm.',
+      'Hai luồng kiếm ảnh hòa làm một khi Lạc Vân hiểu được điều người xưa muốn gửi gắm.',
+      'Mây tan, cậu trở về chân núi với một câu chuyện mới để ghi lại.'
+    ]
+  },
+  {
+    storyId: 7,
+    firstNumber: 1,
+    titles: ['Chiếc chìa khóa đồng', 'Hạt giống đầu mùa', 'Bức thư dưới gốc táo', 'Cơn mưa đầu hạ', 'Ngôi nhà kính', 'Ngày hội khu phố', 'Mùi hương hoa nhài', 'Tấm ảnh bị phai', 'Lời xin lỗi muộn', 'Khu vườn nở hoa'],
+    beats: [
+      'Mai trở về căn nhà cũ và tìm thấy chiếc chìa khóa đồng trong hộp dụng cụ làm vườn.',
+      'Hai người bạn gieo những hạt giống đầu mùa, mỗi người giữ một bí mật riêng.',
+      'Bức thư dưới gốc táo nhắc đến một lời hẹn mà cả hai đều tưởng đã quên.',
+      'Cơn mưa đầu hạ làm lộ ra lối đi lát đá dẫn đến cuối khu vườn.',
+      'Trong ngôi nhà kính, họ tìm thấy những chậu cây được chăm sóc suốt nhiều năm.',
+      'Ngày hội khu phố giúp Mai hiểu vì sao mọi người vẫn nhớ gia đình cô.',
+      'Mùi hoa nhài đưa hai người trở lại buổi chiều họ gặp nhau lần đầu.',
+      'Tấm ảnh phai màu hé lộ người đã âm thầm gửi những lá thư.',
+      'Một lời xin lỗi muộn mở ra cuộc trò chuyện chân thành nhất của mùa hè.',
+      'Khu vườn nở hoa, còn Mai quyết định giữ nơi này làm mái nhà của mình.'
+    ]
+  },
+  {
+    storyId: 8,
+    firstNumber: 1,
+    titles: ['Vị khách lúc bình minh', 'Cỏ thơm bên suối', 'Bài thuốc thất truyền', 'Đường qua đèo tuyết', 'Ngôi làng im lặng', 'Người hái thuốc áo đỏ', 'Lò luyện giữa đêm', 'Lời thề của y sư', 'Linh đan đầu tiên', 'Ánh nắng biên cương'],
+    beats: [
+      'Tiểu y sư Ninh An nhận chữa trị cho một vị khách lạ vừa đến làng lúc bình minh.',
+      'Dấu vết cỏ thơm bên suối giúp cô tìm đúng thành phần còn thiếu trong phương thuốc.',
+      'Một bài thuốc thất truyền được chép lại trên trang giấy giấu sau kệ sách.',
+      'Ninh An vượt đèo tuyết để mang dược liệu đến trạm gác biên cương.',
+      'Ngôi làng im lặng che giấu nguyên nhân khiến người dân lần lượt đổ bệnh.',
+      'Người hái thuốc áo đỏ trao cho cô một manh mối về nguồn nước trên núi.',
+      'Trong lò luyện giữa đêm, Ninh An thử kết hợp các loại thảo mộc theo cách mới.',
+      'Cô giữ lời thề của y sư dù việc chữa trị khiến bản thân gặp nguy hiểm.',
+      'Linh đan đầu tiên cứu được người bệnh và chứng minh phương thuốc đã thành công.',
+      'Ánh nắng biên cương chào đón Ninh An khi cô tiếp tục hành trình cứu người.'
+    ]
+  },
+  {
+    storyId: 9,
+    firstNumber: 1,
+    titles: ['Bản thu lúc 0 giờ', 'Sân ga phủ bụi', 'Tiếng còi thứ ba', 'Người soát vé cũ', 'Mật mã trong nhiễu âm', 'Chuyến tàu không lịch', 'Căn phòng lưu trữ', 'Giọng nói quen thuộc', 'Cửa ga cuối', 'Tín hiệu bình minh'],
+    beats: [
+      'Kỹ sư âm thanh Khải nghe thấy một giọng nói lẫn trong bản thu cuối cùng của nhà ga.',
+      'Sân ga phủ bụi vẫn còn dấu chân mới dẫn đến đường ray đã tháo dỡ.',
+      'Tiếng còi thứ ba vang lên từ chiếc loa không còn được nối điện.',
+      'Người soát vé cũ nhận ra giai điệu trong bản thu và kể về chuyến tàu năm ấy.',
+      'Khải lọc lớp nhiễu âm và tìm được một dãy số lặp lại theo nhịp bánh xe.',
+      'Một chuyến tàu không có trong lịch trình dừng lại sau màn mưa đêm.',
+      'Căn phòng lưu trữ chứa những cuộn băng ghi âm chưa từng được kiểm kê.',
+      'Giọng nói quen thuộc trong băng khiến Khải nghi ngờ ký ức của chính mình.',
+      'Cánh cửa ga cuối chỉ mở khi cậu phát đúng tín hiệu đã giải mã.',
+      'Tín hiệu bình minh khép lại bí ẩn và để lại lời nhắn cho người ở lại.'
+    ]
+  },
+  {
+    storyId: 10,
+    firstNumber: 1,
+    titles: ['Bản đồ biết đổi chỗ', 'Đoàn thám hiểm cũ', 'Ngọn núi phương Bắc', 'Cánh cổng đá', 'Dấu chân rồng', 'Thung lũng treo', 'Người dẫn đường nhỏ', 'Thành trì trong mây', 'Trang cuối nhật ký', 'Long Vân thức giấc'],
+    beats: [
+      'Học đồ Minh Kha nhận tấm bản đồ tự thay đổi vị trí các dãy núi mỗi đêm.',
+      'Nhật ký của đoàn thám hiểm cũ ghi lại một con đường chưa ai từng tìm thấy.',
+      'Ngọn núi phương Bắc dịch chuyển khi đoàn vừa đặt chân đến vùng chân núi.',
+      'Cánh cổng đá mở ra trước một câu đố khắc bằng những ký hiệu cổ.',
+      'Dấu chân rồng dẫn cả nhóm qua cánh đồng đá và đến một dòng suối ẩn.',
+      'Thung lũng treo buộc mọi người phối hợp để vượt qua những cây cầu gió.',
+      'Một người dẫn đường nhỏ tuổi tiết lộ mình từng gặp đoàn thám hiểm năm xưa.',
+      'Thành trì trong mây lưu giữ bản đồ nguyên vẹn và manh mối về Long Vân.',
+      'Trang cuối nhật ký giải thích vì sao đoàn cũ chọn ở lại trên núi.',
+      'Long Vân thức giấc, mở ra hành trình mới cho Minh Kha và đồng đội.'
+    ]
+  }
+];
+const chapterImageUrls = [
+  'https://www.gstatic.com/webp/gallery/1.jpg',
+  'https://www.gstatic.com/webp/gallery/2.jpg',
+  'https://www.gstatic.com/webp/gallery/3.jpg',
+  'https://www.gstatic.com/webp/gallery/4.jpg',
+  'https://www.gstatic.com/webp/gallery/5.jpg'
+];
+for (const plan of seededChapterPlans) {
+  const story = stories.find(item => item.id === plan.storyId);
+  plan.titles.forEach((title, index) => {
+    const chapterNumber = plan.firstNumber + index;
+    const beat = plan.beats[index];
+    chapters.push({
+      id: nextChapterId++,
+      storyId: plan.storyId,
+      chapterNumber,
+      title,
+      content: `${story.title} — ${title}. ${beat} ${story.description}`,
+      images: [chapterImageUrls[(chapterNumber + plan.storyId - 2) % chapterImageUrls.length]]
+    });
+  });
+}
+stories[0].ownerId = 'uploader';
+stories[1].ownerId = 'author';
+stories[2].ownerId = 'translator';
+stories[3].ownerId = 'author';
+
+let comments = [
+  { id: 1, storyId: 1, chapterId: 101, authorId: 'uploader', authorName: 'Người đăng truyện', content: 'Bình luận mẫu để kiểm tra kiểm duyệt.' },
+  { id: 2, storyId: 3, chapterId: 104, authorId: 'translator', authorName: 'Nhóm dịch', content: 'Một bình luận mẫu khác.' }
+];
+let nextCommentId = 3;
+
+let members = [
+  {
+    id: 1,
+    username: 'minhthu_88',
+    name: 'Nguyễn Minh Thư',
+    email: 'minhthu88@example.com',
+    joinedAt: '2026-03-12T08:30:00+07:00',
+    lastActiveAt: '2026-12-19T20:15:00+07:00',
+    coins: 1250,
+    status: 'active',
+    readingHistory: [
+      { storyId: 1, chapterNumber: 2, lastReadAt: '2026-12-19T20:10:00+07:00' },
+      { storyId: 3, chapterNumber: 1, lastReadAt: '2026-12-17T19:40:00+07:00' }
+    ]
+  },
+  {
+    id: 2,
+    username: 'doc_truyen_vui',
+    name: 'Trần Quốc Bảo',
+    email: 'quocbao.reader@example.com',
+    joinedAt: '2026-04-05T14:00:00+07:00',
+    lastActiveAt: '2026-12-18T21:05:00+07:00',
+    coins: 340,
+    status: 'active',
+    readingHistory: [
+      { storyId: 2, chapterNumber: 1, lastReadAt: '2026-12-18T21:00:00+07:00' }
+    ]
+  },
+  {
+    id: 3,
+    username: 'spam_commenter',
+    name: 'Lê Văn Nam',
+    email: 'nam.reader@example.com',
+    joinedAt: '2026-05-22T09:15:00+07:00',
+    lastActiveAt: '2026-12-16T11:25:00+07:00',
+    coins: 0,
+    status: 'banned',
+    readingHistory: [
+      { storyId: 4, chapterNumber: 2, lastReadAt: '2026-12-15T10:20:00+07:00' }
+    ]
+  },
+  {
+    id: 4,
+    username: 'linhchi_2002',
+    name: 'Phạm Linh Chi',
+    email: 'linhchi@example.com',
+    joinedAt: '2026-08-03T17:45:00+07:00',
+    lastActiveAt: '2026-12-20T08:40:00+07:00',
+    coins: 780,
+    status: 'active',
+    readingHistory: [
+      { storyId: 3, chapterNumber: 2, lastReadAt: '2026-12-20T08:35:00+07:00' },
+      { storyId: 1, chapterNumber: 1, lastReadAt: '2026-12-11T22:10:00+07:00' }
+    ]
+  }
+];
 
 // ==========================================
-// 2. MIDDLEWARE KIỂM TRA QUYỀN ADMIN PHÍA SERVER
+// 2. PHIÊN DEMO VÀ MIDDLEWARE PHÂN QUYỀN PHÍA SERVER
 // ==========================================
-function requireAdmin(req, res, next) {
-  // Phiên đăng nhập thật chưa được triển khai trong module demo.
-  // Không chấp nhận role hoặc UID do client gửi.
-  if (req.headers.cookie?.includes('zc_admin=1') !== true) {
-    return res.status(403).json({
-      message: 'Chỉ tài khoản quản trị đã đăng nhập mới có quyền thực hiện thao tác này.'
-    });
-  }
+function currentIdentity(req) {
+  const cookie = req.headers.cookie || '';
+  const token = cookie.split(';').map(part => part.trim())
+    .find(part => part.startsWith('zc_session='));
+  return token ? sessions.get(decodeURIComponent(token.slice('zc_session='.length))) : null;
+}
+
+function requireAuth(req, res, next) {
+  req.user = currentIdentity(req);
+  if (!req.user) return res.status(401).json({ message: 'Vui lòng đăng nhập bằng tài khoản demo.' });
   next();
 }
 
+function hasPermission(user, resource, action, entity) {
+  if (!user) return false;
+  if (user.role === 'superadmin') return true;
+  if (resource === 'catalog') return action === 'read';
+  if (resource === 'stories') {
+    if (action === 'read') return true;
+    if (user.role === 'moderator') return action === 'delete';
+    if (['uploader', 'translator', 'author'].includes(user.role)) {
+      return action === 'create' || (entity && entity.ownerId === user.id);
+    }
+  }
+  if (resource === 'chapters') {
+    if (action === 'read') return true;
+    if (user.role === 'moderator') return action === 'delete';
+    if (['uploader', 'translator', 'author'].includes(user.role) && entity) {
+      const storyId = entity.storyId || entity.id;
+      const story = stories.find(item => item.id === storyId);
+      return Boolean(story && story.ownerId === user.id);
+    }
+  }
+  if (resource === 'comments') {
+    if (action === 'read' || action === 'create') return true;
+    return action === 'delete' && (user.role === 'moderator' ||
+      (entity && entity.authorId === user.id));
+  }
+  if (resource === 'members') {
+    return user.role === 'moderator' && ['read', 'status'].includes(action);
+  }
+  if (resource === 'roles') return false;
+  return false;
+}
+
+function authorize(resource, action, findEntity) {
+  return (req, res, next) => {
+    requireAuth(req, res, () => {
+      const entity = findEntity ? findEntity(req) : null;
+      if (findEntity && !entity) return res.status(404).json({ success: false, message: 'Không tìm thấy dữ liệu.' });
+      if (!hasPermission(req.user, resource, action, entity)) {
+        return res.status(403).json({ success: false, message: 'Tài khoản không có quyền thực hiện thao tác này.' });
+      }
+      next();
+    });
+  };
+}
+
 // ==========================================
-// 3. CÁC API ĐỌC DỮ LIỆU (MEMBER & ADMIN ĐỀU XEM ĐƯỢC)
+// 3. API ĐỌC CÔNG KHAI VÀ CÁC API QUẢN LÝ CÓ PHÂN QUYỀN
 // ==========================================
 app.get('/api/genres', (req, res) => {
   res.json(GENRES);
 });
 
-app.get('/api/catalog', requireAdmin, (req, res) => {
+app.get('/api/catalog', authorize('catalog', 'read'), (req, res) => {
   res.json({ success: true, data: { genres: GENRES, authors: AUTHORS, teams: TRANSLATION_TEAMS } });
 });
 
-app.post('/api/catalog/:type', requireAdmin, (req, res) => {
+app.post('/api/catalog/:type', authorize('catalog', 'write'), (req, res) => {
   const { type } = req.params;
   const name = String(req.body.name || '').trim();
   if (!name) return res.status(400).json({ success: false, message: 'Tên danh mục không được để trống!' });
@@ -211,6 +625,11 @@ app.get('/api/stories', (req, res) => {
   const catalogStories = stories.map(story => ({
     id: story.id,
     title: story.title,
+    ownerId: story.ownerId,
+    labels: story.labels || [],
+    format: story.format || 'text',
+    teamId: story.teamId || null,
+    hidden: Boolean(story.hidden),
     authors: story.author ? [story.author] : [],
     genres: story.genres.map(genreId => {
       const genre = GENRES.find(item => item.id === genreId);
@@ -224,6 +643,60 @@ app.get('/api/stories', (req, res) => {
     updatedAt: story.updatedAt || new Date().toISOString()
   }));
   res.json(catalogStories);
+});
+
+app.get('/api/members', authorize('members', 'read'), (req, res) => {
+  const query = String(req.query.q || '').trim().toLocaleLowerCase();
+  const status = String(req.query.status || 'all').toLowerCase();
+  if (!['all', 'active', 'banned'].includes(status)) {
+    return res.status(400).json({ success: false, message: 'Bộ lọc trạng thái không hợp lệ.' });
+  }
+
+  const data = members
+    .filter(member => status === 'all' || member.status === status)
+    .filter(member => !query || [member.username, member.name, member.email]
+      .some(value => value.toLocaleLowerCase().includes(query)))
+    .map(member => ({
+      ...member,
+      readingHistory: member.readingHistory.map(item => {
+        const story = stories.find(entry => entry.id === item.storyId);
+        const chapter = chapters.find(entry => entry.storyId === item.storyId && entry.chapterNumber === item.chapterNumber);
+        return {
+          ...item,
+          storyTitle: story ? story.title : 'Truyện không còn tồn tại',
+          chapterTitle: chapter ? chapter.title : `Chương ${item.chapterNumber}`
+        };
+      })
+    }));
+
+  res.json({
+    success: true,
+    data,
+    stats: {
+      total: members.length,
+      active: members.filter(member => member.status === 'active').length,
+      banned: members.filter(member => member.status === 'banned').length
+    }
+  });
+});
+
+app.patch('/api/members/:id/status', authorize('members', 'status', req =>
+  members.find(item => item.id === Number(req.params.id))), (req, res) => {
+  const id = Number(req.params.id);
+  const member = members.find(item => item.id === id);
+  if (!member) return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản thành viên.' });
+
+  const status = String(req.body.status || '').toLowerCase();
+  if (!['active', 'banned'].includes(status)) {
+    return res.status(400).json({ success: false, message: 'Trạng thái tài khoản không hợp lệ.' });
+  }
+
+  member.status = status;
+  res.json({
+    success: true,
+    message: status === 'banned' ? 'Đã khóa tài khoản thành viên.' : 'Đã mở khóa tài khoản thành viên.',
+    data: { id: member.id, status: member.status }
+  });
 });
 
 app.get('/api/stories/:storyId/chapters', (req, res) => {
@@ -248,6 +721,7 @@ app.get('/api/stories/:storyId', (req, res) => {
   res.json({
     id: story.id,
     title: story.title,
+    ownerId: story.ownerId,
     authors: story.author ? [story.author] : [],
     genres: story.genres.map(genreId => GENRES.find(item => item.id === genreId)?.name).filter(Boolean),
     cover: story.cover || null,
@@ -274,24 +748,74 @@ app.get('/api/chapters/:chapterId', (req, res) => {
   });
 });
 
-app.get('/api/auth/me', (req, res) => {
-  if (req.headers.cookie?.includes('zc_admin=1')) {
-    return res.json({ authenticated: true, role: 'admin', name: 'Quản trị viên ZERO-CHAPTER' });
+app.get('/api/comments', (req, res) => {
+  const storyId = req.query.storyId ? Number(req.query.storyId) : null;
+  res.json(comments.filter(comment => !storyId || comment.storyId === storyId));
+});
+
+app.post('/api/comments', authorize('comments', 'create'), (req, res) => {
+  const storyId = Number(req.body.storyId);
+  const chapterId = Number(req.body.chapterId);
+  const content = String(req.body.content || '').trim();
+  if (!stories.some(story => story.id === storyId) ||
+      !chapters.some(chapter => chapter.id === chapterId && chapter.storyId === storyId) || !content) {
+    return res.status(400).json({ success: false, message: 'Truyện, chương và nội dung bình luận là bắt buộc.' });
   }
-  res.status(401).json({ message: 'Chưa đăng nhập.' });
+  const comment = {
+    id: nextCommentId++,
+    storyId,
+    chapterId,
+    authorId: req.user.id,
+    authorName: req.user.name,
+    content
+  };
+  comments.push(comment);
+  res.status(201).json({ success: true, data: comment });
+});
+
+app.delete('/api/comments/:id', authorize('comments', 'delete', req =>
+  comments.find(comment => comment.id === Number(req.params.id))), (req, res) => {
+  const id = Number(req.params.id);
+  comments = comments.filter(comment => comment.id !== id);
+  res.json({ success: true, message: 'Đã xóa bình luận.' });
+});
+
+app.get('/api/auth/demo-identities', (req, res) => {
+  res.json(demoIdentities.map(({ id, name, role }) => ({ id, name, role })));
+});
+
+app.get('/api/auth/me', requireAuth, (req, res) => {
+  res.json({ authenticated: true, ...req.user });
 });
 
 app.post('/api/auth/demo-login', (req, res) => {
-  res.setHeader('Set-Cookie', 'zc_admin=1; Path=/; HttpOnly; SameSite=Lax');
-  res.json({ authenticated: true, role: 'admin', name: 'Quản trị viên ZERO-CHAPTER' });
+  const identity = demoIdentities.find(user => user.id === String(req.body.identity || 'superadmin'));
+  if (!identity) return res.status(400).json({ success: false, message: 'Tài khoản demo không hợp lệ.' });
+  const sessionId = crypto.randomBytes(24).toString('hex');
+  sessions.set(sessionId, identity);
+  res.setHeader('Set-Cookie', `zc_session=${sessionId}; Path=/; HttpOnly; SameSite=Lax`);
+  res.json({ authenticated: true, ...identity });
 });
 
 app.post('/api/auth/logout', (req, res) => {
-  res.setHeader('Set-Cookie', 'zc_admin=; Path=/; HttpOnly; Max-Age=0; SameSite=Lax');
+  const cookie = req.headers.cookie || '';
+  const token = cookie.split(';').map(part => part.trim())
+    .find(part => part.startsWith('zc_session='));
+  if (token) sessions.delete(decodeURIComponent(token.slice('zc_session='.length)));
+  res.setHeader('Set-Cookie', 'zc_session=; Path=/; HttpOnly; Max-Age=0; SameSite=Lax');
   res.json({ authenticated: false });
 });
 
-app.post('/api/import-stories', requireAdmin, async (req, res) => {
+app.put('/api/auth/demo-identities/:id/role', authorize('roles', 'assign'), (req, res) => {
+  const identity = demoIdentities.find(user => user.id === req.params.id);
+  if (!identity) return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản demo.' });
+  const role = String(req.body.role || '').toLowerCase();
+  if (!ROLES.includes(role)) return res.status(400).json({ success: false, message: 'Vai trò không hợp lệ.' });
+  identity.role = role;
+  res.json({ success: true, data: { id: identity.id, name: identity.name, role: identity.role } });
+});
+
+app.post('/api/import-stories', authorize('roles', 'assign'), async (req, res) => {
   const { sourceUrl } = req.body;
 
   let url;
@@ -364,6 +888,7 @@ app.post('/api/import-stories', requireAdmin, async (req, res) => {
         id: nextStoryId++,
         title,
         author,
+        ownerId: req.user.id,
         description: String(item.description || item.summary || '').trim(),
         genres: [...new Set(genreIds)],
         updatedAt: new Date().toISOString()
@@ -391,7 +916,7 @@ app.post('/api/import-stories', requireAdmin, async (req, res) => {
 // ==========================================
 // 4. CÁC API QUẢN TRỊ TRUYỆN (BẮT BUỘC QUYỀN ADMIN)
 // ==========================================
-app.post('/api/stories', requireAdmin, (req, res) => {
+app.post('/api/stories', authorize('stories', 'create'), (req, res) => {
   const { title, author, description, genres, cover, status, labels, authorId, teamId, format, hidden } = req.body;
 
   // Validate dữ liệu phía server
@@ -417,6 +942,7 @@ app.post('/api/stories', requireAdmin, (req, res) => {
     cover: String(cover || '').trim(),
     status: ['DANG_TIEN_HANH', 'HOAN_THANH', 'TAM_NGUNG'].includes(status) ? status : 'DANG_TIEN_HANH',
     labels: Array.isArray(labels) ? labels : [],
+    ownerId: req.user.id,
     authorId: authorId ? Number(authorId) : null,
     teamId: teamId ? Number(teamId) : null,
     hidden: Boolean(hidden),
@@ -429,7 +955,8 @@ app.post('/api/stories', requireAdmin, (req, res) => {
   res.status(201).json({ success: true, message: 'Thêm truyện thành công!', data: newStory });
 });
 
-app.put('/api/stories/:id', requireAdmin, (req, res) => {
+app.put('/api/stories/:id', authorize('stories', 'update', req =>
+  stories.find(story => story.id === Number(req.params.id))), (req, res) => {
   const id = Number(req.params.id);
   const storyIndex = stories.findIndex(s => s.id === id);
 
@@ -470,7 +997,8 @@ app.put('/api/stories/:id', requireAdmin, (req, res) => {
   res.json({ success: true, message: 'Cập nhật truyện thành công!', data: stories[storyIndex] });
 });
 
-app.delete('/api/stories/:id', requireAdmin, (req, res) => {
+app.delete('/api/stories/:id', authorize('stories', 'delete', req =>
+  stories.find(story => story.id === Number(req.params.id))), (req, res) => {
   const id = Number(req.params.id);
   const exists = stories.some(s => s.id === id);
 
@@ -488,7 +1016,8 @@ app.delete('/api/stories/:id', requireAdmin, (req, res) => {
 // ==========================================
 // 5. CÁC API QUẢN TRỊ CHƯƠNG (BẮT BUỘC QUYỀN ADMIN)
 // ==========================================
-app.post('/api/stories/:storyId/chapters', requireAdmin, (req, res) => {
+app.post('/api/stories/:storyId/chapters', authorize('chapters', 'create', req =>
+  stories.find(story => story.id === Number(req.params.storyId))), (req, res) => {
   const storyId = Number(req.params.storyId);
   const storyExists = stories.some(s => s.id === storyId);
   if (!storyExists) {
@@ -517,7 +1046,8 @@ app.post('/api/stories/:storyId/chapters', requireAdmin, (req, res) => {
   res.status(201).json({ success: true, message: 'Thêm chương mới thành công!', data: newChapter });
 });
 
-app.put('/api/chapters/:id', requireAdmin, (req, res) => {
+app.put('/api/chapters/:id', authorize('chapters', 'update', req =>
+  chapters.find(chapter => chapter.id === Number(req.params.id))), (req, res) => {
   const id = Number(req.params.id);
   const idx = chapters.findIndex(c => c.id === id);
 
@@ -545,7 +1075,8 @@ app.put('/api/chapters/:id', requireAdmin, (req, res) => {
   res.json({ success: true, message: 'Cập nhật chương thành công!', data: chapters[idx] });
 });
 
-app.delete('/api/chapters/:id', requireAdmin, (req, res) => {
+app.delete('/api/chapters/:id', authorize('chapters', 'delete', req =>
+  chapters.find(chapter => chapter.id === Number(req.params.id))), (req, res) => {
   const id = Number(req.params.id);
   const exists = chapters.some(c => c.id === id);
 
@@ -557,7 +1088,8 @@ app.delete('/api/chapters/:id', requireAdmin, (req, res) => {
   res.json({ success: true, message: 'Đã xóa chương thành công!' });
 });
 
-app.post('/api/stories/:storyId/chapters/bulk', requireAdmin, (req, res) => {
+app.post('/api/stories/:storyId/chapters/bulk', authorize('chapters', 'create', req =>
+  stories.find(story => story.id === Number(req.params.storyId))), (req, res) => {
   const storyId = Number(req.params.storyId);
   if (!stories.some(s => s.id === storyId)) return res.status(404).json({ success: false, message: 'Truyện không tồn tại!' });
   const items = req.body.items;
@@ -584,7 +1116,8 @@ app.post('/api/stories/:storyId/chapters/bulk', requireAdmin, (req, res) => {
   res.status(201).json({ success: true, message: `Đã đăng ${count} chương!`, data: { count } });
 });
 
-app.post('/api/stories/:storyId/chapters/reorder', requireAdmin, (req, res) => {
+app.post('/api/stories/:storyId/chapters/reorder', authorize('chapters', 'update', req =>
+  stories.find(story => story.id === Number(req.params.storyId))), (req, res) => {
   const storyId = Number(req.params.storyId);
   const order = req.body.order;
   if (!Array.isArray(order)) return res.status(400).json({ success: false, message: 'Thứ tự chương không hợp lệ!' });
@@ -596,7 +1129,7 @@ app.post('/api/stories/:storyId/chapters/reorder', requireAdmin, (req, res) => {
   res.json({ success: true, message: 'Đã sắp xếp lại thứ tự chương!' });
 });
 
-app.post('/api/crawl', requireAdmin, async (req, res) => {
+app.post('/api/crawl', authorize('roles', 'assign'), async (req, res) => {
   const sourceUrl = String(req.body.sourceUrl || '').trim();
   const storyId = Number(req.body.storyId);
   if (!sourceUrl || !storyId) return res.status(400).json({ success: false, message: 'Thiếu nguồn crawl hoặc truyện đích!' });
@@ -626,6 +1159,10 @@ app.get('/', (req, res) => {
   res.redirect('/admin.html');
 });
 
-app.listen(PORT, () => {
-  console.log(`Server đang chạy tại: http://localhost:${PORT}/admin.html`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Server đang chạy tại: http://localhost:${PORT}/admin.html`);
+  });
+}
+
+module.exports = app;

@@ -1,0 +1,9 @@
+{
+  "name": "zero-chapter-workspace",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build-static.js",
+    "test": "npm --prefix web-doc-truyen test",
+    "start": "npm --prefix web-doc-truyen start"
+  }
+}
