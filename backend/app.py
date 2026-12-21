@@ -1,6 +1,6 @@
 
 import os
-
+from routes.stories import stories_bp
 from routes.auth.auth import auth_bp
 from pathlib import Path
 from dotenv import load_dotenv
@@ -37,7 +37,7 @@ CORS(
 # Đăng ký API
 app.register_blueprint(health_bp)
 app.register_blueprint(auth_bp)
-
+app.register_blueprint(stories_bp)
 
 @app.route("/")
 def home():
