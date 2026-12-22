@@ -11,8 +11,6 @@
 
     const params = new URLSearchParams(location.search);
 
-    const demo = params.get("demo") === "1";
-
     const state = {
         user: null,
         sessionKnown: false,
@@ -39,53 +37,37 @@
     let saveCurrentPage = () => {};
 
     const DEFAULT_SETTINGS = {
-        font: "Georgia",
+        font: "Lora",
         size: 20,
         line: "1.9",
         background: "default"
     };
 
-    const SETTINGS_KEY = "zerochapter_tv2_reader_settings";
+    const SETTINGS_KEY =
+        "zerochapter_tv2_reader_settings";
 
-    // Dùng chung với thư viện của TV1.
     const GUEST_FAVORITES_KEY =
-        demo ? "zerochapter_tv1_sample_favorites:guest" : "zerochapter_tv1_guest_favorites";
+        "zerochapter_tv1_guest_favorites";
 
     let settings = { ...DEFAULT_SETTINGS };
 
-    /* ==============================
-       HÀM HỖ TRỢ
-       ============================== */
 
-    // Bản tĩnh dùng cùng kho mẫu với trang chủ, không ghi vào tài khoản thật.
-    async function sampleData(path) {
-        const stories = window.zcSamples;
-        if (path === "stories") return stories;
-        const [type, id, part] = path.split("/");
-        const story = stories.find(book => sameId(book.id,
-            type === "chapters" ? state.story?.id : id));
-        if (!story) throw new Error("Không tìm thấy truyện mẫu");
-        if (type === "stories" && !part) return story;
-        if (type === "stories" && part === "chapters") {
-            return story.chapters.map((_, i) => ({
-                id: i + 1, storyId: story.id, number: i + 1, title: "Chương " + (i + 1)
-            }));
-        }
-        if (type === "chapters" && story.chapters[id - 1]) {
-            return {id: Number(id), storyId: story.id, text: story.chapters[id - 1]};
-        }
-        throw new Error("Không tìm thấy chương mẫu");
-    }
+    /* ======================================
+       01. CÁC HÀM HỖ TRỢ
+       ====================================== */
 
     function api(path, method = "GET", body) {
-        if (demo) return sampleData(path);
         if (!window.zcSession) {
             return Promise.reject(
-                new Error("Thiếu session.js")
+                new Error("Không tìm thấy session.js")
             );
         }
 
-        return window.zcSession.api(path, method, body);
+        return window.zcSession.api(
+            path,
+            method,
+            body
+        );
     }
 
     function sameId(a, b) {
@@ -104,6 +86,7 @@
             return JSON.parse(
                 localStorage.getItem(key) || "null"
             ) ?? fallback;
+
         } catch {
             return fallback;
         }
@@ -117,25 +100,34 @@
             );
 
             return true;
+
         } catch {
             return false;
         }
     }
 
     function safeImage(value) {
-        if (typeof value !== "string" || !value.trim()) {
+        if (
+            typeof value !== "string" ||
+            !value.trim()
+        ) {
             return null;
         }
 
         try {
             const url = new URL(
                 value,
-                zcSession.base
+                window.zcSession?.base || location.href
             );
 
-            if (["http:", "https:"].includes(url.protocol)) {
+            if (
+                ["http:", "https:"].includes(
+                    url.protocol
+                )
+            ) {
                 return url.href;
             }
+
         } catch {
             return null;
         }
@@ -145,13 +137,21 @@
 
     function listText(value) {
         if (Array.isArray(value)) {
+
             return value.map(item => {
+
                 if (typeof item === "string") {
                     return item;
                 }
 
                 return item?.name || "";
-            }).filter(Boolean).join(", ") || "Chưa cập nhật";
+
+            }).filter(Boolean).join(", ")
+                || "Chưa cập nhật";
+        }
+
+        if (typeof value === "object" && value) {
+            return value.name || "Chưa cập nhật";
         }
 
         return value || "Chưa cập nhật";
@@ -161,7 +161,9 @@
         const labels = {
             HOAN_THANH: "Hoàn thành",
             DANG_TIEN_HANH: "Đang tiến hành",
-            TAM_NGUNG: "Tạm ngưng"
+            TAM_NGUNG: "Tạm ngưng",
+            completed: "Hoàn thành",
+            ongoing: "Đang tiến hành"
         };
 
         return labels[status] ||
@@ -207,12 +209,22 @@
             state.story.id
         );
 
-        if (!demo) url.searchParams.delete("demo");
+        url.searchParams.delete("demo");
 
         if (chapter) {
-            url.searchParams.set("chapter", chapter.id);
-            url.searchParams.set("page", page);
+
+            url.searchParams.set(
+                "chapter",
+                chapter.id
+            );
+
+            url.searchParams.set(
+                "page",
+                page
+            );
+
         } else {
+
             url.searchParams.delete("chapter");
             url.searchParams.delete("page");
         }
@@ -221,7 +233,8 @@
     }
 
     function option(value, title) {
-        const element = document.createElement("option");
+        const element =
+            document.createElement("option");
 
         element.value = value;
         element.textContent = title;
@@ -229,16 +242,25 @@
         return element;
     }
 
-    /* ==============================
-       ĐĂNG NHẬP VÀ TÀI KHOẢN
-       ============================== */
+
+    /* ======================================
+       02. TÀI KHOẢN
+       ====================================== */
 
     async function loadAccount() {
         try {
-            state.user = await zcSession.me();
+            const result = await zcSession.me();
+
+            state.user = result?.user ?? result;
+
+            if (!state.user?.id) {
+                state.user = null;
+            }
+
             state.sessionKnown = true;
 
             if (state.user) {
+
                 $("accountLink").textContent =
                     state.user.name ||
                     state.user.email ||
@@ -248,6 +270,7 @@
                     "../trang-ca-nhan/trangcanhan.html";
 
             } else {
+
                 $("accountLink").textContent =
                     "Đăng nhập";
 
@@ -255,33 +278,67 @@
                     "../login/login.html";
             }
 
-        } catch {
-            state.sessionKnown = false;
+        } catch (error) {
+
             state.user = null;
 
-            $("accountNotice").textContent =
-                "Chưa thể xác minh phiên đăng nhập.";
+            state.sessionKnown =
+                Number(error?.status) === 401;
+
+            if (!state.sessionKnown) {
+
+                $("accountNotice").textContent =
+                    "Chưa thể xác minh phiên đăng nhập.";
+            }
         }
+
+        refreshCommentUser();
+    }
+
+    function currentUsername() {
+        return String(
+            state.user?.displayName ||
+            state.user?.display_name ||
+            state.user?.name ||
+            state.user?.email?.split("@")[0] ||
+            "Khách"
+        );
+    }
+
+    function refreshCommentUser() {
+        const name = currentUsername();
+
+        $("currentCommentUser").textContent = name;
+
+        $("currentAvatar").textContent =
+            name.charAt(0).toUpperCase() || "K";
+    }
+
+    function getGuestFavorites() {
+        const saved = readLocal(
+            GUEST_FAVORITES_KEY,
+            []
+        );
+
+        return new Set(
+            Array.isArray(saved)
+                ? saved.filter(validId).map(Number)
+                : []
+        );
     }
 
     async function loadPersonalData() {
+
         state.favoritesReady = false;
 
         if (!state.sessionKnown) return;
 
         if (!state.user) {
-            const saved = readLocal(
-                GUEST_FAVORITES_KEY, []
-            );
 
-            state.favorites = new Set(
-                Array.isArray(saved)
-                    ? saved.filter(validId).map(Number)
-                    : []
-            );
-
+            state.favorites = getGuestFavorites();
             state.history = [];
             state.favoritesReady = true;
+
             return;
         }
 
@@ -294,15 +351,19 @@
             results[0].status === "fulfilled" &&
             Array.isArray(results[0].value)
         ) {
+
             state.favorites = new Set(
-                results[0].value
-                    .filter(validId)
-                    .map(Number)
+                results[0].value.map(item => {
+                    return typeof item === "object"
+                        ? item.storyId ?? item.story_id
+                        : item;
+                }).filter(validId).map(Number)
             );
 
             state.favoritesReady = true;
 
         } else {
+
             $("accountNotice").textContent =
                 "Không tải được danh sách yêu thích.";
         }
@@ -311,24 +372,33 @@
             results[1].status === "fulfilled" &&
             Array.isArray(results[1].value)
         ) {
+
             state.history = results[1].value;
 
         } else {
+
             $("accountNotice").textContent +=
                 " Không tải được lịch sử đọc.";
         }
     }
 
-    /* ==============================
-       GIAO DIỆN SÁNG / TỐI
-       ============================== */
+
+    /* ======================================
+       03. GIAO DIỆN SÁNG / TỐI
+       ====================================== */
 
     function refreshTheme() {
-        if (!window.zcAppearance) return;
 
-        const theme = zcAppearance.current();
+        let theme =
+            document.documentElement.dataset.theme ||
+            "forest";
 
-        zcAppearance.apply(theme, false);
+        if (window.zcAppearance) {
+
+            theme = zcAppearance.current();
+
+            zcAppearance.apply(theme, false);
+        }
 
         const dark = theme === "cosmic";
 
@@ -347,32 +417,42 @@
     }
 
     $("themeToggle").onclick = () => {
-        if (!window.zcAppearance) return;
 
-        const dark =
-            zcAppearance.current() === "cosmic";
+        if (window.zcAppearance) {
 
-        zcAppearance.apply(
-            dark ? "forest" : "cosmic"
-        );
+            const dark =
+                zcAppearance.current() === "cosmic";
+
+            zcAppearance.apply(
+                dark ? "forest" : "cosmic"
+            );
+
+        } else {
+
+            const root = document.documentElement;
+
+            root.dataset.theme =
+                root.dataset.theme === "cosmic"
+                    ? "forest"
+                    : "cosmic";
+        }
 
         refreshTheme();
     };
 
-    window.addEventListener(
-        "storage", refreshTheme
-    );
 
-    /* ==============================
-       DANH SÁCH TRUYỆN
-       ============================== */
+    /* ======================================
+       04. DANH SÁCH TRUYỆN
+       ====================================== */
 
     async function loadStories() {
+
         const result = await api("stories");
 
         if (!Array.isArray(result)) {
+
             throw new Error(
-                "Dữ liệu danh sách truyện không hợp lệ."
+                "Danh sách truyện không hợp lệ."
             );
         }
 
@@ -383,6 +463,7 @@
         $("comicSelect").replaceChildren();
 
         for (const story of state.stories) {
+
             $("comicSelect").append(
                 option(
                     story.id,
@@ -392,17 +473,23 @@
         }
     }
 
-    /* ==============================
-       CHI TIẾT TRUYỆN
-       ============================== */
+
+    /* ======================================
+       05. CHI TIẾT TRUYỆN
+       ====================================== */
 
     async function loadStory(
         id,
         chapterId = null,
         initialPage = 1
     ) {
+
         if (!validId(id)) {
-            showMessage("Mã truyện không hợp lệ.");
+
+            showMessage(
+                "Mã truyện không hợp lệ."
+            );
+
             return;
         }
 
@@ -413,6 +500,7 @@
 
         state.busy = true;
         state.story = null;
+        state.chapterIndex = -1;
 
         $("detailView").hidden = true;
         $("readerView").hidden = true;
@@ -420,39 +508,63 @@
         $("backDetailBtn").hidden = true;
         $("comicSelect").disabled = true;
 
-        showMessage("Đang tải thông tin truyện...", false);
+        showMessage(
+            "Đang tải thông tin truyện...",
+            false
+        );
 
         try {
-            const [story, chapters] = await Promise.all([
-                api(`stories/${id}`),
-                api(`stories/${id}/chapters`)
-            ]);
+
+            const [story, chapters] =
+                await Promise.all([
+                    api(`stories/${id}`),
+                    api(`stories/${id}/chapters`)
+                ]);
 
             if (request !== state.request) return;
 
-            if (!story || !sameId(story.id, id)) {
-                throw new Error("Không tìm thấy truyện");
+            if (
+                !story ||
+                !sameId(story.id, id)
+            ) {
+
+                throw new Error(
+                    "Không tìm thấy truyện."
+                );
             }
 
             if (!Array.isArray(chapters)) {
-                throw new Error("Danh sách chương không hợp lệ");
+
+                throw new Error(
+                    "Danh sách chương không hợp lệ."
+                );
             }
 
             state.story = story;
 
             state.chapters = chapters
-                .filter(chapter =>
-                    validId(chapter.id) &&
-                    (
-                        chapter.storyId == null ||
-                        sameId(chapter.storyId, story.id)
-                    )
-                )
-                .sort((a, b) =>
-                    Number(a.number) - Number(b.number)
-                );
+                .filter(chapter => {
 
-            state.chapterIndex = -1;
+                    const parent =
+                        chapter.storyId ??
+                        chapter.story_id;
+
+                    return validId(chapter.id) &&
+                        (
+                            parent == null ||
+                            sameId(parent, story.id)
+                        );
+                })
+                .sort((a, b) =>
+
+                    Number(
+                        a.number ?? a.chapter_number
+                    ) -
+
+                    Number(
+                        b.number ?? b.chapter_number
+                    )
+                );
 
             const select = $("comicSelect");
 
@@ -461,8 +573,12 @@
                     item => sameId(item.value, id)
                 )
             ) {
+
                 select.append(
-                    option(id, `${id} — ${story.title}`)
+                    option(
+                        id,
+                        `${id} — ${story.title}`
+                    )
                 );
             }
 
@@ -476,13 +592,22 @@
             showDetail();
 
             if (chapterId !== null) {
-                const index = state.chapters.findIndex(
-                    chapter => sameId(chapter.id, chapterId)
-                );
+
+                const index =
+                    state.chapters.findIndex(
+                        chapter =>
+                            sameId(chapter.id, chapterId)
+                    );
 
                 if (index >= 0) {
-                    await openChapter(index, initialPage);
+
+                    await openChapter(
+                        index,
+                        initialPage
+                    );
+
                 } else {
+
                     showMessage(
                         "Chương không còn tồn tại. " +
                         "Vui lòng chọn chương khác."
@@ -491,16 +616,21 @@
             }
 
         } catch (error) {
+
             if (request !== state.request) return;
 
+            console.error("TV2 loadStory:", error);
+
             showMessage(
-                error.status === 404
+                Number(error.status) === 404
                     ? "Truyện không tồn tại hoặc đã bị xóa."
                     : "Không tải được truyện. Kiểm tra Backend."
             );
 
         } finally {
+
             if (request === state.request) {
+
                 state.busy = false;
                 $("comicSelect").disabled = false;
             }
@@ -508,6 +638,7 @@
     }
 
     function renderStory() {
+
         const story = state.story;
 
         if (!story) return;
@@ -528,20 +659,22 @@
             statusText(story.status);
 
         $("comicDesc").textContent =
-            story.description || "Chưa có giới thiệu.";
+            story.description ||
+            "Chưa có giới thiệu.";
 
-        // Chỉ hiển thị rating và lượt xem nếu API có dữ liệu.
-        $("comicRating").textContent = formatNumber(
-            story.rating ??
-            story.averageRating ??
-            story.average_rating
-        );
+        $("comicRating").textContent =
+            formatNumber(
+                story.rating ??
+                story.averageRating ??
+                story.average_rating
+            );
 
-        $("comicViews").textContent = formatNumber(
-            story.views ??
-            story.viewCount ??
-            story.view_count
-        );
+        $("comicViews").textContent =
+            formatNumber(
+                story.views ??
+                story.viewCount ??
+                story.view_count
+            );
 
         const cover = $("comicCover");
         const fallback = $("coverFallback");
@@ -550,18 +683,26 @@
             story.title || "ZERO CHAPTER";
 
         fallback.hidden = false;
+
         cover.hidden = true;
         cover.removeAttribute("src");
 
-        const source = safeImage(story.cover);
+        const source = safeImage(
+            story.cover ??
+            story.coverUrl ??
+            story.cover_url
+        );
 
         if (source) {
+
             cover.onload = () => {
+
                 cover.hidden = false;
                 fallback.hidden = true;
             };
 
             cover.onerror = () => {
+
                 cover.hidden = true;
                 fallback.hidden = false;
             };
@@ -574,6 +715,7 @@
     }
 
     function renderChapters() {
+
         const container = $("chapterList");
 
         container.replaceChildren();
@@ -583,15 +725,18 @@
 
         $("chapterSelect").replaceChildren();
 
-        const empty = state.chapters.length === 0;
+        const empty =
+            state.chapters.length === 0;
 
         $("readFirstBtn").disabled = empty;
         $("readLatestBtn").disabled = empty;
 
         if (empty) {
+
             const li = document.createElement("li");
 
             li.className = "muted";
+
             li.textContent =
                 "Truyện này chưa có chương.";
 
@@ -601,32 +746,46 @@
         }
 
         state.chapters.forEach((chapter, index) => {
-            const li = document.createElement("li");
 
-            const button = document.createElement("button");
+            const li =
+                document.createElement("li");
+
+            const button =
+                document.createElement("button");
+
             button.type = "button";
             button.className = "chapter-item";
 
-            const name = document.createElement("span");
-            name.textContent = chapterTitle(chapter);
+            const name =
+                document.createElement("span");
 
-            const text = document.createElement("span");
+            name.textContent =
+                chapterTitle(chapter);
+
+            const text =
+                document.createElement("span");
+
             text.textContent = "Đọc →";
 
             button.append(name, text);
 
-            button.onclick = () => openChapter(index);
+            button.onclick = () =>
+                openChapter(index);
 
             li.append(button);
             container.append(li);
 
             $("chapterSelect").append(
-                option(index, chapterTitle(chapter))
+                option(
+                    index,
+                    chapterTitle(chapter)
+                )
             );
         });
     }
 
     function showDetail() {
+
         if (!state.story) return;
 
         saveCurrentPage();
@@ -643,20 +802,37 @@
         $("detailView").hidden = false;
         $("readerView").hidden = true;
         $("backDetailBtn").hidden = true;
+
+        // Hiển thị khu vực bình luận.
         $("journalPanel").hidden = false;
 
         updateUrl();
+
         renderContinue();
         renderNotes();
 
         window.scrollTo(0, 0);
     }
 
-    /* ==============================
-       YÊU THÍCH
-       ============================== */
+    $("commentShortcut").onclick = () => {
+
+        $("journalPanel").hidden = false;
+
+        renderNotes();
+
+        $("journalPanel").scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+    };
+
+
+    /* ======================================
+       06. YÊU THÍCH
+       ====================================== */
 
     function renderFavorite() {
+
         if (!state.story) return;
 
         const active = state.favorites.has(
@@ -664,7 +840,9 @@
         );
 
         $("favoriteBtn").textContent =
-            active ? "♥ Đã yêu thích" : "♡ Yêu thích";
+            active
+                ? "♥ Đã yêu thích"
+                : "♡ Yêu thích";
 
         $("favoriteBtn").setAttribute(
             "aria-pressed",
@@ -672,10 +850,12 @@
         );
 
         $("favoriteBtn").disabled =
-            !state.favoritesReady || state.favoriteBusy;
+            !state.favoritesReady ||
+            state.favoriteBusy;
     }
 
     async function toggleFavorite() {
+
         if (
             !state.story ||
             !state.favoritesReady ||
@@ -685,19 +865,27 @@
         }
 
         const id = Number(state.story.id);
-        const active = state.favorites.has(id);
+
+        const active =
+            state.favorites.has(id);
 
         state.favoriteBusy = true;
+
         renderFavorite();
 
         try {
+
             if (state.user) {
+
                 if (active) {
+
                     await api(
                         `favorites/${id}`,
                         "DELETE"
                     );
+
                 } else {
+
                     await api(
                         "favorites",
                         "POST",
@@ -706,20 +894,31 @@
                 }
             }
 
-            const next = new Set(state.favorites);
+            const next = state.user
+                ? new Set(state.favorites)
+                : getGuestFavorites();
 
             if (active) {
+
                 next.delete(id);
+
             } else {
+
                 next.add(id);
             }
 
             if (!state.user) {
-                if (!writeLocal(
+
+                const success = writeLocal(
                     GUEST_FAVORITES_KEY,
                     [...next]
-                )) {
-                    throw new Error("Không lưu được");
+                );
+
+                if (!success) {
+
+                    throw new Error(
+                        "Không lưu được yêu thích."
+                    );
                 }
             }
 
@@ -727,63 +926,118 @@
 
             $("accountNotice").textContent = "";
 
-        } catch {
+        } catch (error) {
+
+            console.error("TV2 favorites:", error);
+
             $("accountNotice").textContent =
                 "Không cập nhật được yêu thích. Hãy thử lại.";
 
         } finally {
+
             state.favoriteBusy = false;
+
             renderFavorite();
         }
     }
 
     $("favoriteBtn").onclick = toggleFavorite;
 
-    /* ==============================
-       NỘI DUNG CHƯƠNG
-       ============================== */
+
+    /* ======================================
+       07. NỘI DUNG CHƯƠNG
+       ====================================== */
 
     function makeReadingItems(data) {
+
         if (
             Array.isArray(data.items) &&
             data.items.length
         ) {
+
             return data.items;
         }
 
-        // Hỗ trợ phản hồi từ các phiên bản API cũ.
         const items = [];
 
-        if (typeof data.text === "string" && data.text.trim()) {
+        if (
+            typeof data.text === "string" &&
+            data.text.trim()
+        ) {
+
             items.push({
+
                 page_number: 1,
                 page_type: "text",
                 content: data.text
+
+            });
+
+        } else if (
+            typeof data.content === "string" &&
+            data.content.trim()
+        ) {
+
+            items.push({
+
+                page_number: 1,
+                page_type: "text",
+                content: data.content
+
             });
         }
 
         if (Array.isArray(data.pages)) {
+
             for (const page of data.pages) {
+
                 const number = items.length + 1;
 
-                if (typeof page === "object" && page !== null) {
+                if (
+                    typeof page === "object" &&
+                    page !== null
+                ) {
+
                     items.push({
-                        page_number: number,
-                        page_type: page.page_type || "image",
+
+                        page_number:
+                            page.page_number ??
+                            page.pageNumber ??
+                            number,
+
+                        page_type:
+                            page.page_type ??
+                            page.pageType ??
+                            (
+                                page.imageUrl || page.url
+                                    ? "image"
+                                    : "text"
+                            ),
+
                         content:
                             page.content ??
                             page.imageUrl ??
                             page.url ??
+                            page.text ??
                             ""
+
                     });
 
-                } else if (typeof page === "string") {
+                } else if (
+                    typeof page === "string"
+                ) {
+
                     items.push({
+
                         page_number: number,
-                        page_type: /^https?:\/\//i.test(page)
-                            ? "image"
-                            : "text",
+
+                        page_type:
+                            /^https?:\/\//i.test(page)
+                                ? "image"
+                                : "text",
+
                         content: page
+
                     });
                 }
             }
@@ -793,12 +1047,15 @@
     }
 
     function renderReadingItems(items) {
+
         const container = $("chapterPagesBox");
 
         container.replaceChildren();
 
         for (const item of items) {
-            const section = document.createElement("section");
+
+            const section =
+                document.createElement("section");
 
             section.className = "reading-page";
 
@@ -806,24 +1063,39 @@
                 String(
                     Math.max(
                         1,
-                        Number(item.page_number) || 1
+                        Number(
+                            item.page_number ??
+                            item.pageNumber
+                        ) || 1
                     )
                 );
 
-            if (item.page_type === "image") {
-                const url = safeImage(item.content);
+            const type =
+                item.page_type ??
+                item.pageType ??
+                "text";
+
+            if (type === "image") {
+
+                const url = safeImage(
+                    item.content
+                );
 
                 if (url) {
-                    const image = document.createElement("img");
+
+                    const image =
+                        document.createElement("img");
 
                     image.src = url;
 
                     image.alt =
                         `Trang ${section.dataset.pageNumber}`;
 
-                    image.referrerPolicy = "no-referrer";
+                    image.referrerPolicy =
+                        "no-referrer";
 
                     image.onerror = () => {
+
                         const message =
                             document.createElement("p");
 
@@ -836,37 +1108,50 @@
                     section.append(image);
 
                 } else {
+
                     section.textContent =
                         "Đường dẫn hình ảnh không hợp lệ.";
                 }
 
-            } else if (item.page_type === "text") {
-                const text = document.createElement("p");
+            } else if (type === "text") {
 
-                // Không dùng innerHTML với dữ liệu API.
+                const text =
+                    document.createElement("p");
+
+                // Không chèn HTML trực tiếp từ API.
                 text.textContent =
                     String(item.content ?? "");
 
                 section.append(text);
+
+            } else {
+
+                continue;
             }
 
             container.append(section);
         }
 
         if (!container.children.length) {
+
             container.textContent =
                 "Chương này chưa có nội dung.";
         }
     }
 
-    async function openChapter(index, initialPage = 1) {
-        if (!state.story) return;
+    async function openChapter(
+        index,
+        initialPage = 1
+    ) {
+
+        if (!state.story || state.busy) return;
 
         if (
             !Number.isInteger(index) ||
             index < 0 ||
             index >= state.chapters.length
         ) {
+
             return;
         }
 
@@ -874,6 +1159,7 @@
         stopTracking();
 
         const request = ++state.request;
+
         const story = state.story;
         const chapter = state.chapters[index];
 
@@ -885,31 +1171,48 @@
         $("journalPanel").hidden = true;
         $("backDetailBtn").hidden = false;
 
-        showMessage("Đang tải nội dung chương...", false);
+        showMessage(
+            "Đang tải nội dung chương...",
+            false
+        );
 
         try {
+
             const data = await api(
                 `chapters/${chapter.id}`
             );
 
             if (request !== state.request) return;
 
-            if (!data || typeof data !== "object") {
-                throw new Error("Nội dung không hợp lệ");
+            if (
+                !data ||
+                typeof data !== "object"
+            ) {
+
+                throw new Error(
+                    "Nội dung không hợp lệ."
+                );
             }
 
+            const parent =
+                data.storyId ?? data.story_id;
+
             if (
-                data.storyId != null &&
-                !sameId(data.storyId, story.id)
+                parent != null &&
+                !sameId(parent, story.id)
             ) {
-                throw new Error("Chương không thuộc truyện");
+
+                throw new Error(
+                    "Chương không thuộc truyện."
+                );
             }
 
             if (
                 data.id != null &&
                 !sameId(data.id, chapter.id)
             ) {
-                throw new Error("Sai mã chương");
+
+                throw new Error("Sai mã chương.");
             }
 
             state.chapterIndex = index;
@@ -920,7 +1223,8 @@
             $("readerChapterHeading").textContent =
                 chapterTitle(chapter);
 
-            $("chapterSelect").value = String(index);
+            $("chapterSelect").value =
+                String(index);
 
             $("saveStatus").textContent = "";
 
@@ -932,11 +1236,15 @@
             hideMessage();
 
             $("readerView").hidden = false;
+
+            // Hiện bình luận bên dưới nội dung chương.
             $("journalPanel").hidden = false;
 
             const page = Math.max(
                 1,
-                Math.floor(Number(initialPage) || 1)
+                Math.floor(
+                    Number(initialPage) || 1
+                )
             );
 
             updateUrl(chapter, page);
@@ -944,27 +1252,40 @@
             applySettings();
             renderNotes();
 
-            await restorePosition(page);
+            await restorePosition(page, request);
 
             if (request !== state.request) return;
 
-            if (items.length) {
+            if (
+                $("chapterPagesBox").querySelector(
+                    ".reading-page"
+                )
+            ) {
+
                 startTracking(story, chapter);
             }
 
         } catch (error) {
+
             if (request !== state.request) return;
+
+            console.error("TV2 chapter:", error);
 
             showDetail();
 
             showMessage(
-                error.status === 404
+
+                Number(error.status) === 404
+
                     ? "Chương đã bị xóa hoặc không còn tồn tại."
+
                     : "Không tải được nội dung chương."
             );
 
         } finally {
+
             if (request === state.request) {
+
                 state.busy = false;
                 $("comicSelect").disabled = false;
             }
@@ -972,16 +1293,24 @@
     }
 
     function updateChapterControls() {
+
         const index = state.chapterIndex;
         const total = state.chapters.length;
 
-        const indicator = `${index + 1} / ${total}`;
+        const indicator =
+            `${index + 1} / ${total}`;
 
-        $("chapterIndicatorTop").textContent = indicator;
-        $("chapterIndicatorBottom").textContent = indicator;
+        $("chapterIndicatorTop").textContent =
+            indicator;
 
-        $("prevChapterTop").disabled = index <= 0;
-        $("prevChapterBottom").disabled = index <= 0;
+        $("chapterIndicatorBottom").textContent =
+            indicator;
+
+        $("prevChapterTop").disabled =
+            index <= 0;
+
+        $("prevChapterBottom").disabled =
+            index <= 0;
 
         $("nextChapterTop").disabled =
             index >= total - 1;
@@ -991,16 +1320,21 @@
     }
 
     function stepChapter(step) {
+
         if (state.busy) return;
 
-        openChapter(state.chapterIndex + step);
+        openChapter(
+            state.chapterIndex + step
+        );
     }
 
     $("readFirstBtn").onclick =
         () => openChapter(0);
 
     $("readLatestBtn").onclick =
-        () => openChapter(state.chapters.length - 1);
+        () => openChapter(
+            state.chapters.length - 1
+        );
 
     $("prevChapterTop").onclick =
         () => stepChapter(-1);
@@ -1015,20 +1349,26 @@
         () => stepChapter(1);
 
     $("chapterSelect").onchange = event => {
-        openChapter(Number(event.target.value));
+
+        openChapter(
+            Number(event.target.value)
+        );
     };
 
     $("backDetailBtn").onclick = showDetail;
 
     $("comicSelect").onchange = event => {
+
         loadStory(event.target.value);
     };
 
-    /* ==============================
-       LƯU VÀ KHÔI PHỤC TIẾN ĐỘ
-       ============================== */
+
+    /* ======================================
+       08. LỊCH SỬ VÀ TIẾN ĐỘ ĐỌC
+       ====================================== */
 
     function renderContinue() {
+
         const button = $("continueBtn");
 
         button.hidden = true;
@@ -1036,84 +1376,125 @@
         if (!state.story || !state.user) return;
 
         const last = state.history.find(item =>
-            sameId(item.storyId, state.story.id)
+
+            sameId(
+                item.storyId ?? item.story_id,
+                state.story.id
+            )
         );
 
         if (!last) return;
 
-        const index = state.chapters.findIndex(
-            chapter => sameId(chapter.id, last.chapterId)
-        );
+        const lastChapter =
+            last.chapterId ??
+            last.last_chapter_id;
+
+        const lastPage =
+            last.pageNumber ??
+            last.last_page_number ??
+            1;
+
+        const index =
+            state.chapters.findIndex(
+                chapter =>
+                    sameId(chapter.id, lastChapter)
+            );
 
         if (index < 0) return;
 
         button.hidden = false;
 
         button.textContent =
-            `Đọc tiếp · Chương ${
-                state.chapters[index].number ?? index + 1
-            }`;
+            `Đọc tiếp · ${chapterTitle(
+                state.chapters[index]
+            )}`;
 
         button.onclick = () =>
-            openChapter(index, last.pageNumber);
+
+            openChapter(index, lastPage);
     }
 
-    async function restorePosition(pageNumber) {
+    async function restorePosition(
+        pageNumber,
+        request
+    ) {
+
         const pages = Array.from(
+
             $("chapterPagesBox").querySelectorAll(
                 ".reading-page"
             )
         );
 
         const target = pages.find(page =>
-            sameId(page.dataset.pageNumber, pageNumber)
+
+            sameId(
+                page.dataset.pageNumber,
+                pageNumber
+            )
         );
 
         await new Promise(resolve => {
+
             requestAnimationFrame(() => {
+
                 requestAnimationFrame(resolve);
             });
         });
 
+        if (request !== state.request) return;
+
         if (target && pageNumber > 1) {
-            // Chờ ảnh phía trước ổn định để hạn chế lệch vị trí.
+
             const previousPages = pages.slice(
-                0, pages.indexOf(target)
+                0,
+                pages.indexOf(target)
             );
 
             const images = previousPages.flatMap(
+
                 page => Array.from(
                     page.querySelectorAll("img")
                 )
             );
 
             await Promise.race([
+
                 Promise.allSettled(
+
                     images.map(image =>
                         image.decode()
                     )
                 ),
+
                 new Promise(resolve =>
                     setTimeout(resolve, 2500)
                 )
             ]);
 
-            if (target.isConnected) {
+            if (
+                request === state.request &&
+                target.isConnected
+            ) {
+
                 target.scrollIntoView({
                     block: "start",
-                    behavior: "instant"
+                    behavior: "auto"
                 });
             }
 
         } else {
+
             window.scrollTo(0, 0);
         }
     }
 
     function startTracking(story, chapter) {
+
         stopTracking();
 
         const pages = Array.from(
+
             $("chapterPagesBox").querySelectorAll(
                 ".reading-page"
             )
@@ -1125,27 +1506,36 @@
         let lastSaved = null;
 
         const accountId = state.user?.id;
+
         const request = state.request;
 
         function currentPage() {
+
             let selected = pages[0];
 
             for (const page of pages) {
+
                 if (
+
                     page.getBoundingClientRect().top
-                    <= window.innerHeight * 0.4
+                        <= window.innerHeight * 0.4
+
                 ) {
+
                     selected = page;
                 }
             }
 
             return Math.max(
                 1,
-                Number(selected.dataset.pageNumber) || 1
+                Number(
+                    selected.dataset.pageNumber
+                ) || 1
             );
         }
 
         function save() {
+
             if (request !== state.request) return;
 
             const pageNumber = currentPage();
@@ -1153,6 +1543,7 @@
             updateUrl(chapter, pageNumber);
 
             if (!accountId) {
+
                 $("saveStatus").textContent =
                     "Đăng nhập để lưu tiến độ đọc.";
 
@@ -1164,45 +1555,75 @@
             lastSaved = pageNumber;
 
             const body = {
+
                 storyId: Number(story.id),
                 chapterId: Number(chapter.id),
                 pageNumber
+
             };
 
             $("saveStatus").textContent =
                 "Đang lưu tiến độ...";
 
-            // Gửi tuần tự để tránh ghi đè sai thứ tự.
             saveQueue = saveQueue
+
                 .then(async () => {
-                    if (!sameId(state.user?.id, accountId)) {
+
+                    if (
+                        !sameId(
+                            state.user?.id,
+                            accountId
+                        )
+                    ) {
                         return;
                     }
 
-                    await api("history", "PUT", body);
-
-                    const oldIndex = state.history.findIndex(
-                        item => sameId(
-                            item.storyId,
-                            story.id
-                        )
+                    await api(
+                        "history",
+                        "PUT",
+                        body
                     );
 
+                    const oldIndex =
+                        state.history.findIndex(item =>
+
+                            sameId(
+                                item.storyId ??
+                                item.story_id,
+                                story.id
+                            )
+                        );
+
                     if (oldIndex >= 0) {
-                        state.history[oldIndex] = body;
+
+                        state.history[oldIndex] =
+                            body;
+
                     } else {
+
                         state.history.push(body);
                     }
 
                     if (request === state.request) {
+
                         $("saveStatus").textContent =
                             "Đã lưu tiến độ đọc.";
                     }
+
+                    renderContinue();
                 })
-                .catch(() => {
+
+                .catch(error => {
+
                     lastSaved = null;
 
+                    console.error(
+                        "TV2 reading history:",
+                        error
+                    );
+
                     if (request === state.request) {
+
                         $("saveStatus").textContent =
                             "Chưa lưu được tiến độ đọc.";
                     }
@@ -1210,21 +1631,30 @@
         }
 
         function onScroll() {
+
             clearTimeout(timer);
+
             timer = setTimeout(save, 350);
         }
 
         window.addEventListener(
-            "scroll", onScroll, { passive: true }
+
+            "scroll",
+
+            onScroll,
+
+            { passive: true }
         );
 
         saveCurrentPage = save;
 
         stopTracking = () => {
+
             clearTimeout(timer);
 
             window.removeEventListener(
-                "scroll", onScroll
+                "scroll",
+                onScroll
             );
 
             stopTracking = () => {};
@@ -1234,59 +1664,104 @@
         save();
     }
 
-    document.addEventListener("visibilitychange", () => {
-        if (document.hidden) {
+    document.addEventListener(
+        "visibilitychange",
+        () => {
+
+            if (document.hidden) {
+
+                saveCurrentPage();
+            }
+        }
+    );
+
+    window.addEventListener(
+        "pagehide",
+        () => {
+
             saveCurrentPage();
         }
-    });
+    );
 
-    window.addEventListener("pagehide", () => {
-        saveCurrentPage();
-    });
 
-    /* ==============================
-       TÙY CHỈNH TRÌNH ĐỌC
-       ============================== */
+    /* ======================================
+       09. CÀI ĐẶT TRÌNH ĐỌC
+       ====================================== */
 
     function loadSettings() {
-        const stored = readLocal(SETTINGS_KEY, {});
+
+        const stored = readLocal(
+            SETTINGS_KEY,
+            {}
+        );
 
         settings = {
+
             ...DEFAULT_SETTINGS,
-            ...(stored && typeof stored === "object"
-                ? stored
-                : {})
+
+            ...(
+                stored &&
+                typeof stored === "object"
+
+                    ? stored
+
+                    : {}
+            )
+
         };
 
         const allowedFonts = [
+
+            "Lora",
             "Georgia",
             "Be Vietnam Pro",
             "Arial",
             "Times New Roman"
+
         ];
 
-        if (!allowedFonts.includes(settings.font)) {
-            settings.font = DEFAULT_SETTINGS.font;
+        if (
+            !allowedFonts.includes(settings.font)
+        ) {
+
+            settings.font =
+                DEFAULT_SETTINGS.font;
         }
 
         settings.size = Math.min(
+
             32,
-            Math.max(14, Number(settings.size) || 20)
+
+            Math.max(
+                14,
+                Number(settings.size) || 20
+            )
         );
 
+        settings.line = String(settings.line);
+
         if (
+
             !["1.6", "1.9", "2.2"].includes(
-                String(settings.line)
+                settings.line
             )
+
         ) {
+
             settings.line = "1.9";
         }
 
         if (
-            !["default", "white", "sepia", "dark"].includes(
-                settings.background
-            )
+
+            ![
+                "default",
+                "white",
+                "sepia",
+                "dark"
+            ].includes(settings.background)
+
         ) {
+
             settings.background = "default";
         }
 
@@ -1295,28 +1770,45 @@
     }
 
     function syncSettingsControls() {
-        $("fontFamily").value = settings.font;
-        $("fontSize").value = settings.size;
-        $("fontSizeLabel").textContent = settings.size;
-        $("lineHeight").value = settings.line;
-        $("readingBackground").value = settings.background;
+
+        $("fontFamily").value =
+            settings.font;
+
+        $("fontSize").value =
+            settings.size;
+
+        $("fontSizeLabel").textContent =
+            settings.size;
+
+        $("lineHeight").value =
+            settings.line;
+
+        $("readingBackground").value =
+            settings.background;
     }
 
     function applySettings() {
+
         const content = $("chapterPagesBox");
 
         content.style.setProperty(
+
             "--reading-font",
+
             `"${settings.font}", serif`
         );
 
         content.style.setProperty(
+
             "--reading-size",
+
             `${settings.size}px`
         );
 
         content.style.setProperty(
+
             "--reading-line",
+
             settings.line
         );
 
@@ -1325,11 +1817,20 @@
     }
 
     function saveSettings() {
+
         settings = {
-            font: $("fontFamily").value,
-            size: Number($("fontSize").value),
-            line: $("lineHeight").value,
-            background: $("readingBackground").value
+
+            font:
+                $("fontFamily").value,
+
+            size:
+                Number($("fontSize").value),
+
+            line:
+                $("lineHeight").value,
+
+            background:
+                $("readingBackground").value
         };
 
         $("fontSizeLabel").textContent =
@@ -1337,7 +1838,10 @@
 
         applySettings();
 
-        writeLocal(SETTINGS_KEY, settings);
+        writeLocal(
+            SETTINGS_KEY,
+            settings
+        );
     }
 
     $("fontFamily").onchange = saveSettings;
@@ -1346,80 +1850,138 @@
     $("readingBackground").onchange = saveSettings;
 
     $("resetSettings").onclick = () => {
-        settings = { ...DEFAULT_SETTINGS };
+
+        settings = {
+            ...DEFAULT_SETTINGS
+        };
 
         syncSettingsControls();
+
         applySettings();
 
-        writeLocal(SETTINGS_KEY, settings);
+        writeLocal(
+            SETTINGS_KEY,
+            settings
+        );
     };
 
-    /* ==============================
-       NHẬT KÝ CÁ NHÂN CỤC BỘ
-       Không gửi dữ liệu lên Backend
-       ============================== */
+
+    /* ======================================
+       10. BÌNH LUẬN CÁ NHÂN
+       Lưu cục bộ - không sử dụng Supabase
+       ====================================== */
 
     function journalKey() {
-        if (!state.story || !state.sessionKnown) {
+
+        if (
+            !state.story ||
+            !state.sessionKnown
+        ) {
+
             return null;
         }
 
         const account = state.user
+
             ? `user:${state.user.id}`
+
             : "guest";
 
-        // Tách dữ liệu theo môi trường Backend, tài khoản
-        // và mã truyện để tránh trộn lẫn ghi chú.
+        const backend =
+            zcSession.base?.href ||
+            String(
+                zcSession.base ||
+                location.origin
+            );
+
+        // Mỗi tài khoản và truyện có một bộ
+        // bình luận riêng trên trình duyệt.
+
         return [
+
             "zerochapter_tv2_notes",
-            demo ? "sample" : zcSession.base.href,
+
+            backend,
+
             account,
+
             state.story.id
+
         ].map(encodeURIComponent).join(":");
     }
 
     function getNotes() {
+
         const key = journalKey();
 
         if (!key) return [];
 
-        const notes = readLocal(key, []);
+        const notes = readLocal(
+            key,
+            []
+        );
 
         return Array.isArray(notes)
+
             ? notes.filter(item =>
+
                 item &&
                 typeof item.id === "string" &&
                 typeof item.content === "string"
             )
+
             : [];
     }
 
     function setNotes(notes) {
+
         const key = journalKey();
 
         return key
+
             ? writeLocal(key, notes)
+
             : false;
     }
 
+    function updateCharacterCount() {
+
+        const length =
+            $("noteInput").value.length;
+
+        $("characterCount").textContent =
+            `${length} / 5000`;
+    }
+
+    $("noteInput").oninput =
+        updateCharacterCount;
+
     function resetNoteForm() {
+
         state.editingNote = null;
 
         $("noteInput").value = "";
 
         $("saveNoteBtn").textContent =
-            "Lưu ghi chú";
+            "Gửi bình luận";
 
         $("cancelNoteBtn").hidden = true;
+
+        updateCharacterCount();
     }
 
     function renderNotes() {
+
         const key = journalKey();
 
         if (state.noteKey !== key) {
+
             resetNoteForm();
+
             state.noteKey = key;
         }
+
+        refreshCommentUser();
 
         const list = $("noteList");
 
@@ -1428,25 +1990,34 @@
         $("noteInput").disabled = !key;
         $("saveNoteBtn").disabled = !key;
 
+        $("noteStatus").textContent = "";
+
         if (!key) {
+
+            $("commentCount").textContent = "0";
+
             $("noteStatus").textContent =
-                "Chưa xác minh được tài khoản.";
+                "Chưa xác minh được phiên tài khoản.";
 
             return;
         }
 
-        $("noteStatus").textContent =
-            state.user
-                ? "Nhật ký của tài khoản trên thiết bị này."
-                : "Nhật ký của khách trên thiết bị này.";
-
         const notes = getNotes();
 
-        if (!notes.length) {
-            const empty = document.createElement("p");
+        $("commentCount").textContent =
+            String(notes.length);
 
-            empty.className = "muted";
-            empty.textContent = "Chưa có ghi chú nào.";
+        if (!notes.length) {
+
+            const empty =
+                document.createElement("div");
+
+            empty.className =
+                "empty-comments";
+
+            empty.textContent =
+                "Chưa có bình luận nào. " +
+                "Hãy viết cảm nhận đầu tiên!";
 
             list.append(empty);
 
@@ -1454,221 +2025,438 @@
         }
 
         notes.forEach(note => {
-            const card = document.createElement("article");
+
+            const card =
+                document.createElement("article");
+
             card.className = "note-card";
 
-            const meta = document.createElement("div");
+
+            // THÔNG TIN TÁC GIẢ
+
+            const author =
+                document.createElement("div");
+
+            author.className =
+                "comment-author";
+
+            const username =
+                currentUsername();
+
+            const avatar =
+                document.createElement("div");
+
+            avatar.className =
+                "comment-avatar";
+
+            avatar.textContent =
+
+                username.charAt(0)
+                    .toUpperCase() || "K";
+
+            const info =
+                document.createElement("div");
+
+            const name =
+                document.createElement("div");
+
+            name.className =
+                "comment-name";
+
+            name.textContent = username;
+
+            const meta =
+                document.createElement("div");
+
             meta.className = "note-meta";
 
             const date = new Date(
-                note.updatedAt || note.createdAt
+
+                note.updatedAt ||
+                note.createdAt
             );
 
-            const dateLabel = Number.isNaN(date.getTime())
-                ? ""
-                : date.toLocaleString("vi-VN");
+            const dateLabel =
+
+                Number.isNaN(date.getTime())
+
+                    ? ""
+
+                    : date.toLocaleString("vi-VN");
 
             meta.textContent = [
+
                 note.chapterTitle,
-                dateLabel
+
+                dateLabel,
+
+                note.updatedAt !== note.createdAt
+
+                    ? "Đã chỉnh sửa"
+
+                    : ""
+
             ].filter(Boolean).join(" · ");
 
-            const content = document.createElement("p");
+            info.append(name, meta);
 
-            content.className = "note-content";
-            content.textContent = note.content;
+            author.append(avatar, info);
 
-            const actions = document.createElement("div");
-            actions.className = "note-actions";
 
-            const edit = document.createElement("button");
+            // NỘI DUNG BÌNH LUẬN
+
+            const content =
+                document.createElement("p");
+
+            content.className =
+                "note-content";
+
+            // Sử dụng textContent để tránh XSS.
+            content.textContent =
+                note.content;
+
+
+            // NÚT THAO TÁC
+
+            const actions =
+                document.createElement("div");
+
+            actions.className =
+                "note-actions";
+
+            const edit =
+                document.createElement("button");
 
             edit.type = "button";
-            edit.className = "btn btn-outline";
-            edit.textContent = "Chỉnh sửa";
+
+            edit.className =
+                "btn btn-outline";
+
+            edit.textContent =
+                "Chỉnh sửa";
 
             edit.onclick = () => {
-                state.editingNote = note.id;
 
-                $("noteInput").value = note.content;
+                state.editingNote =
+                    note.id;
+
+                $("noteInput").value =
+                    note.content;
 
                 $("saveNoteBtn").textContent =
-                    "Cập nhật ghi chú";
+                    "Cập nhật bình luận";
 
-                $("cancelNoteBtn").hidden = false;
+                $("cancelNoteBtn").hidden =
+                    false;
+
+                updateCharacterCount();
 
                 $("noteInput").focus();
+
+                $("noteInput").scrollIntoView({
+
+                    behavior: "smooth",
+
+                    block: "center"
+                });
             };
 
-            const remove = document.createElement("button");
+            const remove =
+                document.createElement("button");
 
             remove.type = "button";
-            remove.className = "btn btn-danger";
+
+            remove.className =
+                "btn btn-danger";
+
             remove.textContent = "Xóa";
 
             remove.onclick = () => {
-                if (!confirm("Xóa ghi chú này?")) return;
+
+                if (
+
+                    !confirm(
+                        "Bạn muốn xóa bình luận này?"
+                    )
+
+                ) {
+                    return;
+                }
 
                 const next = getNotes().filter(
+
                     item => item.id !== note.id
                 );
 
                 if (setNotes(next)) {
-                    if (state.editingNote === note.id) {
+
+                    if (
+                        state.editingNote === note.id
+                    ) {
+
                         resetNoteForm();
                     }
 
                     renderNotes();
 
                     $("noteStatus").textContent =
-                        "Đã xóa ghi chú.";
+                        "Đã xóa bình luận.";
 
                 } else {
+
                     $("noteStatus").textContent =
-                        "Không thể xóa ghi chú.";
+                        "Không thể xóa bình luận.";
                 }
             };
 
             actions.append(edit, remove);
-            card.append(meta, content, actions);
+
+            card.append(
+
+                author,
+
+                content,
+
+                actions
+            );
+
             list.append(card);
         });
     }
 
+
+    /* GỬI VÀ CẬP NHẬT BÌNH LUẬN */
+
     $("noteForm").onsubmit = event => {
+
         event.preventDefault();
 
-        if (!journalKey()) return;
+        if (!journalKey()) {
 
-        const content = $("noteInput").value.trim();
+            $("noteStatus").textContent =
+                "Chưa xác minh được phiên tài khoản.";
 
-        if (!content) return;
+            return;
+        }
+
+        const content =
+            $("noteInput").value.trim();
+
+        if (!content) {
+
+            $("noteStatus").textContent =
+                "Vui lòng nhập nội dung bình luận.";
+
+            return;
+        }
+
+        if (content.length > 5000) {
+
+            $("noteStatus").textContent =
+                "Bình luận không được vượt quá 5000 ký tự.";
+
+            return;
+        }
 
         const notes = getNotes();
 
-        const now = new Date().toISOString();
+        const now =
+            new Date().toISOString();
 
-        if (state.editingNote) {
-            const note = notes.find(item =>
-                item.id === state.editingNote
+        const editing =
+            state.editingNote !== null;
+
+        if (editing) {
+
+            const note = notes.find(
+
+                item =>
+                    item.id === state.editingNote
             );
 
             if (!note) {
+
                 resetNoteForm();
                 renderNotes();
+
+                $("noteStatus").textContent =
+                    "Bình luận không còn tồn tại.";
+
                 return;
             }
 
             note.content = content;
+
             note.updatedAt = now;
 
         } else {
+
             const chapter =
                 state.chapters[state.chapterIndex];
 
             notes.unshift({
-                id: crypto.randomUUID
-                    ? crypto.randomUUID()
-                    : `${Date.now()}-${Math.random()}`,
 
-                chapterId: chapter?.id ?? null,
+                id:
+                    window.crypto?.randomUUID
 
-                chapterTitle: chapter
-                    ? chapterTitle(chapter)
-                    : "Ghi chú về truyện",
+                        ? window.crypto.randomUUID()
 
-                content,
+                        : `${Date.now()}-${Math.random()}`,
+
+                chapterId:
+                    chapter?.id ?? null,
+
+                chapterTitle:
+                    chapter
+
+                        ? chapterTitle(chapter)
+
+                        : "Bình luận về truyện",
+
+                content: content,
+
                 createdAt: now,
+
                 updatedAt: now
+
             });
         }
 
         if (!setNotes(notes)) {
+
             $("noteStatus").textContent =
-                "Không lưu được. Bộ nhớ trình duyệt có thể đã đầy.";
+                "Không lưu được bình luận. " +
+                "Kiểm tra bộ nhớ trình duyệt.";
 
             return;
         }
 
         resetNoteForm();
+
         renderNotes();
 
         $("noteStatus").textContent =
-            "Đã lưu ghi chú trên thiết bị này.";
+
+            editing
+
+                ? "Đã cập nhật bình luận."
+
+                : "Đã gửi bình luận cá nhân.";
     };
 
-    $("cancelNoteBtn").onclick = resetNoteForm;
+    $("cancelNoteBtn").onclick = () => {
 
-    /* ==============================
-       ĐỒNG BỘ KHI QUAY LẠI TRANG
-       ============================== */
+        resetNoteForm();
 
-    window.addEventListener("storage", event => {
-        if (
-            !state.user &&
-            event.key === GUEST_FAVORITES_KEY
-        ) {
-            const saved = readLocal(
-                GUEST_FAVORITES_KEY, []
-            );
+        $("noteStatus").textContent = "";
+    };
 
-            state.favorites = new Set(
-                Array.isArray(saved)
-                    ? saved.filter(validId).map(Number)
-                    : []
-            );
 
-            renderFavorite();
+    /* ======================================
+       11. ĐỒNG BỘ TRẠNG THÁI
+       ====================================== */
+
+    window.addEventListener(
+        "storage",
+        event => {
+
+            refreshTheme();
+
+            if (
+
+                !state.user &&
+
+                event.key === GUEST_FAVORITES_KEY
+
+            ) {
+
+                state.favorites =
+                    getGuestFavorites();
+
+                renderFavorite();
+            }
+
+            if (
+                event.key &&
+                event.key === journalKey()
+            ) {
+
+                renderNotes();
+            }
         }
+    );
 
-        if (event.key === journalKey()) {
-            renderNotes();
+    window.addEventListener(
+        "pageshow",
+        event => {
+
+            refreshTheme();
+
+            if (event.persisted) {
+
+                location.reload();
+            }
         }
-    });
+    );
 
-    window.addEventListener("pageshow", event => {
-        refreshTheme();
+    $("retryBtn").onclick = () => {
 
-        if (event.persisted) {
-            // Xác minh lại phiên và dữ liệu nếu quay lại
-            // từ bộ nhớ đệm lịch sử của trình duyệt.
-            location.reload();
-        }
-    });
+        location.reload();
+    };
 
-    $("retryBtn").onclick = () => location.reload();
 
-    /* ==============================
-       KHỞI ĐỘNG TRANG
-       ============================== */
+    /* ======================================
+       12. KHỞI ĐỘNG WEBSITE
+       ====================================== */
 
     async function init() {
+
         refreshTheme();
+
         loadSettings();
 
-        showMessage("Đang kết nối ZeroChapter...", false);
+        showMessage(
+            "Đang kết nối ZeroChapter...",
+            false
+        );
 
         try {
+
             if (!window.zcSession) {
-                throw new Error("Thiếu session.js");
+
+                throw new Error(
+                    "Không tìm thấy session.js"
+                );
             }
 
-            if (demo) {
-                state.sessionKnown = true;
-                $("accountNotice").textContent = "Đang đọc truyện mẫu.";
-            } else {
-                await loadAccount();
+            if (params.get("demo") === "1") {
+
+                showMessage(
+
+                    "Đây là liên kết dữ liệu mẫu. " +
+
+                    "Hãy mở website đã kết nối Backend."
+                );
+
+                return;
             }
+
+            await loadAccount();
+
             await loadPersonalData();
 
             await loadStories();
 
             const id =
+
                 params.get("comic") ||
+
                 params.get("id") ||
+
                 state.stories[0]?.id;
 
             if (!id) {
+
                 showMessage(
                     "Thư viện chưa có truyện."
                 );
@@ -1677,16 +2465,25 @@
             }
 
             await loadStory(
+
                 id,
+
                 params.get("chapter"),
+
                 params.get("page") || 1
             );
 
         } catch (error) {
-            console.error("TV2:", error);
+
+            console.error(
+                "ZeroChapter TV2:",
+                error
+            );
 
             showMessage(
+
                 "Không kết nối được Backend ZeroChapter. " +
+
                 "Vui lòng kiểm tra máy chủ và cấu hình API."
             );
         }

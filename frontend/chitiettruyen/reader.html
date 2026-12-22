@@ -14,13 +14,12 @@
 
     <script src="../giaodien/appearance.js"></script>
     <script defer src="../login/session.js"></script>
-    <script defer src="../giaodien/samples.js"></script>
     <script defer src="reader.js"></script>
 </head>
 
 <body>
 
-    <!-- THANH ĐIỀU HƯỚNG -->
+    <!-- HEADER -->
     <header class="topbar">
         <nav class="shell topbar-inner">
 
@@ -61,8 +60,8 @@
 
             <div class="story-selector">
                 <label for="comicSelect">Truyện:</label>
-                <select id="comicSelect"
-                        aria-label="Chọn truyện">
+
+                <select id="comicSelect">
                     <option>Đang tải...</option>
                 </select>
             </div>
@@ -72,7 +71,7 @@
 
     <main class="shell main-content">
 
-        <!-- THÔNG BÁO HỆ THỐNG -->
+        <!-- THÔNG BÁO -->
         <section id="messageBox"
                  class="panel message-box"
                  role="status"
@@ -101,11 +100,15 @@
             <section class="panel detail-card">
 
                 <div class="cover-box" id="coverBox">
-                    <span id="coverFallback">ZERO CHAPTER</span>
+
+                    <span id="coverFallback">
+                        ZERO CHAPTER
+                    </span>
 
                     <img id="comicCover"
                          alt="Ảnh bìa truyện"
                          hidden>
+
                 </div>
 
                 <div class="detail-body">
@@ -122,8 +125,8 @@
 
                     <p class="meta-line">
                         <strong>Thể loại:</strong>
-                        <span class="accent-text"
-                              id="comicGenre">—</span>
+                        <span id="comicGenre"
+                              class="accent-text">—</span>
                     </p>
 
                     <p class="meta-line">
@@ -175,10 +178,16 @@
                             Đọc tiếp
                         </button>
 
+                        <button type="button"
+                                class="btn btn-soft"
+                                id="commentShortcut">
+                            Bình luận
+                        </button>
+
                     </div>
 
-                    <p class="muted"
-                       id="accountNotice"
+                    <p id="accountNotice"
+                       class="muted"
                        role="status"></p>
 
                 </div>
@@ -192,8 +201,8 @@
 
                     <h2>Danh sách chương</h2>
 
-                    <span class="muted"
-                          id="chapterCountLabel">
+                    <span id="chapterCountLabel"
+                          class="muted">
                         0 chương
                     </span>
 
@@ -206,17 +215,19 @@
 
         </section>
 
-        <!-- GIAO DIỆN ĐỌC TRUYỆN -->
+        <!-- TRANG ĐỌC TRUYỆN -->
         <section id="readerView" hidden>
 
             <section class="panel reader-header">
 
                 <div>
+
                     <p id="readerComicSub"
                        class="accent-text"></p>
 
                     <h1 id="readerChapterHeading"
                         class="reader-title"></h1>
+
                 </div>
 
                 <select id="chapterSelect"
@@ -224,32 +235,34 @@
 
             </section>
 
-            <!-- TÙY CHỈNH ĐỌC -->
+            <!-- CÀI ĐẶT TRÌNH ĐỌC -->
             <section class="panel reader-settings">
 
                 <div class="setting">
-                    <label for="fontFamily">Phông chữ</label>
+
+                    <label for="fontFamily">
+                        Phông chữ
+                    </label>
 
                     <select id="fontFamily">
-                        <option value="Georgia">
-                            Georgia
-                        </option>
+                        <option value="Lora">Lora</option>
+                        <option value="Georgia">Georgia</option>
 
                         <option value="Be Vietnam Pro">
                             Be Vietnam Pro
                         </option>
 
-                        <option value="Arial">
-                            Arial
-                        </option>
+                        <option value="Arial">Arial</option>
 
                         <option value="Times New Roman">
                             Times New Roman
                         </option>
                     </select>
+
                 </div>
 
                 <div class="setting">
+
                     <label for="fontSize">
                         Cỡ chữ:
                         <span id="fontSizeLabel">20</span>px
@@ -260,9 +273,11 @@
                            min="14"
                            max="32"
                            value="20">
+
                 </div>
 
                 <div class="setting">
+
                     <label for="lineHeight">
                         Khoảng cách dòng
                     </label>
@@ -272,9 +287,11 @@
                         <option value="1.9" selected>Thoáng</option>
                         <option value="2.2">Rộng</option>
                     </select>
+
                 </div>
 
                 <div class="setting">
+
                     <label for="readingBackground">
                         Màu nền
                     </label>
@@ -288,6 +305,7 @@
                         <option value="sepia">Giấy vàng</option>
                         <option value="dark">Tối</option>
                     </select>
+
                 </div>
 
                 <button type="button"
@@ -298,7 +316,7 @@
 
             </section>
 
-            <!-- CHUYỂN CHƯƠNG PHÍA TRÊN -->
+            <!-- CHUYỂN CHƯƠNG TRÊN -->
             <div class="pager-bar">
 
                 <button type="button"
@@ -326,7 +344,7 @@
             <article id="chapterPagesBox"
                      class="chapter-content"></article>
 
-            <!-- CHUYỂN CHƯƠNG PHÍA DƯỚI -->
+            <!-- CHUYỂN CHƯƠNG DƯỚI -->
             <div class="pager-bar">
 
                 <button type="button"
@@ -348,52 +366,97 @@
 
         </section>
 
-        <!-- NHẬT KÝ CÁ NHÂN CỤC BỘ -->
+        <!-- BÌNH LUẬN CÁ NHÂN -->
         <section id="journalPanel"
                  class="panel journal-panel"
                  hidden>
 
             <div class="panel-head">
-                <h2>Nhật ký đọc truyện</h2>
-                <span class="local-badge">Cá nhân</span>
+
+                <h2>
+                    Bình luận
+                    (<span id="commentCount">0</span>)
+                </h2>
+
+                <span class="local-badge">
+                    Cá nhân
+                </span>
+
             </div>
 
             <p class="muted">
-                Ghi lại cảm nhận của bạn.
-                Nhật ký chỉ lưu trên trình duyệt này,
-                không đăng công khai.
+                Ghi lại cảm nhận và suy nghĩ của bạn về truyện.
+                Bình luận chỉ được lưu trên trình duyệt này,
+                không hiển thị công khai.
             </p>
 
             <form id="noteForm">
 
+                <div class="comment-author">
+
+                    <div class="comment-avatar"
+                         id="currentAvatar">
+                        K
+                    </div>
+
+                    <div>
+
+                        <div class="comment-name"
+                             id="currentCommentUser">
+                            Khách
+                        </div>
+
+                        <span class="muted">
+                            Nhật ký đọc truyện cá nhân
+                        </span>
+
+                    </div>
+
+                </div>
+
                 <textarea id="noteInput"
                           rows="4"
                           maxlength="5000"
-                          placeholder="Viết cảm nhận hoặc ghi chú..."
+                          placeholder="Nhập bình luận của bạn..."
                           required></textarea>
 
-                <div class="action-row">
+                <div class="comment-form-bottom">
 
-                    <button type="submit"
-                            id="saveNoteBtn"
-                            class="btn btn-primary">
-                        Lưu ghi chú
-                    </button>
+                    <span class="muted"
+                          id="characterCount">
+                        0 / 5000
+                    </span>
 
-                    <button type="button"
-                            id="cancelNoteBtn"
-                            class="btn btn-outline"
-                            hidden>
-                        Hủy chỉnh sửa
-                    </button>
+                    <div class="action-row">
+
+                        <button type="button"
+                                class="btn btn-outline"
+                                id="cancelNoteBtn"
+                                hidden>
+                            Hủy chỉnh sửa
+                        </button>
+
+                        <button type="submit"
+                                id="saveNoteBtn"
+                                class="btn btn-primary">
+                            Gửi bình luận
+                        </button>
+
+                    </div>
 
                 </div>
 
             </form>
 
-            <p class="muted"
-               id="noteStatus"
+            <p id="noteStatus"
+               class="muted"
                role="status"></p>
+
+            <div class="comment-divider"></div>
+
+            <h3 class="comment-heading">
+                Bình luận của bạn
+            </h3>
 
             <div id="noteList"
                  class="note-list"></div>
@@ -402,17 +465,23 @@
 
     </main>
 
-    <!-- CHÂN TRANG ĐỒNG BỘ THƯ VIỆN -->
+    <!-- FOOTER -->
     <footer class="site-footer">
 
         <div class="shell footer-grid">
 
             <div>
+
                 <strong>© 2026 ZeroChapter</strong>
-                <p>Thư viện truyện chữ tiếng Việt</p>
+
+                <p>
+                    Thư viện truyện chữ tiếng Việt
+                </p>
+
             </div>
 
             <div>
+
                 <strong>Khám phá</strong>
 
                 <a href="../giaodien/index.html#library">
@@ -422,9 +491,11 @@
                 <a href="../giaodien/index.html#full">
                     Truyện hoàn thành
                 </a>
+
             </div>
 
             <div>
+
                 <strong>Tài khoản</strong>
 
                 <a href="../trang-ca-nhan/trangcanhan.html">
@@ -438,20 +509,25 @@
                 <a href="../login/register.html">
                     Đăng ký
                 </a>
+
             </div>
 
             <div>
+
                 <strong>Liên hệ</strong>
+
                 <p>Góp ý, báo lỗi và bản quyền</p>
+
                 <a href="../giaodien/index.html">
                     ZeroChapter
                 </a>
+
             </div>
 
         </div>
 
         <p class="shell study-note">
-            Nội dung phục vụ việc học tập và nghiên cứu
+            Nội dung phục vụ việc học tập và nghiên cứu.
         </p>
 
     </footer>

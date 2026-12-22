@@ -1,14 +1,16 @@
 
 /* ==========================================
    ZERO CHAPTER - TV2
-   Chi tiết truyện và trải nghiệm đọc
+   Chi tiết truyện, trình đọc và bình luận
    ========================================== */
+
+/* 01. BIẾN GIAO DIỆN */
 
 :root {
     --font-body: "Be Vietnam Pro", sans-serif;
     --font-heading: "Lora", Georgia, serif;
 
-    --bg: #fafaf7;
+    --bg: #f8f9f6;
     --paper: #ffffff;
     --soft: #e8f0ec;
     --ink: #172e2d;
@@ -31,7 +33,7 @@ html[data-theme="cosmic"] {
     --accent-hover: #a4eddd;
 }
 
-/* CẤU HÌNH CHUNG */
+/* 02. CẤU HÌNH CHUNG */
 
 * {
     box-sizing: border-box;
@@ -41,9 +43,14 @@ html[data-theme="cosmic"] {
     display: none !important;
 }
 
+html {
+    scroll-padding-top: 24px;
+}
+
 body {
     margin: 0;
     min-height: 100vh;
+
     display: flex;
     flex-direction: column;
 
@@ -54,8 +61,9 @@ body {
     font-size: 16px;
     line-height: 1.6;
 
-    transition: background-color 0.2s,
-                color 0.2s;
+    transition:
+        background-color 0.2s,
+        color 0.2s;
 }
 
 button,
@@ -66,14 +74,9 @@ select {
 }
 
 button,
-select,
-a {
-    -webkit-tap-highlight-color: transparent;
-}
-
-button,
 a,
 select {
+    -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
 }
 
@@ -96,12 +99,13 @@ textarea:focus-visible {
 
 h1,
 h2,
+h3,
 p {
     margin-top: 0;
 }
 
 .shell {
-    width: min(1180px, 92%);
+    width: min(1320px, 92%);
     margin-inline: auto;
 }
 
@@ -115,22 +119,21 @@ p {
     font-weight: 600;
 }
 
-/* THANH ĐIỀU HƯỚNG */
+/* 03. HEADER */
 
 .topbar {
     background: var(--bg);
 }
 
 .topbar-inner {
-    min-height: 88px;
+    min-height: 95px;
 
     display: flex;
     justify-content: space-between;
     align-items: center;
-
-    gap: 16px;
     flex-wrap: wrap;
 
+    gap: 16px;
     padding-block: 16px;
 }
 
@@ -142,7 +145,16 @@ p {
 }
 
 .topbar .brand {
-    margin-right: 5px;
+    display: inline-flex;
+    align-items: center;
+    margin-right: 7px;
+}
+
+.topbar .brand img {
+    display: block;
+    width: 145px;
+    max-height: 65px;
+    object-fit: contain;
 }
 
 .story-selector {
@@ -159,12 +171,12 @@ p {
     max-width: 320px;
 }
 
-/* NÚT CHỨC NĂNG */
+/* 04. BUTTON */
 
 .btn {
     display: inline-flex;
-    justify-content: center;
     align-items: center;
+    justify-content: center;
 
     gap: 6px;
     padding: 10px 17px;
@@ -178,8 +190,10 @@ p {
 
     cursor: pointer;
 
-    transition: background-color 0.15s,
-                border-color 0.15s;
+    transition:
+        background-color 0.15s,
+        border-color 0.15s,
+        opacity 0.15s;
 }
 
 .btn-primary {
@@ -214,6 +228,17 @@ p {
     border-color: var(--accent);
 }
 
+.btn-danger {
+    color: #c83b4c;
+    background: transparent;
+    border-color: var(--line);
+}
+
+.btn-danger:hover {
+    color: #c83b4c;
+    border-color: #c83b4c;
+}
+
 button:disabled {
     opacity: 0.45;
     cursor: not-allowed;
@@ -242,7 +267,7 @@ textarea {
     text-overflow: ellipsis;
 }
 
-/* BỐ CỤC CHÍNH */
+/* 05. BỐ CỤC CHÍNH */
 
 .main-content {
     flex: 1;
@@ -259,11 +284,12 @@ textarea {
 }
 
 .panel {
+    padding: 25px;
+    margin-bottom: 22px;
+
     background: var(--paper);
     border: 1px solid var(--line);
     border-radius: 16px;
-    padding: 25px;
-    margin-bottom: 22px;
 }
 
 .panel-head {
@@ -286,12 +312,13 @@ textarea {
     margin-bottom: 15px;
 }
 
-/* THÔNG TIN CHI TIẾT TRUYỆN */
+/* 06. CHI TIẾT TRUYỆN */
 
 .detail-card {
     display: grid;
-    grid-template-columns: 170px minmax(0, 1fr);
-    gap: 27px;
+    grid-template-columns: 185px minmax(0, 1fr);
+
+    gap: 28px;
     align-items: start;
 }
 
@@ -317,7 +344,7 @@ textarea {
 }
 
 .cover-box span {
-    padding: 12px;
+    padding: 15px;
 
     font-family: var(--font-heading);
     font-size: 24px;
@@ -330,8 +357,10 @@ textarea {
 .cover-box img {
     position: absolute;
     inset: 0;
+
     width: 100%;
     height: 100%;
+
     object-fit: cover;
 }
 
@@ -379,7 +408,7 @@ textarea {
 }
 
 #ratingBox {
-    color: #b58b2d;
+    color: #a77b22;
 }
 
 html[data-theme="cosmic"] #ratingBox {
@@ -394,7 +423,7 @@ html[data-theme="cosmic"] #ratingBox {
     display: none;
 }
 
-/* DANH SÁCH CHƯƠNG */
+/* 07. DANH SÁCH CHƯƠNG */
 
 .chapter-list {
     list-style: none;
@@ -432,19 +461,21 @@ html[data-theme="cosmic"] #ratingBox {
 }
 
 .chapter-item span:last-child {
+    flex-shrink: 0;
+
     font-weight: 400;
     font-size: 14px;
     color: var(--ink);
-    flex-shrink: 0;
 }
 
-/* GIAO DIỆN ĐỌC TRUYỆN */
+/* 08. TRANG ĐỌC */
 
 .reader-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
+
     gap: 15px;
 }
 
@@ -466,10 +497,12 @@ html[data-theme="cosmic"] #ratingBox {
 
 .reader-settings {
     display: grid;
+
     grid-template-columns:
         repeat(auto-fit, minmax(145px, 1fr));
 
     align-items: end;
+
     gap: 16px;
     padding: 18px;
 }
@@ -477,7 +510,9 @@ html[data-theme="cosmic"] #ratingBox {
 .setting {
     display: flex;
     flex-direction: column;
+
     gap: 7px;
+    min-width: 0;
 }
 
 .setting label {
@@ -499,23 +534,24 @@ html[data-theme="cosmic"] #ratingBox {
     display: flex;
     justify-content: space-between;
     align-items: center;
+
     gap: 10px;
     margin-block: 17px;
 }
 
 .chapter-content {
-    --reading-font: Georgia, serif;
+    --reading-font: "Lora", Georgia, serif;
     --reading-size: 20px;
     --reading-line: 1.9;
 
     width: 100%;
     max-width: 900px;
+
     margin: auto;
+    padding: clamp(20px, 5vw, 55px);
 
     background: var(--paper);
     color: var(--ink);
-
-    padding: clamp(20px, 5vw, 55px);
 
     border: 1px solid var(--line);
     border-radius: 15px;
@@ -568,27 +604,109 @@ html[data-theme="cosmic"] #ratingBox {
     text-align: right;
 }
 
-/* NHẬT KÝ CÁ NHÂN */
+/* 09. BÌNH LUẬN CÁ NHÂN */
 
 .journal-panel {
     margin-top: 24px;
+
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 16px;
 }
 
 .local-badge {
     background: var(--soft);
     color: var(--accent);
+
     padding: 5px 12px;
     border-radius: 20px;
+
     font-size: 12px;
     font-weight: 600;
+}
+
+.comment-author {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    margin-bottom: 14px;
+}
+
+.comment-author > div:last-child {
+    min-width: 0;
+}
+
+.comment-avatar {
+    width: 43px;
+    height: 43px;
+    flex-shrink: 0;
+
+    display: grid;
+    place-items: center;
+
+    border-radius: 50%;
+
+    background: #12695e;
+    color: #ffffff;
+
+    font-weight: 700;
+    font-size: 18px;
+}
+
+.comment-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    overflow-wrap: anywhere;
 }
 
 #noteInput {
     display: block;
     width: 100%;
-    min-height: 110px;
-    resize: vertical;
+    min-height: 120px;
+
+    padding: 15px;
     margin-bottom: 12px;
+
+    background: var(--bg);
+    color: var(--ink);
+
+    font-family: var(--font-body);
+    font-size: 15px;
+
+    border: 1px solid var(--line);
+    border-radius: 12px;
+
+    resize: vertical;
+}
+
+#noteInput:focus {
+    border-color: var(--accent);
+}
+
+.comment-form-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 10px;
+}
+
+.comment-divider {
+    height: 1px;
+    margin-top: 22px;
+    background: var(--line);
+}
+
+.comment-heading {
+    margin: 20px 0 15px;
+
+    font-family: var(--font-body);
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--ink);
 }
 
 .note-list {
@@ -597,16 +715,11 @@ html[data-theme="cosmic"] #ratingBox {
 }
 
 .note-card {
+    padding: 18px;
+
     background: var(--bg);
     border: 1px solid var(--line);
     border-radius: 12px;
-    padding: 16px;
-}
-
-.note-content {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    margin-block: 10px;
 }
 
 .note-meta {
@@ -614,10 +727,18 @@ html[data-theme="cosmic"] #ratingBox {
     color: var(--sub);
 }
 
+.note-content {
+    margin: 12px 0;
+
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.7;
+}
+
 .note-actions {
     display: flex;
-    gap: 8px;
     flex-wrap: wrap;
+    gap: 10px;
 }
 
 .note-actions .btn {
@@ -626,13 +747,28 @@ html[data-theme="cosmic"] #ratingBox {
     font-size: 13px;
 }
 
-.btn-danger {
-    color: #cc3547;
-    background: transparent;
-    border-color: var(--line);
+#noteStatus {
+    margin: 12px 0 0;
 }
 
-/* FOOTER ĐỒNG BỘ THƯ VIỆN */
+#noteStatus:empty {
+    display: none;
+}
+
+.empty-comments {
+    padding: 24px 15px;
+
+    background: var(--bg);
+    color: var(--sub);
+
+    border: 1px dashed var(--line);
+    border-radius: 12px;
+
+    font-size: 14px;
+    text-align: center;
+}
+
+/* 10. FOOTER */
 
 .site-footer {
     margin-top: 40px;
@@ -668,11 +804,12 @@ html[data-theme="cosmic"] #ratingBox {
 .study-note {
     margin: 28px auto 0;
     padding-top: 18px;
+
     text-align: center;
     border-top: 1px solid var(--line);
 }
 
-/* RESPONSIVE */
+/* 11. RESPONSIVE TABLET */
 
 @media (max-width: 900px) {
 
@@ -695,6 +832,8 @@ html[data-theme="cosmic"] #ratingBox {
     }
 }
 
+/* 12. RESPONSIVE MOBILE */
+
 @media (max-width: 600px) {
 
     body {
@@ -716,6 +855,10 @@ html[data-theme="cosmic"] #ratingBox {
     .nav-links {
         justify-content: center;
         gap: 7px;
+    }
+
+    .topbar .brand img {
+        width: 110px;
     }
 
     .panel {
@@ -746,7 +889,9 @@ html[data-theme="cosmic"] #ratingBox {
     }
 
     .reader-settings {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+
         gap: 12px;
     }
 
@@ -755,8 +900,8 @@ html[data-theme="cosmic"] #ratingBox {
     }
 
     .pager-bar .btn {
-        font-size: 11px;
         padding: 8px;
+        font-size: 11px;
     }
 
     .pager-bar .muted {
@@ -767,7 +912,27 @@ html[data-theme="cosmic"] #ratingBox {
         padding: 18px;
     }
 
+    .note-card {
+        padding: 14px;
+    }
+
+    .comment-avatar {
+        width: 36px;
+        height: 36px;
+    }
+
+    .comment-form-bottom {
+        align-items: flex-end;
+    }
+
     .footer-grid {
         gap: 20px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        scroll-behavior: auto !important;
+        transition: none !important;
     }
 }
