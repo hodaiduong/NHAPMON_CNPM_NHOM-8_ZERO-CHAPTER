@@ -277,10 +277,19 @@ function bindAccount(){
  let ready=false
  function enableForms(){
   ready=true
-  const access=new URLSearchParams(location.search).get('access')
+  const params=new URLSearchParams(location.search)
+  const access=params.get('access')
   if(access==='login'||access==='register'){
    history.replaceState(null,'',location.pathname)
    show(access==='register')
+   if(access==='login'){
+    const confirmation=params.get('confirmation')
+    if(confirmation==='invalid'){
+     $('#loginMessage').textContent='Liên kết xác nhận không hợp lệ hoặc đã hết hạn. Hãy mở thư mới nhất.'
+    }else if(confirmation==='return'){
+     $('#loginMessage').textContent='Bạn đã mở liên kết xác nhận. Hãy đăng nhập bằng email và mật khẩu đã đăng ký.'
+    }
+   }
   }
   if(pendingAccountLink)show(pendingAccountLink===$('#register-link'))
   pendingAccountLink=null
@@ -290,6 +299,7 @@ function bindAccount(){
    notice('Chưa kết nối được chức năng tài khoản.',true)
    return
   }
+  $('#loginMessage').textContent=''
   $('#loginForm').hidden=register
   $('#registerForm').hidden=!register
   $('#access-title').textContent=register?'Đăng ký':'Đăng nhập'
