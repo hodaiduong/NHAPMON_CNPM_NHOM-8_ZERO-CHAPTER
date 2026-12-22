@@ -17,7 +17,13 @@ const demoIdentities = [
 const ROLES = ['superadmin', 'moderator', 'uploader', 'translator', 'author'];
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
+app.use((req, res, next) => {
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+    req.body = {};
+  }
+  next();
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ==========================================

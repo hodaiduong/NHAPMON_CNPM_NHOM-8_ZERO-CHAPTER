@@ -44,6 +44,9 @@ test('role permissions protect stories, chapters, comments, members, and role as
     body: {}
   })).status, 400);
   assert.equal((await request('/api/auth/demo-login', {
+    method: 'POST'
+  })).status, 400);
+  assert.equal((await request('/api/auth/demo-login', {
     method: 'POST',
     body: { identity: 'unknown' }
   })).status, 400);
