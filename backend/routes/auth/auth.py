@@ -1,3 +1,4 @@
+import os
 import re
 
 from flask import Blueprint, g, jsonify, request
@@ -59,13 +60,19 @@ def register():
     if not email or not 2 <= len(name) <= 100 or len(password) < 8:
         return error("Kiểm tra họ tên, email và mật khẩu (ít nhất 8 ký tự).", 400)
     client = create_supabase_client()
+    options = {"data": {"display_name": name}}
+    # Chỉ lấy URL từ cấu hình máy chủ, không lấy từ nội dung đăng ký.
+    redirect = os.getenv("SIGNUP_REDIRECT_URL", "").strip()
+    if redirect:
+        options["email_redirect_to"] = redirect
     result = client.auth.sign_up({
-        "email": email, "password": password,
-        "options": {"data": {"display_name": name}}
+        "email": email, "password": password, "options": options
     })
-    if not result.session:
-        return jsonify(status="success", confirmation_required=True), 201
-    return session_response(client, result, 201)
+    if result.session:
+        # Confirm email đã bị tắt. Không cấp phiên hoặc báo đã gửi thư.
+        client.auth.sign_out({"scope": "local"})
+        return error("Dự án chưa bật xác nhận email. Hãy liên hệ quản trị viên.", 503)
+    return jsonify(status="success", confirmation_required=True), 201
 
 
 @auth_bp.post("/auth/login")
@@ -135,7 +142,7 @@ def change_password(auth, password):
 @auth_bp.post("/auth/reset-password")
 def reset_password():
     email, otp, password = email_address(), field("otp").strip(), field("password")
-    if not email or not otp or len(password) < 8:
+    if not email or not re.fullmatch(r"[0-9]{6,10}", otp) or len(password) < 8:
         return error("Kiểm tra email, mã xác nhận và mật khẩu mới.", 400)
     auth = create_supabase_client().auth
     result = auth.verify_otp({"type": "recovery", "email": email, "token": otp})
