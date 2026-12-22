@@ -49,14 +49,10 @@ def run(client, email, wait_for_confirmation, read_secret):
         raise RuntimeError("Thiếu trạng thái xác nhận hoặc phiên đăng ký.")
 
     user_id = login(old)
-    post("forgot-password", {"email": email}, 202, "Yêu cầu thư khôi phục")
-    otp = read_secret("Mã khôi phục trong email, chỉ nhập tại máy của bạn: ").strip()
-    if not otp:
-        raise RuntimeError("Thiếu mã. Kiểm tra mẫu thư Reset password trong Supabase.")
-    new = read_secret("Mật khẩu mới riêng cho tài khoản thử nghiệm (ít nhất 8 ký tự): ")
-    if len(new) < 8 or new != read_secret("Nhập lại mật khẩu mới: "):
-        raise RuntimeError("Mật khẩu quá ngắn hoặc hai lần nhập không khớp.")
-    post("reset-password", {"email": email, "otp": otp, "password": new}, 200, "Đặt lại mật khẩu")
+    print("Mở Quên mật khẩu trên web, yêu cầu thư và mở liên kết trong cùng trình duyệt.")
+    new = read_secret("Sau khi đổi thành công, nhập mật khẩu mới của tài khoản thử nghiệm để kiểm tra: ")
+    if not new:
+        raise RuntimeError("Thiếu mật khẩu mới.")
     login(new, user_id)
     previous = client.post("/api/auth/login", json=credentials)
     if previous.status_code == 200:

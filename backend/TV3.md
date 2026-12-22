@@ -8,7 +8,7 @@
 2. Sao chép [mẫu cấu hình](.env.example) thành `backend/.env`. Nếu đã có file, kiểm tra lại cả URL và khóa. Điền khóa publishable của cùng dự án từ Dashboard → Settings → API Keys. Không dùng service role và không đưa file .env lên Git.
 3. Trong Authentication → Sign In / Providers, bật Email và **Confirm email**. Thư đăng ký dùng liên kết xác nhận. Người dùng mở liên kết rồi tự đăng nhập bằng mật khẩu. Đăng nhập đúng, sai và đăng xuất đều không yêu cầu gửi thư. Đăng ký lại không đổi mật khẩu cũ.
 4. Khi chạy thử theo hướng dẫn bên dưới, đặt `SIGNUP_REDIRECT_URL=http://localhost:5500/login/login.html`. Với Live Server từ gốc repo, thêm `/frontend` trước `/login`. URL cần nằm trong Redirect URLs của Supabase. Khi triển khai, bỏ biến này để dùng Site URL của nhóm hoặc đặt URL HTTPS đã được nhóm cho phép.
-5. Chỉ gửi mã khi người dùng yêu cầu ở **Quên mật khẩu**. Nhóm trưởng cần thiết lập SMTP riêng và lưu [mẫu OTP](reset-password.html) tại Authentication → Emails → Reset password. Giữ nguyên mẫu Confirm signup. Nếu thư khôi phục vẫn chỉ chứa liên kết thì chưa thể nhập OTP thật. Không lưu thông tin SMTP trong mã nguồn.
+5. **Quên mật khẩu** dùng liên kết mặc định của Supabase (hoặc [mẫu tùy chọn](reset-password.html) dùng `{{ .ConfirmationURL }}`). Flask chuyển về `forgot-password.html` cùng thư mục với `SIGNUP_REDIRECT_URL`, mặc định là `http://localhost:5500/login/forgot-password.html`. Khi triển khai cần đặt biến này và cho phép cả hai URL trong Redirect URLs. Hãy dùng cùng tên miền, cổng và trình duyệt khi yêu cầu và mở thư. Trình duyệt giữ thông tin PKCE tối đa một giờ để kiểm tra liên kết mới nhất. Sau khi mở thư, đặt mật khẩu ngay, không tải lại trang. Nếu liên kết hết hạn, hãy yêu cầu thư mới.
 
 ```dotenv
 SUPABASE_URL=https://dxuafczqfbhxiomocrxf.supabase.co
@@ -35,7 +35,7 @@ python -m http.server 5500 --bind 127.0.0.1 --directory frontend
 
 Với lệnh trên, mở [trang chủ](http://localhost:5500/giaodien/index.html). Nếu dùng Live Server từ gốc repo, đường dẫn có thêm `/frontend`.
 
-Khi triển khai, ưu tiên cùng tên miền HTTPS với Flask tại `/api/`. Nếu dùng tên miền riêng, đặt `configured` trong `frontend/login/session.js` thành URL đầy đủ kết thúc bằng `/api/` và đặt FRONTEND_URL bằng origin của frontend. Bản Cloudflare D1 dùng cookie và cơ sở dữ liệu riêng, không hỗ trợ mã khôi phục Supabase. Trang mở bằng file chỉ xem được truyện mẫu.
+Khi triển khai, ưu tiên cùng tên miền HTTPS với Flask tại `/api/`. Nếu dùng tên miền riêng, đặt `configured` trong `frontend/login/session.js` thành URL đầy đủ kết thúc bằng `/api/` và đặt FRONTEND_URL bằng origin của frontend. Bản Cloudflare D1 dùng cookie và cơ sở dữ liệu riêng, không hỗ trợ liên kết khôi phục Supabase. Trang mở bằng file chỉ xem được truyện mẫu.
 
 ## Truyện đang đọc
 
@@ -52,13 +52,13 @@ cd backend
 python -m unittest test_auth -v
 ```
 
-Kiểm thử tự động giả lập phản hồi HTTP. Khi có cấu hình thật, đăng ký bằng email nhận được thư, xác nhận, đăng nhập rồi tải lại trang. Đổi tên ở trang cá nhân và kiểm tra tên trên trang chủ. Quyền lấy từ profiles, email lấy từ Auth. Thử mật khẩu cũ sai rồi đổi đúng, đăng nhập lại và đăng xuất. Cuối cùng yêu cầu mã ở Quên mật khẩu, nhập mã cùng mật khẩu mới và kiểm tra đăng nhập lại.
+Kiểm thử tự động giả lập phản hồi HTTP. Khi có cấu hình thật, đăng ký bằng email nhận được thư, xác nhận, đăng nhập rồi tải lại trang. Đổi tên ở trang cá nhân và kiểm tra tên trên trang chủ. Quyền lấy từ profiles, email lấy từ Auth. Thử mật khẩu cũ sai rồi đổi đúng, đăng nhập lại và đăng xuất. Cuối cùng yêu cầu thư ở Quên mật khẩu, mở liên kết, nhập mật khẩu mới hai lần và kiểm tra đăng nhập lại.
 
 Phiên Flask lưu trong sessionStorage của tab. Khi API trả 401, trình duyệt thử làm mới một lần. Đăng xuất thu hồi phiên hiện tại tại Supabase và xóa phiên trên tab. JWT đã phát hành có thể còn hiệu lực tới khi hết hạn.
 
 ## Kiểm thử đăng ký, đăng nhập và khôi phục với Supabase thật
 
-Chạy riêng từ thư mục gốc sau khi cấu hình `backend/.env` và cài thư viện. Lệnh sử dụng Flask test client để gọi các route thật của ứng dụng, không cần mở máy chủ. Nó không tự chạy trong bộ unittest.
+Chạy riêng từ thư mục gốc sau khi cấu hình `backend/.env` và cài thư viện. Lệnh sử dụng Flask test client để gọi các route thật của ứng dụng, cần mở cả frontend và Flask để thử liên kết trên web. Nó không tự chạy trong bộ unittest.
 
 ```sh
 python backend/check_tv3_live.py
@@ -66,6 +66,6 @@ python backend/check_tv3_live.py
 
 - Kiểm tra tên máy chủ trước khi nhập `TV3`. Chỉ dùng địa chỉ email mới do bạn quản lý, có thể nhận thư từ dự án. Với dịch vụ gửi thư mặc định, dùng địa chỉ thành viên của tổ chức Supabase.
 - Lệnh tạo tài khoản thử có mật khẩu ngẫu nhiên. Mở thư đăng ký và nhấn xác nhận trước khi tiếp tục. Nếu đã đăng ký trước đây, dùng email thử khác.
-- Lệnh đăng nhập, kiểm tra hồ sơ người đọc và đăng xuất. Sau đó lệnh yêu cầu thư khôi phục. Chỉ nhập mã và mật khẩu mới trong terminal riêng trên máy của bạn. Nếu thư chỉ có liên kết, kiểm tra mẫu Reset password ở trên.
+- Sau khi lệnh kiểm tra đăng nhập, hồ sơ và đăng xuất, mở trang Quên mật khẩu, yêu cầu thư và mở liên kết trên cùng trình duyệt. Sau khi đặt lại trên web, nhập mật khẩu thử nghiệm mới tại terminal riêng để kiểm tra đăng nhập.
 - Kiểm thử chỉ hoàn tất khi tài khoản cũ đăng nhập được bằng mật khẩu mới và mật khẩu trước đó bị từ chối. Tài khoản thử vẫn tồn tại kể cả khi dừng giữa chừng. Không dùng lại mật khẩu cá nhân.
 - HTTP 429 báo giới hạn yêu cầu. Chờ trước khi thử lại. HTTP 202 chỉ xác nhận máy chủ nhận yêu cầu gửi thư, chưa xác nhận email đã đến.

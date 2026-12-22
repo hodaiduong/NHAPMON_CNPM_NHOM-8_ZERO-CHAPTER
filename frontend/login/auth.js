@@ -22,7 +22,7 @@ function bind(formId, messageId, submit) {
     } catch (error) {
       message.className = 'error'
       const errors = {
-        400: 'Kiểm tra lại thông tin đã nhập hoặc yêu cầu mã mới.',
+        400: 'Kiểm tra lại thông tin đã nhập.',
         401: 'Kiểm tra email và mật khẩu. Nếu mới đăng ký, hãy xác nhận email trước.',
         403: 'Tài khoản không được phép truy cập.',
         409: 'Email đã được sử dụng.',
@@ -83,59 +83,29 @@ function setupRecovery() {
   const form = byId('forgotPasswordForm')
   const email = byId('forgotEmail')
   const fields = byId('resetFields')
-  const otp = byId('otp')
   const submit = byId('submitRecovery')
-  const retry = byId('retry')
-  const change = byId('changeEmail')
   const status = byId('forgotMessage')
-  const key = 'zc:recovery:next'
-  let until = 0
+  const key = 'zc:recovery:' + zcSession.base.href
+  const query = new URLSearchParams(location.search)
+  let code = query.get('code')
+  const failed = query.has('error') || Boolean(location.hash)
+  if (location.search || location.hash) history.replaceState(null, '', location.pathname)
+  let pending
+  try {
+    pending = JSON.parse(localStorage.getItem(key))
+    if (!(pending?.expires > Date.now())) {
+      localStorage.removeItem(key)
+      pending = null
+    }
+  } catch {}
   let busy = false
   let timer
-  try { until = Number(sessionStorage.getItem(key)) || 0 } catch {}
 
   function message(text, error = false) {
     status.className = error ? 'error' : ''
     status.textContent = text
   }
 
-  function render() {
-    const seconds = Math.max(0, Math.ceil((until - Date.now()) / 1000))
-    retry.disabled = busy || seconds > 0
-    retry.textContent = seconds ? 'Gửi lại sau ' + seconds + ' giây' : 'Gửi lại mã'
-    change.disabled = submit.disabled = busy
-    email.readOnly = busy || !fields.hidden
-    fields.disabled = busy || fields.hidden
-    submit.textContent = busy ? 'Đang xử lý…' : fields.hidden ? 'Gửi mã xác nhận' : 'Đặt lại mật khẩu'
-    clearTimeout(timer)
-    if (seconds) timer = setTimeout(render, 1000)
-  }
-
-  function cooldown() {
-    until = Date.now() + 60000
-    try { sessionStorage.setItem(key, String(until)) } catch {}
-  }
-
-  function step(reset) {
-    fields.hidden = !reset
-    byId('step').textContent = reset ? 'Bước 2 / 2' : 'Bước 1 / 2'
-    byId('heading').textContent = reset ? 'Đặt mật khẩu mới' : 'Quên mật khẩu?'
-    byId('intro').textContent = reset ?
-      'Nếu email đã đăng ký, hãy nhập mã trong thư mới nhất. Nhớ kiểm tra cả thư rác.' :
-      'Nhập email đã đăng ký để nhận mã xác nhận từ ZeroChapter.'
-    render()
-    if (reset) otp.focus()
-    else email.focus()
-  }
-
-  change.onclick = () => {
-    fields.querySelectorAll('input').forEach(input => { input.value = '' })
-    fields.querySelectorAll('[data-toggle]').forEach(button => {
-      if (byId(button.dataset.toggle).type === 'text') button.click()
-    })
-    message('')
-    step(false)
-  }
   for (const button of fields.querySelectorAll('[data-toggle]')) {
     button.onclick = () => {
       const input = byId(button.dataset.toggle)
@@ -146,62 +116,81 @@ function setupRecovery() {
     }
   }
 
-  async function run(send) {
-    if (busy) return
+  function render() {
+    const reset = Boolean(code)
+    byId('emailFields').hidden = reset
+    byId('emailFields').disabled = reset || busy
+    fields.hidden = !reset
+    fields.disabled = !reset || busy
+    byId('step').textContent = reset ? 'Bước 2 / 2' : 'Bước 1 / 2'
+    byId('heading').textContent = reset ? 'Đặt mật khẩu mới' : 'Quên mật khẩu?'
+    byId('intro').textContent = reset ? 'Nhập mật khẩu mới hai lần để xác nhận.' :
+      'Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu.'
+    const seconds = reset ? 0 : Math.max(0, Math.ceil(((pending?.retry || 0) - Date.now()) / 1000))
+    submit.disabled = busy || seconds > 0
+    submit.textContent = busy ? 'Đang xử lý…' : reset ? 'Đặt lại mật khẩu' :
+      seconds ? 'Gửi lại sau ' + seconds + ' giây' : 'Gửi liên kết'
+    clearTimeout(timer)
+    if (seconds) timer = setTimeout(render, 1000)
+  }
+
+  if (failed || (code && !pending?.verifier)) {
+    code = null
+    message('Liên kết hết hạn hoặc mở sai trình duyệt. Hãy yêu cầu liên kết mới và mở trong cùng trình duyệt.', true)
+  }
+  render()
+
+  form.onsubmit = async event => {
+    event.preventDefault()
+    if (busy || submit.disabled) return
     if (cookieMode) return message('Máy chủ này chưa hỗ trợ khôi phục tài khoản Supabase.', true)
-    const address = email.value.trim()
-    if (send && until > Date.now()) {
-      step(true)
-      message('Nếu vừa yêu cầu mã, hãy dùng mã trong thư hoặc chờ để gửi lại.')
-      return
+    const password = byId('newPassword').value
+    if (code && password !== byId('confirmPassword').value) {
+      return message('Hai mật khẩu không khớp.', true)
     }
     busy = true
-    render()
     message('')
+    render()
     try {
-      if (send) {
-        const response = await api('auth/forgot-password', 'POST', {email: address})
-        validate(response?.status === 'success', 'Chưa xác nhận được yêu cầu gửi mã.')
-        cooldown()
-        otp.value = ''
-      } else {
-        const password = byId('newPassword').value
-        checkPassword(password)
-        const token = otp.value.trim()
-        validate(/^[0-9]{6,10}$/.test(token), 'Mã xác nhận cần có từ 6 đến 10 chữ số.')
-        const data = await api('auth/reset-password', 'POST', {email: address, otp: token, password})
-        validate(data?.status === 'success', 'Chưa xác nhận được kết quả. Hãy thử đăng nhập.')
-        clearSession()
-        clearTimeout(timer)
-        form.reset()
-        form.hidden = true
-        byId('step').textContent = 'Hoàn tất'
-        byId('heading').textContent = 'Đã đổi mật khẩu'
-        byId('intro').textContent = 'Bạn có thể đăng nhập bằng mật khẩu mới.'
-        byId('back').textContent = 'Đăng nhập ngay →'
-        byId('back').focus()
+      if (!code) {
+        const result = await api('auth/forgot-password', 'POST', {email: email.value.trim()})
+        if (!result?.verifier) throw new Error()
+        pending = {verifier: result.verifier, expires: Date.now() + 3600000, retry: Date.now() + 60000}
+        try {
+          localStorage.setItem(key, JSON.stringify(pending))
+        } catch {
+          return message('Hãy bật lưu trữ trang web rồi gửi lại yêu cầu.', true)
+        }
+        message('Nếu email đã đăng ký, hãy kiểm tra hộp thư và thư rác. Mở liên kết mới nhất trong cùng trình duyệt để đặt mật khẩu mới.')
+        return
       }
+      const result = await api('auth/reset-password', 'POST', {code, verifier: pending.verifier, password})
+      if (result?.status !== 'success') throw new Error()
+      code = null
+      form.reset()
+      form.hidden = true
+      try { localStorage.removeItem(key) } catch {}
+      clearSession()
+      byId('step').textContent = 'Hoàn tất'
+      byId('heading').textContent = 'Đã đổi mật khẩu'
+      byId('intro').textContent = 'Bạn có thể đăng nhập bằng mật khẩu mới.'
+      byId('back').textContent = 'Đăng nhập ngay →'
+      byId('back').focus()
     } catch (error) {
-      if (error.status === 429) cooldown()
-      const errors = {
-        400: send ? 'Hãy kiểm tra địa chỉ email.' : 'Mã sai, đã hết hạn hoặc mật khẩu không được chấp nhận. Hãy kiểm tra lại hoặc yêu cầu mã mới.',
-        429: 'Quá nhiều yêu cầu. Vui lòng thử lại sau.'
+      if (error.status === 429) {
+        pending = {...pending, retry: Date.now() + 60000}
+        message('Quá nhiều yêu cầu. Vui lòng thử lại sau.', true)
+      } else if (code && [400, 401, 403].includes(error.status)) {
+        code = null
+        form.reset()
+        message('Liên kết không hợp lệ, đã hết hạn hoặc mật khẩu bị từ chối. Hãy yêu cầu liên kết mới.', true)
+      } else {
+        message(error.status === 400 ? 'Hãy kiểm tra địa chỉ email.' :
+          'Không thể kết nối dịch vụ tài khoản. Hãy thử lại sau.', true)
       }
-      message(error.validation || errors[error.status] || 'Không thể kết nối dịch vụ tài khoản. Hãy thử lại sau.', true)
-      return
     } finally {
       busy = false
       if (!form.hidden) render()
     }
-    if (send) {
-      if (!fields.hidden) message('Đã gửi lại yêu cầu. Hãy dùng mã mới nhất.')
-      step(true)
-    }
   }
-  retry.onclick = () => run(true)
-  form.onsubmit = event => {
-    event.preventDefault()
-    run(fields.hidden)
-  }
-  render()
 }
