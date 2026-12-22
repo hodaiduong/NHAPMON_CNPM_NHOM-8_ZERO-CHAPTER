@@ -463,10 +463,13 @@ stories[2].ownerId = 'translator';
 stories[3].ownerId = 'author';
 
 let comments = [
-  { id: 1, storyId: 1, chapterId: 101, authorId: 'uploader', authorName: 'Người đăng truyện', content: 'Bình luận mẫu để kiểm tra kiểm duyệt.' },
-  { id: 2, storyId: 3, chapterId: 104, authorId: 'translator', authorName: 'Nhóm dịch', content: 'Một bình luận mẫu khác.' }
+  { id: 1, storyId: 1, chapterId: 101, authorId: 'uploader', authorName: 'Người đăng truyện', content: 'Bình luận mẫu để kiểm tra kiểm duyệt.', createdAt: '2026-12-20T09:10:00+07:00' },
+  { id: 2, storyId: 3, chapterId: 104, authorId: 'translator', authorName: 'Nhóm dịch', content: 'Một bình luận mẫu khác.', createdAt: '2026-12-20T10:25:00+07:00' },
+  { id: 3, storyId: 3, chapterId: 105, authorId: 'spam_commenter', authorName: 'Lê Văn Nam', content: 'Mua acc VIP giá rẻ tại http://spam-quangcao.example', createdAt: '2026-12-21T08:05:00+07:00' },
+  { id: 4, storyId: 1, chapterId: 102, authorId: 'spam_commenter', authorName: 'Lê Văn Nam', content: 'Spoiler: nhân vật chính chết ở chương cuối!', createdAt: '2026-12-21T09:40:00+07:00' },
+  { id: 5, storyId: 4, chapterId: 106, authorId: 'linhchi_2002', authorName: 'Phạm Linh Chi', content: 'Nội dung này có những từ ngữ thô tục và không phù hợp.', createdAt: '2026-12-21T11:15:00+07:00' }
 ];
-let nextCommentId = 3;
+let nextCommentId = 6;
 
 let members = [
   {
@@ -754,9 +757,68 @@ app.get('/api/chapters/:chapterId', (req, res) => {
   });
 });
 
+function classifyComment(content) {
+  const text = String(content || '').toLocaleLowerCase('vi-VN');
+  const categories = [];
+
+  const spamPatterns = [
+    /https?:\/\//i, /\bwww\./i, /\b(?:bit\.ly|t\.me|zalo\.me)\b/i,
+    /quảng cáo|quang cao|mua acc|bán acc|ban acc|mua hàng|mua hang|khuyến mãi|khuyen mai|link \d*$/i
+  ];
+  const spoilerPatterns = [
+    /\bspoiler\b/i, /tiết lộ|tiet lo|kết thúc|ket thuc|chết ở|chet o|cái kết|cai ket|chap cuối|chapter cuối/i
+  ];
+  const sensitivePatterns = [
+    /\b(?:dm|dcm|cặc|cak|lồn|lon|địt|dit|chửi|chui)\b/i,
+    /từ ngữ thô tục|tục tĩu|xúc phạm|xuc pham/i
+  ];
+
+  if (spamPatterns.some(pattern => pattern.test(text))) categories.push('spam');
+  if (spoilerPatterns.some(pattern => pattern.test(text))) categories.push('spoil');
+  if (sensitivePatterns.some(pattern => pattern.test(text))) categories.push('sensitive');
+
+  return {
+    categories,
+    riskLevel: categories.length >= 2 ? 'high' : categories.length === 1 ? 'medium' : 'clean',
+    primaryCategory: categories[0] || 'clean'
+  };
+}
+
 app.get('/api/comments', (req, res) => {
   const storyId = req.query.storyId ? Number(req.query.storyId) : null;
-  res.json(comments.filter(comment => !storyId || comment.storyId === storyId));
+  const category = String(req.query.category || req.query.filter || 'all').toLocaleLowerCase('vi-VN');
+  const search = String(req.query.search || req.query.q || '').trim().toLocaleLowerCase('vi-VN');
+
+  const filtered = comments
+    .filter(comment => !storyId || comment.storyId === storyId)
+    .filter(comment => {
+      if (!['all', 'clean', 'sensitive', 'spam', 'spoil'].includes(category)) return true;
+      const classification = classifyComment(comment.content);
+      if (category === 'all') return true;
+      if (category === 'clean') return classification.categories.length === 0;
+      return classification.categories.includes(category);
+    })
+    .filter(comment => {
+      if (!search) return true;
+      const haystack = `${comment.content} ${comment.authorName} ${comment.storyId} ${comment.chapterId}`.toLocaleLowerCase('vi-VN');
+      return haystack.includes(search);
+    })
+    .map(comment => ({ ...comment, ...classifyComment(comment.content) }));
+
+  res.json(filtered);
+});
+
+app.delete('/api/comments/bulk', authorize('comments', 'delete'), (req, res) => {
+  const ids = Array.isArray(req.body.ids)
+    ? req.body.ids.map(Number).filter(Number.isInteger)
+    : [];
+  if (!ids.length) {
+    return res.status(400).json({ success: false, message: 'Danh sách bình luận cần xóa không hợp lệ.' });
+  }
+  const idSet = new Set(ids);
+  const deletedCount = comments.filter(comment => idSet.has(comment.id)).length;
+  comments = comments.filter(comment => !idSet.has(comment.id));
+  res.json({ success: true, message: `Đã xóa ${deletedCount} bình luận vi phạm.`, deletedCount });
 });
 
 app.post('/api/comments', authorize('comments', 'create'), (req, res) => {
@@ -773,10 +835,11 @@ app.post('/api/comments', authorize('comments', 'create'), (req, res) => {
     chapterId,
     authorId: req.user.id,
     authorName: req.user.name,
-    content
+    content,
+    createdAt: new Date().toISOString()
   };
   comments.push(comment);
-  res.status(201).json({ success: true, data: comment });
+  res.status(201).json({ success: true, data: { ...comment, ...classifyComment(comment.content) } });
 });
 
 app.delete('/api/comments/:id', authorize('comments', 'delete', req =>
