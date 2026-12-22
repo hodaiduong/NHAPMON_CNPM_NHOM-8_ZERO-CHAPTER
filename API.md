@@ -35,11 +35,6 @@ Flask dùng Supabase Bearer token. Worker dùng cookie HttpOnly cùng origin. Đ
 | DELETE | /favorites/:storyId | 204 |
 | GET | /history | Mảng gồm storyId, chapterId, pageNumber, title, chapterNumber |
 | PUT | /history | storyId, chapterId, pageNumber → 204. Một vị trí gần nhất cho mỗi truyện và tài khoản |
-|GET| /api/favorites |Không cần body|
-|POST| /api/favorites |storyId|
-|DELETE| /api/favorites/:storyId |ID Truyện -> 204|
-|GET| /api/history |Không cần body|
-|PUT| /api/history |storyId, chapterId, pageNumber|
 |DELETE| /api/history /:storyId|ID Truyện -> 204|
 |DELETE| /api/history |Xóa toàn bộ lịch sử|
 
