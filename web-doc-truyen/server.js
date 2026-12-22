@@ -1042,8 +1042,9 @@ app.post('/api/comments', authorize('comments', 'create'), (req, res) => {
   const chapterId = Number(req.body.chapterId);
   const content = String(req.body.content || '').trim();
   if (!stories.some(story => story.id === storyId) ||
-      !chapters.some(chapter => chapter.id === chapterId && chapter.storyId === storyId) || !content) {
-    return res.status(400).json({ success: false, message: 'Truyện, chương và nội dung bình luận là bắt buộc.' });
+      !chapters.some(chapter => chapter.id === chapterId && chapter.storyId === storyId) ||
+      !content || content.length > 2000) {
+    return res.status(400).json({ success: false, message: 'Truyện, chương và nội dung bình luận (tối đa 2000 ký tự) là bắt buộc.' });
   }
   const comment = {
     id: nextCommentId++,

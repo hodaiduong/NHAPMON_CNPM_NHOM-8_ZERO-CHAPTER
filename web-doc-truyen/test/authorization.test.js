@@ -175,6 +175,11 @@ test('role permissions protect stories, chapters, comments, members, and role as
     body: { storyId: 1, chapterId: 101, content: 'Violation candidate' }
   });
   assert.equal(comment.status, 201);
+  assert.equal((await request('/api/comments', {
+    identity: 'moderator',
+    method: 'POST',
+    body: { storyId: 1, chapterId: 101, content: 'x'.repeat(2001) }
+  })).status, 400);
   assert.equal((await request(`/api/comments/${comment.data.data.id}`, {
     identity: 'uploader',
     method: 'DELETE'
