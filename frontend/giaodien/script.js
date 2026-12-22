@@ -180,7 +180,12 @@ function route(){
  if(location.hash)$('#filters').scrollIntoView()
 }
 window.onhashchange=route
-document.querySelectorAll('a[href^="#"]').forEach(a=>a.onclick=e=>{if(location.hash===a.hash){e.preventDefault();route()}})
+if(location.pathname==='/trang-chu'){
+ // Giữ điều hướng trong trang khi có thẻ base.
+ document.querySelectorAll('a[href^="#"]').forEach(a=>a.href='/trang-chu'+a.hash)
+ $('#searchForm').action='/trang-chu#results'
+}
+document.querySelectorAll('a[href^="#"],a[href^="/trang-chu#"]').forEach(a=>a.onclick=e=>{if(location.hash===a.hash){e.preventDefault();route()}})
 
 // Thanh đầu trang: bỏ qua rung nhẹ và độ nảy ở hai đầu trang.
 const header=$('.site-header')
