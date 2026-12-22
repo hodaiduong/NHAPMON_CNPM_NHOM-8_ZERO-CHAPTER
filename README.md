@@ -33,6 +33,8 @@
 
 ## 🚀 3. Các Phân hệ Chức năng Chính (Key Features)
 
+[Hướng dẫn chạy và kiểm thử TV3 với Flask và Supabase Auth](backend/TV3.md)
+
 1. **Xác thực và Quản lý Tài khoản:** Đăng ký, đăng nhập, đăng xuất, quản lý thông tin cá nhân và phân quyền người dùng.
 2. **Khám phá và Tìm kiếm Truyện:** Hiển thị danh sách truyện, phân loại theo thể loại, tìm kiếm theo tên truyện và tác giả.
 3. **Quản lý Nội dung Truyện:** Hiển thị thông tin truyện, danh sách chương, nội dung từng chương và trạng thái cập nhật.
@@ -93,3 +95,4 @@
 
 **ZeroChapter – Every Story Begins with a Chapter.**
 
+[API chung và cách chạy kiểm thử](API.md)

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 
-const base = 'http://127.0.0.1:8787/api/'
+const base = 'http://127.0.0.1:' + Number(process.env.TEST_PORT || 8787) + '/api/'
 let cookie = ''
 async function call(route,status=200,method='GET',body) {
   const r = await fetch(base+route,{
@@ -26,15 +26,30 @@ assert.equal((await call('auth/me')).email,email)
 await call('profile',200,'PUT',{name:'Nguyễn Ánh'})
 assert.equal((await call('profile')).name,'Nguyễn Ánh')
 const [book] = await call('stories')
+const genres = await call('genres')
+assert.deepEqual(await call('stories/genres'),genres)
+const genre = genres.find(g => book.genres.includes(g.name))
+assert.ok((await call('stories/genre/'+genre.id)).some(b=>b.id===book.id))
+assert.equal((await call('profile')).user.email,email)
 assert.equal((await call('stories/'+book.id)).title,book.title)
 const chapters = await call('stories/'+book.id+'/chapters')
 assert.equal(chapters.length,book.totalChapters)
 const chapter = await call('chapters/'+chapters[0].id)
 assert.ok(chapter.text || chapter.pages.length)
+assert.equal(chapters[0].storyId,book.id)
+assert.equal(chapter.items[0].page_number,1)
+assert.ok(chapter.items[0].content)
 await call('favorites',204,'POST',{storyId:book.id})
+await call('history',204,'PUT',{storyId:book.id,chapterId:chapters[0].id})
+await call('history',204,'PUT',{storyId:book.id,chapterId:chapters.at(-1).id})
+const history = await call('history')
+assert.equal(history.length,1)
+assert.equal(history[0].chapterId,chapters.at(-1).id)
+assert.equal(history[0].title,book.title)
 const previous = cookie
 await call('auth/logout',204,'POST')
 cookie = previous
+await call('history',401)
 await call('profile',401)
 await call('auth/login',200,'POST',account)
 assert.deepEqual(await call('favorites'),[book.id])

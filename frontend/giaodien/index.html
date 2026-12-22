@@ -2,6 +2,14 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8">
+  <script>
+    // Giữ đường dẫn tương đối cho cả Cloudflare và bản mở trực tiếp.
+    if (location.pathname === '/trang-chu') {
+      const root = document.createElement('base')
+      root.href = '/frontend/giaodien/index.html'
+      document.head.append(root)
+    }
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ZeroChapter – Đọc truyện chữ online theo thể loại</title>
 <meta name="description" content="Tìm truyện theo tên, tác giả và thể loại. Khám phá truyện mới cập nhật, mới đăng, đã hoàn thành và lưu truyện yêu thích trên ZeroChapter.">
@@ -10,8 +18,8 @@
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css">
-  <meta name="api-base" content="/api/">
   <script defer src="samples.js"></script>
+  <script defer src="../login/session.js"></script>
   <script defer src="script.js"></script>
 <style>
 #access{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:24px;width:min(410px,94vw)}
@@ -75,8 +83,10 @@
 <div><strong>Tài khoản</strong><a data-profile href="../trang-ca-nhan/trangcanhan.html">Trang cá nhân</a><a href="#fav">Yêu thích</a>
 <a id="register-link" href="../login/register.html">Đăng ký</a>
 </div>
-<div><strong>Liên hệ</strong><p>Góp ý, báo lỗi và bản quyền</p><a href="mailto:contact@zerochapter.example">contact@zerochapter.example</a></div>
-</div></footer>
+<div><strong>Liên hệ</strong><p>Góp ý, báo lỗi và bản quyền</p><a href="mailto:hoduong122007@gmail.com">hoduong122007@gmail.com</a></div>
+</div>
+<p class="shell study-note">Nội dung phục vụ việc học tập và nghiên cứu</p>
+</footer>
 <button id="logout" type="button" title="Đăng xuất" aria-label="Đăng xuất" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg></button>
 <dialog id="access" aria-labelledby="access-title">
  <button type="button" class="close" aria-label="Đóng">×</button>

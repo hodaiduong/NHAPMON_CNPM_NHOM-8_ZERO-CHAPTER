@@ -1,119 +1,524 @@
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ZeroChapter — Đọc truyện &amp; Chi tiết</title>
-  <link rel="stylesheet" href="reader.css" />
-  <link rel="icon" href="../giaodien/logo.svg">
-  <link rel="stylesheet" href="../giaodien/fonts.css">
-  <link rel="stylesheet" href="../giaodien/brand.css">
-  <script src="../giaodien/appearance.js"></script>
-  <script src="../giaodien/samples.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Đọc truyện chữ trực tuyến trên ZeroChapter.">
+    <title>ZeroChapter — Chi tiết truyện</title>
+
+    <link rel="icon" href="../giaodien/logo.svg">
+    <link rel="stylesheet" href="../giaodien/fonts.css">
+    <link rel="stylesheet" href="../giaodien/brand.css">
+    <link rel="stylesheet" href="reader.css">
+
+    <script src="../giaodien/appearance.js"></script>
+    <script defer src="../login/session.js"></script>
+    <script defer src="reader.js"></script>
 </head>
+
 <body>
-  <div class="page-container">
-    <header class="top-nav">
-      <div class="nav-links">
-        <a class="brand zc-logo" href="../giaodien/index.html"><img src="../giaodien/logo.png" alt="ZeroChapter"></a>
-        <a href="../giaodien/index.html#filters" class="nav-link" id="libraryBtn">Thư viện</a>
-        <button class="nav-btn" id="readerTheme" aria-label="Chế độ tối">☾</button>
-        <button type="button" id="backDetailBtn" class="nav-btn">Chi tiết &amp; Chương</button>
-        <button type="button" id="backReaderBtn" class="nav-btn hidden">Quay lại đọc truyện</button>
-      </div>
-      <div class="comic-selector">
-        <label for="comicSelect">Truyện:</label>
-        <select id="comicSelect"></select>
-        <button type="button" id="toggleImportBtn" class="nav-btn">Nạp JSON</button>
-      </div>
+
+    <!-- HEADER -->
+    <header class="topbar">
+        <nav class="shell topbar-inner">
+
+            <div class="nav-links">
+
+                <a class="brand zc-logo"
+                   href="../giaodien/index.html">
+                    <img src="../giaodien/logo.png"
+                         alt="ZeroChapter">
+                </a>
+
+                <a class="btn btn-soft"
+                   href="../giaodien/index.html#library">
+                    Thư viện
+                </a>
+
+                <button type="button"
+                        class="btn btn-soft"
+                        id="themeToggle"
+                        aria-label="Đổi giao diện">
+                    ☾
+                </button>
+
+                <button type="button"
+                        class="btn btn-soft"
+                        id="backDetailBtn"
+                        hidden>
+                    Chi tiết truyện
+                </button>
+
+                <a class="btn btn-soft"
+                   id="accountLink"
+                   href="../login/login.html">
+                    Đăng nhập
+                </a>
+
+            </div>
+
+            <div class="story-selector">
+                <label for="comicSelect">Truyện:</label>
+
+                <select id="comicSelect">
+                    <option>Đang tải...</option>
+                </select>
+            </div>
+
+        </nav>
     </header>
 
-    <!-- Khung nạp JSON tùy chọn khi test -->
-    <section id="importDataCard" class="card-box import-box hidden">
-      <h2>Nạp dữ liệu JSON</h2>
-      <p class="muted-text">
-        Chọn file <code>.json</code> hoặc dán mảng truyện JSON vào bên dưới rồi bấm <strong>Áp dụng</strong>.
-      </p>
-      <div class="import-row">
-        <input type="file" id="jsonFileInput" accept=".json,application/json" />
-        <button type="button" id="resetSampleBtn" class="btn-outline">Khôi phục dữ liệu</button>
-      </div>
-      <textarea
-        id="jsonTextInput"
-        rows="5"
-        class="json-textarea"
-        placeholder='[{"id":"test-01","code":"TEST01","title":"Tên truyện","author":"Tác giả","genre":"Phiêu lưu","status":"Đang tiến hành","description":"Mô tả","chapters":[{"id":"c1","title":"Chương 1","pages":["Trang 1"]}]}]'
-      ></textarea>
-      <div class="import-actions">
-        <button type="button" id="applyJsonBtn" class="btn-forest">Áp dụng</button>
-        <button type="button" id="closeImportBtn" class="btn-outline">Đóng</button>
-        <span id="importErrorMsg" class="error-text" role="alert"></span>
-      </div>
-    </section>
+    <main class="shell main-content">
 
-    <!-- Thông báo lỗi khi truyện hoặc chương không tồn tại -->
-    <section id="errorCard" class="card-box error-box hidden" role="alert">
-      <h2 id="errorTitle">Không tìm thấy nội dung</h2>
-      <p id="errorDesc">Truyện hoặc chương bạn yêu cầu không tồn tại.</p>
-      <button type="button" id="recoverBtn" class="btn-forest">Về chương 1</button>
-    </section>
+        <!-- THÔNG BÁO -->
+        <section id="messageBox"
+                 class="panel message-box"
+                 role="status"
+                 hidden>
 
-    <!-- GIAO DIỆN ĐỌC TRUYỆN (MỞ MẶC ĐỊNH KHI TEST) -->
-    <section id="readerView" aria-label="Giao diện đọc truyện">
-      <div class="reader-head-card">
-        <div>
-          <p id="readerComicSub" class="muted-text"></p>
-          <h1 id="readerChapterHeading" class="reader-title"></h1>
-        </div>
-        <select id="chapterSelect" class="chapter-select" aria-label="Chọn chương"></select>
-      </div>
+            <p id="messageText"></p>
 
-      <div class="pager-bar">
-        <button type="button" id="prevChapterTop" class="btn-outline">← Chương trước</button>
-        <span id="chapterIndicatorTop" class="indicator-text"></span>
-        <button type="button" id="nextChapterTop" class="btn-forest">Chương sau →</button>
-      </div>
+            <button type="button"
+                    class="btn btn-outline"
+                    id="retryBtn">
+                Tải lại
+            </button>
 
-      <article id="chapterPagesBox" class="pages-box"></article>
+            <a href="../giaodien/index.html#library"
+               class="btn btn-outline">
+                Về thư viện
+            </a>
 
-      <div class="pager-bar">
-        <button type="button" id="prevChapterBottom" class="btn-outline">← Chương trước</button>
-        <span id="chapterIndicatorBottom" class="indicator-text"></span>
-        <button type="button" id="nextChapterBottom" class="btn-forest">Chương sau →</button>
-      </div>
-    </section>
+        </section>
 
-    <!-- TRANG CHI TIẾT TRUYỆN -->
-    <main id="detailView" class="hidden">
-      <h1 class="main-title">Chi tiết truyện</h1>
+        <!-- CHI TIẾT TRUYỆN -->
+        <section id="detailView" hidden>
 
-      <section class="detail-card" aria-label="Thông tin truyện">
-        <div id="coverBox" class="cover-tile">TEST</div>
+            <h1 class="main-title">Chi tiết truyện</h1>
 
-        <div class="detail-body">
-          <h2 id="comicTitle" class="comic-title">Tên truyện</h2>
-          <p class="meta-line"><strong>Tác giả:</strong> <span id="comicAuthor">—</span></p>
-          <p class="meta-line"><strong>Thể loại:</strong> <span id="comicGenre" class="genre-text">—</span></p>
-          <p class="meta-line"><strong>Trạng thái:</strong> <span id="comicStatus">—</span></p>
-          <p id="comicDesc" class="comic-desc"></p>
+            <section class="panel detail-card">
 
-          <div class="action-row">
-            <button type="button" id="readFirstBtn" class="btn-forest">Đọc chương đầu</button>
-            <button type="button" id="readLatestBtn" class="btn-outline">Đọc chương mới nhất</button>
-          </div>
-        </div>
-      </section>
+                <div class="cover-box" id="coverBox">
 
-      <section class="chapters-card" aria-label="Danh sách chương">
-        <div class="chapters-header">
-          <h2>Danh sách chương</h2>
-          <span id="chapterCountLabel" class="muted-text">0 chương</span>
-        </div>
-        <ul id="chapterList" class="chapter-list"></ul>
-      </section>
+                    <span id="coverFallback">
+                        ZERO CHAPTER
+                    </span>
+
+                    <img id="comicCover"
+                         alt="Ảnh bìa truyện"
+                         hidden>
+
+                </div>
+
+                <div class="detail-body">
+
+                    <h2 id="comicTitle"
+                        class="comic-title">
+                        Đang tải truyện...
+                    </h2>
+
+                    <p class="meta-line">
+                        <strong>Tác giả:</strong>
+                        <span id="comicAuthor">—</span>
+                    </p>
+
+                    <p class="meta-line">
+                        <strong>Thể loại:</strong>
+                        <span id="comicGenre"
+                              class="accent-text">—</span>
+                    </p>
+
+                    <p class="meta-line">
+                        <strong>Trạng thái:</strong>
+                        <span id="comicStatus">—</span>
+                    </p>
+
+                
+                    <p id="comicDesc"
+                       class="comic-desc"></p>
+
+                    <div class="action-row">
+
+                        <button type="button"
+                                class="btn btn-primary"
+                                id="readFirstBtn">
+                            Đọc chương đầu
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-outline"
+                                id="readLatestBtn">
+                            Đọc chương mới nhất
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-outline"
+                                id="favoriteBtn"
+                                aria-pressed="false">
+                            ♡ Yêu thích
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-primary"
+                                id="continueBtn"
+                                hidden>
+                            Đọc tiếp
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-soft"
+                                id="commentShortcut">
+                            Bình luận
+                        </button>
+
+                    </div>
+
+                    <p id="accountNotice"
+                       class="muted"
+                       role="status"></p>
+
+                </div>
+
+            </section>
+
+            <!-- DANH SÁCH CHƯƠNG -->
+            <section class="panel chapters-card">
+
+                <div class="panel-head">
+
+                    <h2>Danh sách chương</h2>
+
+                    <span id="chapterCountLabel"
+                          class="muted">
+                        0 chương
+                    </span>
+
+                </div>
+
+                <ul id="chapterList"
+                    class="chapter-list"></ul>
+
+            </section>
+
+        </section>
+
+        <!-- TRANG ĐỌC TRUYỆN -->
+        <section id="readerView" hidden>
+
+            <section class="panel reader-header">
+
+                <div>
+
+                    <p id="readerComicSub"
+                       class="accent-text"></p>
+
+                    <h1 id="readerChapterHeading"
+                        class="reader-title"></h1>
+
+                </div>
+
+                <select id="chapterSelect"
+                        aria-label="Chọn chương"></select>
+
+            </section>
+
+            <!-- CÀI ĐẶT TRÌNH ĐỌC -->
+            <section class="panel reader-settings">
+
+                <div class="setting">
+
+                    <label for="fontFamily">
+                        Phông chữ
+                    </label>
+
+                    <select id="fontFamily">
+                        <option value="Lora">Lora</option>
+                        <option value="Georgia">Georgia</option>
+
+                        <option value="Be Vietnam Pro">
+                            Be Vietnam Pro
+                        </option>
+
+                        <option value="Arial">Arial</option>
+
+                        <option value="Times New Roman">
+                            Times New Roman
+                        </option>
+                    </select>
+
+                </div>
+
+                <div class="setting">
+
+                    <label for="fontSize">
+                        Cỡ chữ:
+                        <span id="fontSizeLabel">20</span>px
+                    </label>
+
+                    <input type="range"
+                           id="fontSize"
+                           min="14"
+                           max="32"
+                           value="20">
+
+                </div>
+
+                <div class="setting">
+
+                    <label for="lineHeight">
+                        Khoảng cách dòng
+                    </label>
+
+                    <select id="lineHeight">
+                        <option value="1.6">Vừa</option>
+                        <option value="1.9" selected>Thoáng</option>
+                        <option value="2.2">Rộng</option>
+                    </select>
+
+                </div>
+
+                <div class="setting">
+
+                    <label for="readingBackground">
+                        Màu nền
+                    </label>
+
+                    <select id="readingBackground">
+                        <option value="default">
+                            Theo giao diện
+                        </option>
+
+                        <option value="white">Trắng</option>
+                        <option value="sepia">Giấy vàng</option>
+                        <option value="dark">Tối</option>
+                    </select>
+
+                </div>
+
+                <button type="button"
+                        class="btn btn-outline"
+                        id="resetSettings">
+                    Mặc định
+                </button>
+
+            </section>
+
+            <!-- CHUYỂN CHƯƠNG TRÊN -->
+            <div class="pager-bar">
+
+                <button type="button"
+                        class="btn btn-outline"
+                        id="prevChapterTop">
+                    ← Chương trước
+                </button>
+
+                <span id="chapterIndicatorTop"
+                      class="muted"></span>
+
+                <button type="button"
+                        class="btn btn-primary"
+                        id="nextChapterTop">
+                    Chương sau →
+                </button>
+
+            </div>
+
+            <p id="saveStatus"
+               class="muted"
+               role="status"></p>
+
+            <!-- NỘI DUNG CHƯƠNG -->
+            <article id="chapterPagesBox"
+                     class="chapter-content"></article>
+
+            <!-- CHUYỂN CHƯƠNG DƯỚI -->
+            <div class="pager-bar">
+
+                <button type="button"
+                        class="btn btn-outline"
+                        id="prevChapterBottom">
+                    ← Chương trước
+                </button>
+
+                <span id="chapterIndicatorBottom"
+                      class="muted"></span>
+
+                <button type="button"
+                        class="btn btn-primary"
+                        id="nextChapterBottom">
+                    Chương sau →
+                </button>
+
+            </div>
+
+        </section>
+
+        <!-- BÌNH LUẬN CÁ NHÂN -->
+        <section id="journalPanel"
+                 class="panel journal-panel"
+                 hidden>
+
+            <div class="panel-head">
+
+                <h2>
+                    Bình luận
+                    (<span id="commentCount">0</span>)
+                </h2>
+
+                <span class="local-badge">
+                    Cá nhân
+                </span>
+
+            </div>
+
+            <p class="muted">
+                Ghi lại cảm nhận và suy nghĩ của bạn về truyện.
+                Bình luận chỉ được lưu trên trình duyệt này,
+                không hiển thị công khai.
+            </p>
+
+            <form id="noteForm">
+
+                <div class="comment-author">
+
+                    <div class="comment-avatar"
+                         id="currentAvatar">
+                        K
+                    </div>
+
+                    <div>
+
+                        <div class="comment-name"
+                             id="currentCommentUser">
+                            Khách
+                        </div>
+
+                        <span class="muted">
+                            Nhật ký đọc truyện cá nhân
+                        </span>
+
+                    </div>
+
+                </div>
+
+                <textarea id="noteInput"
+                          rows="4"
+                          maxlength="5000"
+                          placeholder="Nhập bình luận của bạn..."
+                          required></textarea>
+
+                <div class="comment-form-bottom">
+
+                    <span class="muted"
+                          id="characterCount">
+                        0 / 5000
+                    </span>
+
+                    <div class="action-row">
+
+                        <button type="button"
+                                class="btn btn-outline"
+                                id="cancelNoteBtn"
+                                hidden>
+                            Hủy chỉnh sửa
+                        </button>
+
+                        <button type="submit"
+                                id="saveNoteBtn"
+                                class="btn btn-primary">
+                            Gửi bình luận
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </form>
+
+            <p id="noteStatus"
+               class="muted"
+               role="status"></p>
+
+            <div class="comment-divider"></div>
+
+            <h3 class="comment-heading">
+                Bình luận của bạn
+            </h3>
+
+            <div id="noteList"
+                 class="note-list"></div>
+
+        </section>
+
     </main>
-  </div>
 
-  <script src="reader.js"></script>
+    <!-- FOOTER -->
+    <footer class="site-footer">
+
+        <div class="shell footer-grid">
+
+            <div>
+
+                <strong>© 2026 ZeroChapter</strong>
+
+                <p>
+                    Thư viện truyện chữ tiếng Việt
+                </p>
+
+            </div>
+
+            <div>
+
+                <strong>Khám phá</strong>
+
+                <a href="../giaodien/index.html#library">
+                    Kho truyện
+                </a>
+
+                <a href="../giaodien/index.html#full">
+                    Truyện hoàn thành
+                </a>
+
+            </div>
+
+            <div>
+
+                <strong>Tài khoản</strong>
+
+                <a href="../trang-ca-nhan/trangcanhan.html">
+                    Trang cá nhân
+                </a>
+
+                <a href="../giaodien/index.html#fav">
+                    Yêu thích
+                </a>
+
+                <a href="../login/register.html">
+                    Đăng ký
+                </a>
+
+            </div>
+
+            <div>
+
+                <strong>Liên hệ</strong>
+
+                <p>Góp ý, báo lỗi và bản quyền</p>
+
+                <a href="../giaodien/index.html">
+                    ZeroChapter
+                </a>
+
+            </div>
+
+        </div>
+
+        <p class="shell study-note">
+            Nội dung phục vụ việc học tập và nghiên cứu.
+        </p>
+
+    </footer>
+
 </body>
 </html>

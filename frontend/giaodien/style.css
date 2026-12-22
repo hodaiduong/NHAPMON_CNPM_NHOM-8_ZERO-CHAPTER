@@ -44,6 +44,7 @@ li p,footer p{margin:4px 0}
 footer{margin-top:70px;padding:44px 0}
 footer div.shell{align-items:start;justify-content:space-between}
 footer a{display:block;margin-top:7px}
+footer .study-note{margin:28px auto 0;padding-top:18px;border-top:1px solid var(--line);text-align:center;line-height:1.6}
 #detail{padding:70px 0;min-height:55vh}
 @media(max-width:900px){
 ul{grid-template-columns:repeat(2,1fr)}
@@ -160,3 +161,14 @@ html{scroll-padding-top:var(--nav-height,112px)}
  footer .shell>div:first-child,footer .shell>div:last-child{grid-column:1/-1}
  footer a{padding:8px 0}
 }
+#books .book-loading{
+ min-width:0;aspect-ratio:3/4;border-radius:14px;
+ background:linear-gradient(110deg,var(--line) 25%,var(--paper) 45%,var(--line) 65%);
+ background-size:240% 100%;
+}
+@media(prefers-reduced-motion:no-preference){
+ #books .book-loading{animation:zcLoading 1.5s linear infinite}
+}
+@keyframes zcLoading{to{background-position:-240% 0}}
+#books li,#books li a{min-width:0;overflow-wrap:anywhere}
+footer a[href^="mailto:"]{overflow-wrap:anywhere}
