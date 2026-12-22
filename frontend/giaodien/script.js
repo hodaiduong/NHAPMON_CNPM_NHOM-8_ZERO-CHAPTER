@@ -137,8 +137,19 @@ $('#books').onclick=async e=>{
   if(current){current.focus({preventScroll:true});current.classList.add('pulse')}
  }
 }
-tabs.forEach((t,i)=>t.onclick=()=>{mode=i;limit=pageSize;draw()})
-genre.onchange=()=>{limit=pageSize;draw()}
+const filterTabs=['updated','new','fav','full']
+function applyFilters(i){
+ const url=new URL(location.href)
+ url.search=''
+ url.hash='results'
+ if(term)url.searchParams.set('q',term)
+ if(i)url.searchParams.set('tab',filterTabs[i])
+ if(genre.value)url.searchParams.set('genre',genre.value)
+ if(url.href!==location.href)history.pushState(null,'',url)
+ route()
+}
+tabs.forEach((t,i)=>t.onclick=()=>applyFilters(i))
+genre.onchange=()=>applyFilters(mode)
 const box=$('#searchBox'),trigger=$('#toggleSearch'),form=$('#searchForm')
 function openSearch(open){
  form.hidden=!open
@@ -172,14 +183,22 @@ function route(){
   location.replace(storyUrl(books.find(b=>b.id===Number(id))))
   return
  }
- mode=location.hash==='#fav'?2:location.hash==='#full'?3:0
- term=(!location.hash||location.hash==='#results')?(new URLSearchParams(location.search).get('q')||'').trim():''
- q.value=term;genre.value='';$('#clear').hidden=!term
+ const params=new URLSearchParams(location.search)
+ const results=!location.hash||location.hash==='#results'
+ mode=location.hash==='#fav'?2:location.hash==='#full'?3:
+  results?Math.max(0,filterTabs.indexOf(params.get('tab'))):0
+ term=results?(params.get('q')||'').trim():''
+ const selected=results?params.get('genre'):''
+ genre.value=[...genre.options].some(o=>o.value===selected)?selected:''
+ q.value=term
+ $('#clear').hidden=!term&&!genre.value&&mode===0
+ $('#clear').textContent='Xóa bộ lọc'
  $('.section-title').textContent=term?'Kết quả cho “'+term+'”':'Kho truyện'
  suggest();draw()
  if(location.hash)$('#filters').scrollIntoView()
 }
 window.onhashchange=route
+window.addEventListener('popstate',route)
 if(location.pathname==='/trang-chu'){
  // Giữ điều hướng trong trang khi có thẻ base.
  document.querySelectorAll('a[href^="#"]').forEach(a=>a.href='/trang-chu'+a.hash)
@@ -345,12 +364,19 @@ async function start(){
   favorites=guestFavorites()
   favoritesReady=true
 
- }else if(!Array.isArray(catalog.value)||!catalog.value.every(validBook)){
+ }else if(!Array.isArray(catalog.value)){
   $('#result-count').textContent=''
   notice('Không tải được kho truyện. Kiểm tra /api/stories và định dạng JSON.',true)
   return
  }else{
-  books=catalog.value
+  books=catalog.value.filter(validBook)
+  const skipped=catalog.value.length-books.length
+  if(skipped && !books.length){
+   $('#result-count').textContent=''
+   notice('Chưa có dữ liệu truyện hợp lệ. Vui lòng thử lại.',true)
+   return
+  }
+  if(skipped)notice('Đã bỏ qua '+skipped+' truyện có dữ liệu chưa hợp lệ.')
   if(!sessionKnown)notice('Không xác nhận được phiên đăng nhập. Tạm khóa yêu thích.',true)
   else try{
    if(account){
@@ -384,4 +410,15 @@ for(const link of document.querySelectorAll('#account-link,#register-link,[data-
   }
  })
 }
-start().catch(()=>notice('Không thể khởi tạo trang chủ.',true))
+const shelf=$('#books')
+shelf.setAttribute('aria-busy','true')
+for(let i=0;i<4;i++){
+ const placeholder=document.createElement('li')
+ placeholder.className='book-loading'
+ placeholder.setAttribute('aria-hidden','true')
+ shelf.append(placeholder)
+}
+start().finally(()=>{
+ shelf.removeAttribute('aria-busy')
+ shelf.querySelectorAll('.book-loading').forEach(item=>item.remove())
+}).catch(()=>notice('Không thể khởi tạo trang chủ.',true))

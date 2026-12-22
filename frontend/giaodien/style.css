@@ -161,3 +161,14 @@ html{scroll-padding-top:var(--nav-height,112px)}
  footer .shell>div:first-child,footer .shell>div:last-child{grid-column:1/-1}
  footer a{padding:8px 0}
 }
+#books .book-loading{
+ min-width:0;aspect-ratio:3/4;border-radius:14px;
+ background:linear-gradient(110deg,var(--line) 25%,var(--paper) 45%,var(--line) 65%);
+ background-size:240% 100%;
+}
+@media(prefers-reduced-motion:no-preference){
+ #books .book-loading{animation:zcLoading 1.5s linear infinite}
+}
+@keyframes zcLoading{to{background-position:-240% 0}}
+#books li,#books li a{min-width:0;overflow-wrap:anywhere}
+footer a[href^="mailto:"]{overflow-wrap:anywhere}
