@@ -28,6 +28,7 @@ class AuthTest(unittest.TestCase):
         self.calls = []
         self.locked = False
         self.auto_confirm = False
+        self.signup_redirect = None
 
         def send(client, req, **kwargs):
             path = req.url.path
@@ -70,6 +71,7 @@ class AuthTest(unittest.TestCase):
                     data = [{"story_id": 7, "last_chapter_id": 4, "last_page_number": 2,
                              "stories": {"title": "Truyện"}, "chapters": {"chapter_number": 3}}]
             elif path == "/auth/v1/signup":
+                self.signup_redirect = req.url.params.get("redirect_to")
                 data = SESSION if self.auto_confirm else USER
             elif path == "/auth/v1/user":
                 data = USER
@@ -116,6 +118,25 @@ class AuthTest(unittest.TestCase):
         self.assertTrue(response.json["confirmation_required"])
         self.assertEqual(self.calls[0][2]["data"], {"display_name": "Thông"})
 
+        self.assertEqual(response.json, {"status": "success", "confirmation_required": True})
+        self.assertEqual([url for _, url, _ in self.calls], ["/auth/v1/signup"])
+
+    def test_signup_redirect_is_server_controlled(self):
+        url = "http://localhost:5500/login/login.html"
+        with patch.dict(os.environ, SIGNUP_REDIRECT_URL=url):
+            response = self.client.post("/api/auth/register", json={
+                **CREDENTIALS, "name": "Thông", "redirect_to": "https://example.org"})
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(self.signup_redirect, url)
+
+    def test_password_login_never_requests_email(self):
+        for password, expected in [("wrong", 401), (CREDENTIALS["password"], 200)]:
+            self.calls.clear()
+            result = self.client.post("/api/auth/login", json={**CREDENTIALS, "password": password})
+            self.assertEqual(result.status_code, expected)
+            self.assertEqual([url for method, url, _ in self.calls if method == "POST"],
+                             ["/auth/v1/token"])
+
     def test_login_and_refresh(self):
         for route, body in [("login", CREDENTIALS), ("refresh", {"refresh_token": "refresh"})]:
             response = self.client.post("/api/auth/" + route, json=body)
@@ -142,10 +163,12 @@ class AuthTest(unittest.TestCase):
         self.assertEqual(self.client.post("/api/auth/forgot-password",
                          json={"email": USER["email"]}).status_code, 202)
         self.assertEqual(self.calls[-1][1], "/auth/v1/recover")
-        for otp, status in [("bad", 400), ("123456", 200)]:
+        for otp, status in [("bad", 400), ("012345", 200)]:
             response = self.client.post("/api/auth/reset-password", json={**CREDENTIALS, "otp": otp})
             self.assertEqual(response.status_code, status)
         self.assertEqual(self.calls[-3][2]["type"], "recovery")
+        self.assertEqual(self.calls[-3][2]["token"], "012345")
+        self.assertEqual(sum(url == "/auth/v1/verify" for _, url, _ in self.calls), 1)
         self.assertEqual(self.calls[-2][:2], ("PUT", "/auth/v1/user"))
 
     def test_change_password(self):
@@ -174,9 +197,10 @@ class AuthTest(unittest.TestCase):
     def test_signup_with_auto_confirmation(self):
         self.auto_confirm = True
         response = self.client.post("/api/auth/register", json={**CREDENTIALS, "name": "Thông"})
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.json["user"]["name"], "Thông")
-        self.assertEqual(response.json["refresh_token"], "refresh")
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("access_token", response.json)
+        self.assertNotIn("refresh_token", response.json)
+        self.assertEqual(self.calls[-1][1], "/auth/v1/logout")
 
     def test_live_flow_with_mocked_supabase(self):
         confirm = Mock()
