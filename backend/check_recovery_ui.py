@@ -1,9 +1,7 @@
 """Run in backend with Playwright and Chromium installed. No external requests."""
 import os
 from pathlib import Path
-from unittest.mock import patch
 
-import httpx
 from playwright.sync_api import sync_playwright
 from test_auth import AuthTest, USER
 
@@ -17,16 +15,6 @@ def check(browser, width):
     page = browser.new_page(viewport={"width": width, "height": 810})
     page.set_default_timeout(5000)
     statuses = []
-    original = httpx.Client.send
-
-    def verify(client, request, **kwargs):
-        if request.url.path == "/auth/v1/verify":
-            import json
-            data = json.loads(request.content)
-            assert data["type"] == "recovery" and data["email"] == USER["email"]
-            if data["token"] != "01234567":
-                return httpx.Response(400, json={"msg": "invalid"}, request=request)
-        return original(client, request, **kwargs)
 
     def route(r):
         url = r.request.url
@@ -48,69 +36,76 @@ def check(browser, width):
         return r.fulfill(status=204)
 
     try:
-        with patch.object(httpx.Client, "send", verify):
-            page.route("**/*", route)
-            page.clock.install()
-            for url, message in [("/login/register.html", "#registerMessage"),
-                                 ("/giaodien/index.html?access=register", "#loginMessage")]:
-                page.goto(ORIGIN + url)
-                page.fill("#registerName", "Reader")
-                page.fill("#registerEmail", USER["email"])
-                page.fill("#registerPassword", "ExampleOld!")
-                page.fill("#confirmPassword", "ExampleOld!")
-                page.click("#registerForm button[type=submit]")
-                page.locator(message).filter(has_text="thư xác nhận").wait_for()
-                assert not page.evaluate("zcSession.hasSession()")
-            assert statuses == [201, 201], statuses
-            assert [path for _, path, _ in fixture.calls] == ["/auth/v1/signup"] * 2
-            page.goto(ORIGIN + "/login/login.html#type=signup&access_token=mock")
-            assert page.url == ORIGIN + "/login/login.html"
+        page.route("**/*", route)
+        page.clock.install()
+        for url, message in [("/login/register.html", "#registerMessage"),
+                             ("/giaodien/index.html?access=register", "#loginMessage")]:
+            page.goto(ORIGIN + url)
+            page.fill("#registerName", "Reader")
+            page.fill("#registerEmail", USER["email"])
+            page.fill("#registerPassword", "ExampleOld!")
+            page.fill("#confirmPassword", "ExampleOld!")
+            page.click("#registerForm button[type=submit]")
+            page.locator(message).filter(has_text="thư xác nhận").wait_for()
             assert not page.evaluate("zcSession.hasSession()")
-            statuses.clear()
-            page.goto(ORIGIN + "/login/forgot-password.html")
-            if width == 360:
-                page.click("#theme")
-            page.click("#back")
-            page.wait_for_selector("#access[open] #loginEmail")
-            assert page.url == ORIGIN + "/giaodien/index.html"
-            box = page.locator("#access").bounding_box()
-            assert abs(box["x"] + box["width"] / 2 - width / 2) < 2
-            page.click("#loginForm a")
-            page.fill("#forgotEmail", USER["email"])
-            page.click("#submitRecovery")
-            page.wait_for_selector("#otp")
-            assert page.is_disabled("#retry") and statuses == [202]
-            assert page.evaluate("document.body.scrollWidth <= window.innerWidth")
-            page.click("[data-toggle=newPassword]")
-            assert page.get_attribute("#newPassword", "type") == "text"
-            page.click("#changeEmail")
-            page.click("#submitRecovery")
-            assert statuses == [202]
-            page.clock.fast_forward(61000)
-            page.click("#retry")
-            page.wait_for_function('document.querySelector("#retry").disabled && !document.querySelector("#submitRecovery").disabled')
-            page.fill("#otp", "000000")
-            page.fill("#newPassword", "Example123!")
-            page.fill("#confirmPassword", "Example124!")
-            page.click("#submitRecovery")
-            assert "khớp" in page.inner_text("#forgotMessage") and statuses == [202, 202]
-            page.fill("#confirmPassword", "Example123!")
-            page.click("#submitRecovery")
-            page.get_by_text("Mã sai", exact=False).wait_for()
-            assert not any(method == "PUT" for method, _, _ in fixture.calls)
-            page.fill("#otp", "01234567")
-            page.click("#submitRecovery")
-            page.get_by_text("Đã đổi mật khẩu").wait_for()
-            page.click("#back")
-            page.wait_for_selector("#access[open] #loginEmail")
-            page.fill("#loginEmail", USER["email"])
-            for password, expected in [("ExampleOld!", 401), ("Example123!", 200)]:
-                page.fill("#loginPassword", password)
-                with page.expect_response(lambda res: res.url.endswith("/auth/login") and res.request.method == "POST") as login:
-                    page.click("#loginForm button[type=submit]")
-                assert login.value.status == expected
-            assert statuses == [202, 202, 400, 200, 401, 200], statuses
-            print(width, statuses)
+        assert statuses == [201, 201], statuses
+        assert [path for _, path, _ in fixture.calls] == ["/auth/v1/signup"] * 2
+        page.goto(ORIGIN + "/login/login.html#type=signup&access_token=mock")
+        assert page.url == ORIGIN + "/login/login.html"
+        assert not page.evaluate("zcSession.hasSession()")
+        statuses.clear()
+        page.goto(ORIGIN + "/login/forgot-password.html")
+        if width == 360:
+            page.click("#theme")
+        page.click("#back")
+        page.wait_for_selector("#access[open] #loginEmail")
+        assert page.url == ORIGIN + "/giaodien/index.html"
+        box = page.locator("#access").bounding_box()
+        assert abs(box["x"] + box["width"] / 2 - width / 2) < 2
+        page.click("#loginForm a")
+        page.fill("#forgotEmail", USER["email"])
+        page.click("#submitRecovery")
+        page.get_by_text("Nếu email đã đăng ký", exact=False).wait_for()
+        assert page.is_disabled("#submitRecovery") and statuses == [202]
+        assert page.locator("#otp").count() == 0
+        assert page.evaluate("document.body.scrollWidth <= window.innerWidth")
+        callback = ORIGIN + "/login/forgot-password.html"
+        page.goto(callback + "?test=1#error=access_denied&error_code=otp_expired")
+        assert page.url == callback and page.is_visible("#forgotEmail")
+        page.goto(callback + "?code=expired")
+        assert page.url == callback and page.is_hidden("#forgotEmail")
+        page.click("[data-toggle=newPassword]")
+        assert page.get_attribute("#newPassword", "type") == "text"
+        page.fill("#newPassword", "Example123!")
+        page.fill("#confirmPassword", "Example124!")
+        page.click("#submitRecovery")
+        assert "khớp" in page.inner_text("#forgotMessage") and statuses == [202]
+        page.fill("#confirmPassword", "Example123!")
+        page.click("#submitRecovery")
+        page.get_by_text("Liên kết không hợp lệ", exact=False).wait_for()
+        assert not any(method == "PUT" for method, _, _ in fixture.calls)
+        page.clock.fast_forward(61000)
+        page.fill("#forgotEmail", USER["email"])
+        page.click("#submitRecovery")
+        page.get_by_text("Nếu email đã đăng ký", exact=False).wait_for()
+        page.goto(callback + "?code=valid-link")
+        assert page.url == callback
+        page.fill("#newPassword", "Example123!")
+        page.fill("#confirmPassword", "Example123!")
+        page.click("#submitRecovery")
+        page.get_by_text("Đã đổi mật khẩu").wait_for()
+        page.goto(callback + "?code=valid-link")
+        assert page.is_hidden("#newPassword") and "trình duyệt" in page.inner_text("#forgotMessage")
+        page.click("#back")
+        page.wait_for_selector("#access[open] #loginEmail")
+        page.fill("#loginEmail", USER["email"])
+        for password, expected in [("ExampleOld!", 401), ("Example123!", 200)]:
+            page.fill("#loginPassword", password)
+            with page.expect_response(lambda res: res.url.endswith("/auth/login") and res.request.method == "POST") as login:
+                page.click("#loginForm button[type=submit]")
+            assert login.value.status == expected
+        assert statuses == [202, 400, 202, 200, 401, 200], statuses
+        print(width, statuses)
     finally:
         page.close()
         fixture.doCleanups()

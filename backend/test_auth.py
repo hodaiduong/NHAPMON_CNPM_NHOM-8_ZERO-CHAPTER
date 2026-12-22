@@ -7,6 +7,7 @@ from contextlib import redirect_stdout
 from unittest.mock import Mock, patch
 
 import httpx
+from supabase_auth.helpers import generate_pkce_challenge
 
 from check_tv3_live import run
 
@@ -75,7 +76,12 @@ class AuthTest(unittest.TestCase):
                 data = SESSION if self.auto_confirm else USER
             elif path == "/auth/v1/user":
                 data = USER
-            elif path in ("/auth/v1/token", "/auth/v1/verify"):
+            elif path == "/auth/v1/token":
+                if req.url.params.get("grant_type") == "pkce":
+                    if (body["auth_code"] != "valid-link" or
+                            generate_pkce_challenge(body["code_verifier"]) != self.challenge):
+                        return httpx.Response(400, json={"msg": "invalid"}, request=req)
+                    self.challenge = None
                 changed = next((data["password"] for method, url, data in self.calls
                                 if method == "PUT" and url == "/auth/v1/user" and "password" in data), None)
                 if (body.get("password") == "wrong" or body.get("token") == "bad"
@@ -88,6 +94,9 @@ class AuthTest(unittest.TestCase):
                 return httpx.Response(204, request=req)
             else:
                 self.assertEqual(path, "/auth/v1/recover")
+                self.challenge = body["code_challenge"]
+                self.assertEqual(body["code_challenge_method"].lower(), "s256")
+                self.redirect = req.url.params["redirect_to"]
             return httpx.Response(200, json=data, request=req)
 
         mock = patch.object(httpx.Client, "send", send)
@@ -159,17 +168,22 @@ class AuthTest(unittest.TestCase):
         self.assertEqual(self.client.post("/api/auth/logout", headers=HEADERS).status_code, 204)
         self.assertEqual(self.calls[-1][1], "/auth/v1/logout")
 
+    @patch.dict(os.environ, SIGNUP_REDIRECT_URL="http://localhost:5500/login/login.html")
     def test_recovery(self):
-        self.assertEqual(self.client.post("/api/auth/forgot-password",
-                         json={"email": USER["email"]}).status_code, 202)
-        self.assertEqual(self.calls[-1][1], "/auth/v1/recover")
-        for otp, status in [("bad", 400), ("012345", 200)]:
-            response = self.client.post("/api/auth/reset-password", json={**CREDENTIALS, "otp": otp})
-            self.assertEqual(response.status_code, status)
-        self.assertEqual(self.calls[-3][2]["type"], "recovery")
-        self.assertEqual(self.calls[-3][2]["token"], "012345")
-        self.assertEqual(sum(url == "/auth/v1/verify" for _, url, _ in self.calls), 1)
-        self.assertEqual(self.calls[-2][:2], ("PUT", "/auth/v1/user"))
+        sent = self.client.post("/api/auth/forgot-password",
+                                json={"email": USER["email"], "redirect_to": "https://example.org"})
+        self.assertEqual(sent.status_code, 202)
+        self.assertEqual(self.redirect, "http://localhost:5500/login/forgot-password.html")
+        body = {"code": "valid-link", "verifier": sent.json["verifier"], "password": "NewPassword1!"}
+        reset = "/api/auth/reset-password"
+        for invalid in [{"otp": "123456", **CREDENTIALS}, {**body, "code": "expired"},
+                        {**body, "verifier": "x"*64}, {**body, "password": "short"}]:
+            self.assertEqual(self.client.post(reset, json=invalid).status_code, 400)
+        self.assertFalse(any(method == "PUT" for method, _, _ in self.calls))
+        self.assertEqual(self.client.post(reset, json=body).json, {"status": "success"})
+        self.assertEqual(self.calls[-2][2]["password"], body["password"])
+        self.assertEqual(self.calls[-1][1], "/auth/v1/logout")
+        self.assertEqual(self.client.post(reset, json=body).status_code, 400)
 
     def test_change_password(self):
         for old, status in [("wrong", 403), ("correct", 204)]:
@@ -204,17 +218,22 @@ class AuthTest(unittest.TestCase):
 
     def test_live_flow_with_mocked_supabase(self):
         confirm = Mock()
-        read = Mock(side_effect=["12345678", "new-password-Tv3", "new-password-Tv3"])
+        def read(prompt):
+            sent = self.client.post("/api/auth/forgot-password", json={"email": USER["email"]})
+            result = self.client.post("/api/auth/reset-password", json={
+                "code": "valid-link", "verifier": sent.json["verifier"], "password": "NewPassword1!"})
+            self.assertEqual(result.status_code, 200)
+            return "NewPassword1!"
         output = io.StringIO()
         with redirect_stdout(output):
             run(self.client, USER["email"], confirm, read)
         confirm.assert_called_once()
         self.assertEqual(sum(url == "/auth/v1/recover" for _, url, _ in self.calls), 1)
         self.assertIn("Từ chối mật khẩu cũ", output.getvalue())
-        for value in ("12345678", "new-password-Tv3", USER["email"]):
+        for value in ("NewPassword1!", USER["email"]):
             self.assertNotIn(value, output.getvalue())
 
-    def test_empty_recovery_code_stops_before_verify(self):
-        with redirect_stdout(io.StringIO()), self.assertRaisesRegex(RuntimeError, "Thiếu mã"):
+    def test_cancel_manual_recovery(self):
+        with redirect_stdout(io.StringIO()), self.assertRaisesRegex(RuntimeError, "Thiếu mật khẩu"):
             run(self.client, USER["email"], Mock(), Mock(return_value=""))
-        self.assertFalse(any(url == "/auth/v1/verify" for _, url, _ in self.calls))
+        self.assertFalse(any(url == "/auth/v1/recover" for _, url, _ in self.calls))
