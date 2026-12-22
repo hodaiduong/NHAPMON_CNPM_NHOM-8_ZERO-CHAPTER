@@ -1,9 +1,11 @@
 import os
 import re
+from urllib.parse import urljoin
 
 from flask import Blueprint, g, jsonify, request
 from httpx import HTTPError
 from postgrest.exceptions import APIError
+from supabase_auth.constants import STORAGE_KEY
 from supabase_auth.errors import AuthApiError, AuthError
 
 from database.supabase_client import create_supabase_client
@@ -25,6 +27,8 @@ def auth_failure(exc):
     if isinstance(exc, AuthApiError) and exc.status < 500:
         if exc.status == 429:
             return error("Vui lòng thử lại sau.", 429)
+        if request.endpoint == "auth.reset_password":
+            return error("Liên kết không hợp lệ hoặc mật khẩu bị từ chối. Hãy yêu cầu liên kết mới.", 400)
         if request.endpoint in ("auth.login", "auth.refresh"):
             return error("Thông tin đăng nhập hoặc phiên không hợp lệ.", 401)
         return error("Thông tin không hợp lệ hoặc mã đã hết hạn.", 400)
@@ -127,8 +131,16 @@ def forgot_password():
     email = email_address()
     if not email:
         return error("Email không hợp lệ.", 400)
-    create_supabase_client().auth.reset_password_for_email(email)
-    return jsonify(status="success"), 202
+    client = create_supabase_client()
+    login_url = os.getenv("SIGNUP_REDIRECT_URL", "").strip() or "http://localhost:5500/login/login.html"
+    redirect = urljoin(login_url, "forgot-password.html")
+    client.auth.reset_password_for_email(email, {"redirect_to": redirect})
+    # Each request uses a fresh SDK client. Return only this request's PKCE verifier.
+    stored = client.options.storage.get_item(f"{STORAGE_KEY}-code-verifier") or ""
+    verifier, _, kind = stored.partition("/")
+    if not verifier or kind != "PASSWORD_RECOVERY":
+        return error("Không thể khởi tạo yêu cầu khôi phục.", 503)
+    return jsonify(status="success", verifier=verifier), 202
 
 
 def change_password(auth, password):
@@ -141,13 +153,14 @@ def change_password(auth, password):
 
 @auth_bp.post("/auth/reset-password")
 def reset_password():
-    email, otp, password = email_address(), field("otp").strip(), field("password")
-    if not email or not re.fullmatch(r"[0-9]{6,10}", otp) or len(password) < 8:
-        return error("Kiểm tra email, mã xác nhận và mật khẩu mới.", 400)
+    code, verifier, password = field("code"), field("verifier"), field("password")
+    if (not re.fullmatch(r"[A-Za-z0-9._~-]{1,512}", code)
+            or not re.fullmatch(r"[A-Za-z0-9._~-]{43,128}", verifier) or len(password) < 8):
+        return error("Kiểm tra liên kết và mật khẩu mới.", 400)
     auth = create_supabase_client().auth
-    result = auth.verify_otp({"type": "recovery", "email": email, "token": otp})
+    result = auth.exchange_code_for_session({"auth_code": code, "code_verifier": verifier})
     if not result.session:
-        return error("Mã xác nhận không hợp lệ.", 400)
+        return error("Liên kết đã hết hạn hoặc không hợp lệ.", 400)
     return change_password(auth, password)
 
 
