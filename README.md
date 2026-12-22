@@ -28,10 +28,12 @@
 | 4 | Nguyễn Phương Nam| 25S1020072 | Developer | dpnam432007 |
 | 5 | Lê Thị Nhi | 25S1020075 | Developer | nhile08 |
 | 6 | Nguyễn Đắc Thông | 25S1020104 | Developer | thongdocthan404 |
-| 7 | Hồ Đại Dương | 25S1020022 | Developer | daiho007 |
+| 7 | Hồ Đại Dương | 25S1020022 | Developer | hodaiduong |
 ---
 
 ## 🚀 3. Các Phân hệ Chức năng Chính (Key Features)
+
+[Hướng dẫn chạy và kiểm thử TV3 với Flask và Supabase Auth](backend/TV3.md)
 
 1. **Xác thực và Quản lý Tài khoản:** Đăng ký, đăng nhập, đăng xuất, quản lý thông tin cá nhân và phân quyền người dùng.
 2. **Khám phá và Tìm kiếm Truyện:** Hiển thị danh sách truyện, phân loại theo thể loại, tìm kiếm theo tên truyện và tác giả.
@@ -93,3 +95,4 @@
 
 **ZeroChapter – Every Story Begins with a Chapter.**
 
+[API chung và cách chạy kiểm thử](API.md)
