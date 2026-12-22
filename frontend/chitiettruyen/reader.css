@@ -1,409 +1,773 @@
-/* =========================================================
-   ZeroChapter TV2 — reader.css (Tông xanh rêu/ngọc đậm, sạch)
-   ========================================================= */
+
+/* ==========================================
+   ZERO CHAPTER - TV2
+   Chi tiết truyện và trải nghiệm đọc
+   ========================================== */
 
 :root {
-  /* Chế độ sáng */
-  --bg-page: #eef4f1;
-  --bg-surface: #ffffff;
-  --bg-soft: #e3ece7;
-  --text-main: #0c1d19;
-  --text-muted: #4b635c;
-  --border-color: #c8d8d0;
-  --accent: #0f7657;
-  --accent-hover: #0b5a42;
-  --accent-text: #ffffff;
-  --badge-bg: #146c53;
-  --badge-text: #ffffff;
-  --cover-bg: linear-gradient(145deg, #0d3b32 0%, #245b52 58%, #6d968a 100%);
-  --cover-text: #f3f7f5;
-  --shadow: 0 10px 26px rgba(9, 20, 18, 0.08);
+    --font-body: "Be Vietnam Pro", sans-serif;
+    --font-heading: "Lora", Georgia, serif;
+
+    --bg: #fafaf7;
+    --paper: #ffffff;
+    --soft: #e8f0ec;
+    --ink: #172e2d;
+    --sub: #526664;
+    --line: #d9e2df;
+    --accent: #12695e;
+    --accent-hover: #09483f;
 }
 
-/* Chế độ tối xanh rêu đậm theo giao diện ZeroChapter */
 html[data-theme="cosmic"] {
-  --bg-page: #091412;
-  --bg-surface: #0e1c19;
-  --bg-soft: #142622;
-  --text-main: #f3f7f5;
-  --text-muted: #9fb3ad;
-  --border-color: #1e3530;
-  --accent: #107a5a;
-  --accent-hover: #15946e;
-  --accent-text: #f4faf7;
-  --badge-bg: #116b51;
-  --badge-text: #ecfdf5;
-  --cover-bg: linear-gradient(135deg, #0c352d 0%, #1f544b 55%, #658f84 100%);
-  --cover-text: #f3f7f5;
-  --shadow: 0 12px 30px rgba(3, 10, 9, 0.45);
+    color-scheme: dark;
+
+    --bg: #101919;
+    --paper: #192626;
+    --soft: #233632;
+    --ink: #edf6f3;
+    --sub: #b1c5c0;
+    --line: #344946;
+    --accent: #85dfcc;
+    --accent-hover: #a4eddd;
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+/* CẤU HÌNH CHUNG */
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
 }
 
 body {
-  margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  background-color: var(--bg-page);
-  color: var(--text-main);
-  line-height: 1.6;
-  transition: background-color 0.2s ease, color 0.2s ease;
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+
+    background: var(--bg);
+    color: var(--ink);
+
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.6;
+
+    transition: background-color 0.2s,
+                color 0.2s;
 }
 
-.hidden {
-  display: none !important;
+button,
+input,
+textarea,
+select {
+    font: inherit;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
+button,
+select,
+a {
+    -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+select {
+    touch-action: manipulation;
+}
+
+a {
+    text-decoration: none;
+    color: inherit;
+}
+
+a:hover {
+    color: var(--accent);
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+h1,
+h2,
+p {
+    margin-top: 0;
+}
+
+.shell {
+    width: min(1180px, 92%);
+    margin-inline: auto;
 }
 
 .muted {
-  color: var(--text-muted);
-  font-size: 0.92rem;
+    color: var(--sub);
+    font-size: 14px;
 }
 
-/* Header */
+.accent-text {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+/* THANH ĐIỀU HƯỚNG */
+
 .topbar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background-color: var(--bg-surface);
-  border-bottom: 1px solid var(--border-color);
+    background: var(--bg);
 }
 
 .topbar-inner {
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 12px 16px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+    min-height: 88px;
+
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    gap: 16px;
+    flex-wrap: wrap;
+
+    padding-block: 16px;
 }
 
-.topbar-left {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+.nav-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
 }
 
-.breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.92rem;
-  color: var(--text-muted);
+.topbar .brand {
+    margin-right: 5px;
 }
 
-.breadcrumb a {
-  color: var(--text-main);
-  text-decoration: none;
-  font-weight: 600;
+.story-selector {
+    display: flex;
+    align-items: center;
+    gap: 10px;
 }
 
-.breadcrumb a:hover {
-  color: var(--accent-hover);
-  text-decoration: underline;
+.story-selector label {
+    font-weight: 600;
 }
 
-/* Controls & Buttons */
-.select-control {
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border-color);
-  background-color: var(--bg-soft);
-  color: var(--text-main);
-  font-size: 0.92rem;
+.story-selector select {
+    max-width: 320px;
 }
+
+/* NÚT CHỨC NĂNG */
 
 .btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: 10px;
-  font-size: 0.92rem;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-  border: 1px solid transparent;
-  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
-}
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
 
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+    gap: 6px;
+    padding: 10px 17px;
+    min-height: 43px;
+
+    border: 1px solid transparent;
+    border-radius: 10px;
+
+    font-size: 14px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition: background-color 0.15s,
+                border-color 0.15s;
 }
 
 .btn-primary {
-  background-color: var(--accent);
-  color: var(--accent-text);
+    background: #12695e;
+    color: white;
+    border-color: #12695e;
 }
 
-.btn-primary:hover:not(:disabled) {
-  background-color: var(--accent-hover);
+.btn-primary:hover {
+    background: #09483f;
+    color: white;
 }
 
 .btn-outline {
-  background-color: transparent;
-  color: var(--text-main);
-  border-color: var(--border-color);
+    background: transparent;
+    color: var(--accent);
+    border-color: var(--accent);
 }
 
-.btn-outline:hover:not(:disabled) {
-  background-color: var(--bg-soft);
-  border-color: var(--accent);
+.btn-outline:hover {
+    background: var(--soft);
 }
 
-.btn-ghost {
-  background-color: var(--bg-soft);
-  color: var(--text-main);
-  border-color: var(--border-color);
+.btn-soft {
+    background: var(--soft);
+    border-color: var(--line);
+    color: var(--ink);
 }
 
-.btn-ghost:hover:not(:disabled) {
-  background-color: var(--accent);
-  color: var(--accent-text);
-  border-color: var(--accent);
+.btn-soft:hover {
+    color: var(--accent);
+    border-color: var(--accent);
 }
 
-/* Main Layout */
-.container {
-  max-width: 1080px;
-  margin: 24px auto 48px;
-  padding: 0 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
-.detail-card,
+#favoriteBtn[aria-pressed="true"] {
+    color: #df4557;
+    border-color: #df4557;
+}
+
+select,
+textarea {
+    padding: 10px 14px;
+
+    background: var(--paper);
+    color: var(--ink);
+
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+#accountLink {
+    max-width: 180px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* BỐ CỤC CHÍNH */
+
+.main-content {
+    flex: 1;
+    padding-block: 8px 30px;
+}
+
+.main-title {
+    margin: 12px 0 30px;
+
+    font-family: var(--font-heading);
+    font-size: clamp(32px, 4vw, 46px);
+    font-weight: 700;
+    line-height: 1.25;
+}
+
 .panel {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: 18px;
-  padding: 24px;
-  box-shadow: var(--shadow);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 25px;
+    margin-bottom: 22px;
 }
+
+.panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.panel-head h2 {
+    margin: 0;
+    font-size: 23px;
+    font-weight: 700;
+}
+
+.message-box p {
+    margin-bottom: 15px;
+}
+
+/* THÔNG TIN CHI TIẾT TRUYỆN */
 
 .detail-card {
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  gap: 28px;
-  align-items: start;
-}
-
-/* Cover Box */
-.cover-wrap {
-  position: relative;
-}
-
-.status-badge {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 2;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  background-color: var(--badge-bg);
-  color: var(--badge-text);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+    display: grid;
+    grid-template-columns: 170px minmax(0, 1fr);
+    gap: 27px;
+    align-items: start;
 }
 
 .cover-box {
-  width: 100%;
-  aspect-ratio: 3 / 4;
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--cover-bg);
-  color: var(--cover-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border-color);
+    width: 100%;
+    aspect-ratio: 3 / 4;
+
+    position: relative;
+    overflow: hidden;
+
+    display: grid;
+    place-items: center;
+
+    border-radius: 12px;
+
+    background:
+        linear-gradient(#0a2e3288, #0a2e3244),
+        url("../giaodien/mountain.svg")
+        center / cover;
+
+    color: white;
+    text-align: center;
+}
+
+.cover-box span {
+    padding: 12px;
+
+    font-family: var(--font-heading);
+    font-size: 24px;
+    font-weight: 700;
+
+    text-shadow: 0 2px 6px #1229;
+    overflow-wrap: anywhere;
 }
 
 .cover-box img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
-.cover-code {
-  font-size: 1.5rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-}
-
-/* Detail Info */
 .comic-title {
-  margin: 0 0 12px;
-  font-size: 1.8rem;
-  line-height: 1.25;
+    margin: 0 0 13px;
+
+    font-family: var(--font-heading);
+    font-size: clamp(24px, 3vw, 32px);
+    font-weight: 700;
+    line-height: 1.3;
 }
 
-.meta-list {
-  list-style: none;
-  margin: 0 0 16px;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  font-size: 0.95rem;
-  color: var(--text-muted);
+.meta-line {
+    margin: 5px 0;
+    color: var(--sub);
 }
 
-.meta-list strong {
-  color: var(--text-main);
-}
-
-.stats-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background-color: var(--bg-soft);
-  border: 1px solid var(--border-color);
-  margin-bottom: 16px;
-}
-
-.stat-item {
-  display: flex;
-  flex-direction: column;
-}
-
-.stat-item strong {
-  font-size: 1.15rem;
-  color: var(--text-main);
-}
-
-.stat-item span {
-  font-size: 0.85rem;
-  color: var(--text-muted);
+.meta-line strong {
+    color: var(--ink);
 }
 
 .comic-desc {
-  margin: 0 0 20px;
-  color: var(--text-main);
+    margin: 16px 0 21px;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
 }
 
 .action-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
 }
 
-/* Chapters */
-.panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
+.story-stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+
+    gap: 15px;
+    margin-top: 12px;
+
+    color: var(--sub);
+    font-size: 14px;
 }
 
-.panel-head h2,
-.reader-chapter-title {
-  margin: 0;
-  font-size: 1.25rem;
+#ratingBox {
+    color: #b58b2d;
 }
+
+html[data-theme="cosmic"] #ratingBox {
+    color: #f4cc75;
+}
+
+#accountNotice {
+    margin: 10px 0 0;
+}
+
+#accountNotice:empty {
+    display: none;
+}
+
+/* DANH SÁCH CHƯƠNG */
 
 .chapter-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 10px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+
+    display: grid;
+    gap: 11px;
 }
 
-.chapter-item-btn {
-  width: 100%;
-  padding: 12px 16px;
-  border-radius: 12px;
-  border: 1px solid var(--border-color);
-  background-color: var(--bg-soft);
-  color: var(--text-main);
-  font-size: 0.96rem;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  cursor: pointer;
+.chapter-item {
+    width: 100%;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+    padding: 15px 18px;
+
+    background: var(--bg);
+    color: var(--accent);
+
+    border: 1px solid var(--line);
+    border-radius: 11px;
+
+    font-weight: 600;
+    text-align: left;
+
+    cursor: pointer;
 }
 
-.chapter-item-btn:hover,
-.chapter-item-btn.is-active {
-  border-color: var(--accent);
-  background-color: var(--bg-surface);
+.chapter-item:hover {
+    border-color: var(--accent);
 }
 
-/* Reader Box */
-.reader-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border-color);
+.chapter-item span:last-child {
+    font-weight: 400;
+    font-size: 14px;
+    color: var(--ink);
+    flex-shrink: 0;
 }
 
-.reader-story-name {
-  margin: 0 0 4px;
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: var(--accent-hover);
+/* GIAO DIỆN ĐỌC TRUYỆN */
+
+.reader-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
 }
 
-html[data-theme="cosmic"] .reader-story-name {
-  color: #34d399;
+.reader-header p {
+    margin-bottom: 5px;
 }
 
-.reader-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+.reader-title {
+    margin: 0;
+
+    font-family: var(--font-heading);
+    font-size: clamp(25px, 3vw, 36px);
+    line-height: 1.3;
 }
 
-.chapter-nav-bar {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 16px 0;
+.reader-header select {
+    max-width: 100%;
+}
+
+.reader-settings {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(145px, 1fr));
+
+    align-items: end;
+    gap: 16px;
+    padding: 18px;
+}
+
+.setting {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.setting label {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.setting select {
+    width: 100%;
+}
+
+.setting input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.pager-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-block: 17px;
 }
 
 .chapter-content {
-  white-space: pre-line;
-  padding: 20px;
-  border-radius: 14px;
-  background-color: var(--bg-soft);
-  border: 1px solid var(--border-color);
-  font-size: 1.02rem;
-  line-height: 1.8;
+    --reading-font: Georgia, serif;
+    --reading-size: 20px;
+    --reading-line: 1.9;
+
+    width: 100%;
+    max-width: 900px;
+    margin: auto;
+
+    background: var(--paper);
+    color: var(--ink);
+
+    padding: clamp(20px, 5vw, 55px);
+
+    border: 1px solid var(--line);
+    border-radius: 15px;
+
+    font-family: var(--reading-font);
+    font-size: var(--reading-size);
+    line-height: var(--reading-line);
+
+    overflow-wrap: anywhere;
 }
 
-@media (max-width: 720px) {
-  .detail-card {
-    grid-template-columns: 1fr;
-  }
+.chapter-content[data-background="white"] {
+    background: #ffffff;
+    color: #252525;
+}
 
-  .cover-wrap {
-    max-width: 240px;
-  }
+.chapter-content[data-background="sepia"] {
+    background: #f4ecd8;
+    color: #493b29;
+}
+
+.chapter-content[data-background="dark"] {
+    background: #171c20;
+    color: #e2e8eb;
+}
+
+.reading-page {
+    margin-bottom: 25px;
+    scroll-margin-top: 25px;
+}
+
+.reading-page:last-child {
+    margin-bottom: 0;
+}
+
+.reading-page p {
+    margin: 0 0 1em;
+    white-space: pre-wrap;
+}
+
+.reading-page img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+}
+
+#saveStatus {
+    text-align: right;
+}
+
+/* NHẬT KÝ CÁ NHÂN */
+
+.journal-panel {
+    margin-top: 24px;
+}
+
+.local-badge {
+    background: var(--soft);
+    color: var(--accent);
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+#noteInput {
+    display: block;
+    width: 100%;
+    min-height: 110px;
+    resize: vertical;
+    margin-bottom: 12px;
+}
+
+.note-list {
+    display: grid;
+    gap: 12px;
+}
+
+.note-card {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+}
+
+.note-content {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin-block: 10px;
+}
+
+.note-meta {
+    font-size: 12px;
+    color: var(--sub);
+}
+
+.note-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.note-actions .btn {
+    padding: 6px 12px;
+    min-height: 34px;
+    font-size: 13px;
+}
+
+.btn-danger {
+    color: #cc3547;
+    background: transparent;
+    border-color: var(--line);
+}
+
+/* FOOTER ĐỒNG BỘ THƯ VIỆN */
+
+.site-footer {
+    margin-top: 40px;
+    padding-block: 44px;
+
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+
+    color: var(--sub);
+    font-size: 14px;
+}
+
+.footer-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 24px;
+}
+
+.footer-grid strong {
+    color: var(--ink);
+    font-size: 16px;
+}
+
+.footer-grid a {
+    display: block;
+    margin-top: 7px;
+}
+
+.footer-grid p {
+    margin: 5px 0;
+}
+
+.study-note {
+    margin: 28px auto 0;
+    padding-top: 18px;
+    text-align: center;
+    border-top: 1px solid var(--line);
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 900px) {
+
+    .topbar-inner {
+        justify-content: center;
+    }
+
+    .story-selector {
+        width: 100%;
+    }
+
+    .story-selector select {
+        flex: 1;
+        min-width: 0;
+        max-width: none;
+    }
+
+    .footer-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 600px) {
+
+    body {
+        font-size: 14px;
+    }
+
+    .shell {
+        width: 94%;
+    }
+
+    .main-title {
+        margin: 10px 0 20px;
+    }
+
+    .topbar-inner {
+        padding: 10px 0;
+    }
+
+    .nav-links {
+        justify-content: center;
+        gap: 7px;
+    }
+
+    .panel {
+        padding: 17px;
+        border-radius: 13px;
+    }
+
+    .detail-card {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+
+    .cover-box {
+        max-width: 155px;
+        margin: auto;
+    }
+
+    .comic-title {
+        text-align: center;
+    }
+
+    .panel-head h2 {
+        font-size: 19px;
+    }
+
+    .action-row .btn {
+        flex: 1 1 auto;
+    }
+
+    .reader-settings {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .reader-header select {
+        width: 100%;
+    }
+
+    .pager-bar .btn {
+        font-size: 11px;
+        padding: 8px;
+    }
+
+    .pager-bar .muted {
+        font-size: 11px;
+    }
+
+    .chapter-content {
+        padding: 18px;
+    }
+
+    .footer-grid {
+        gap: 20px;
+    }
 }
