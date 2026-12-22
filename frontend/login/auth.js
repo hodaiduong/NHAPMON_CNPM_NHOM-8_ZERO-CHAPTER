@@ -23,7 +23,7 @@ function bind(formId, messageId, submit) {
       message.className = 'error'
       const errors = {
         400: 'Kiểm tra lại thông tin đã nhập hoặc yêu cầu mã mới.',
-        401: 'Email hoặc mật khẩu chưa đúng. Hãy kiểm tra xác nhận email.',
+        401: 'Kiểm tra email và mật khẩu. Nếu mới đăng ký, hãy xác nhận email trước.',
         403: 'Tài khoản không được phép truy cập.',
         409: 'Email đã được sử dụng.',
         429: 'Quá nhiều yêu cầu. Vui lòng thử lại sau.'
@@ -51,12 +51,23 @@ bind('registerForm', 'registerMessage', async form => {
   const password = byId('registerPassword').value
   validate(name.length >= 2 && name.length <= 100, 'Họ tên cần từ 2 đến 100 ký tự.')
   checkPassword(password)
-  const data = await api('auth/register', 'POST', {email, password, name})
+  await api('auth/register', 'POST', {email, password, name})
   form.reset()
-  if (!cookieMode && data?.access_token) return location.replace(home)
   return cookieMode ? 'Đã đăng ký. Bạn có thể đăng nhập.' :
-    'Kiểm tra email để xác nhận tài khoản trước khi đăng nhập.'
+    'Hãy mở thư xác nhận đăng ký, nhấn liên kết rồi quay lại đăng nhập. Kiểm tra cả thư rác.'
 })
+
+// Không giữ thông tin xác nhận Supabase trên thanh địa chỉ hoặc dùng
+// phiên trả về trong liên kết để tự đăng nhập.
+if (byId('loginForm') && location.hash) {
+  const params = new URLSearchParams(location.hash.slice(1))
+  if (params.get('type') === 'signup' || params.has('error_code')) {
+    history.replaceState(null, '', location.pathname + location.search)
+    byId('loginMessage').textContent = params.has('error_code')
+      ? 'Liên kết không hợp lệ hoặc đã hết hạn. Hãy kiểm tra thư mới nhất.'
+      : 'Hãy đăng nhập bằng email và mật khẩu đã đăng ký.'
+  }
+}
 
 bind('loginForm', 'loginMessage', async form => {
   await api('auth/login', 'POST', {
