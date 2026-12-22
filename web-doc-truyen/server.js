@@ -1717,17 +1717,26 @@ app.post('/api/stories/:storyId/chapters', authorize('chapters', 'create', req =
   }
 
   const { chapterNumber, title, content, images, scheduledAt } = req.body;
-  if (!chapterNumber || Number(chapterNumber) <= 0 || !title || !title.trim() || !content || !content.trim()) {
+  const parsedChapterNumber = Number(chapterNumber);
+  if (!Number.isInteger(parsedChapterNumber) || parsedChapterNumber <= 0 ||
+      typeof title !== 'string' || !title.trim() ||
+      typeof content !== 'string' || !content.trim()) {
     return res.status(400).json({
       success: false,
       message: 'Số chương (> 0), tiêu đề chương và nội dung là bắt buộc!'
     });
   }
+  if (chapters.some(chapter => chapter.storyId === storyId && chapter.chapterNumber === parsedChapterNumber)) {
+    return res.status(409).json({ success: false, message: 'Số chương đã tồn tại trong truyện.' });
+  }
+  if (images !== undefined && (!Array.isArray(images) || images.some(image => typeof image !== 'string'))) {
+    return res.status(400).json({ success: false, message: 'Danh sách ảnh chương không hợp lệ.' });
+  }
 
   const newChapter = {
     id: nextChapterId++,
     storyId,
-    chapterNumber: Number(chapterNumber),
+    chapterNumber: parsedChapterNumber,
     title: title.trim(),
     content: content.trim(),
     images: Array.isArray(images) ? images : [],
@@ -1748,16 +1757,29 @@ app.put('/api/chapters/:id', authorize('chapters', 'update', req =>
   }
 
   const { chapterNumber, title, content, images, scheduledAt } = req.body;
-  if (!chapterNumber || Number(chapterNumber) <= 0 || !title || !title.trim() || !content || !content.trim()) {
+  const parsedChapterNumber = Number(chapterNumber);
+  if (!Number.isInteger(parsedChapterNumber) || parsedChapterNumber <= 0 ||
+      typeof title !== 'string' || !title.trim() ||
+      typeof content !== 'string' || !content.trim()) {
     return res.status(400).json({
       success: false,
       message: 'Vui lòng nhập đầy đủ số chương, tiêu đề và nội dung!'
     });
   }
+  if (chapters.some(chapter =>
+    chapter.storyId === chapters[idx].storyId &&
+    chapter.id !== id &&
+    chapter.chapterNumber === parsedChapterNumber
+  )) {
+    return res.status(409).json({ success: false, message: 'Số chương đã tồn tại trong truyện.' });
+  }
+  if (images !== undefined && (!Array.isArray(images) || images.some(image => typeof image !== 'string'))) {
+    return res.status(400).json({ success: false, message: 'Danh sách ảnh chương không hợp lệ.' });
+  }
 
   chapters[idx] = {
     ...chapters[idx],
-    chapterNumber: Number(chapterNumber),
+    chapterNumber: parsedChapterNumber,
     title: title.trim(),
     content: content.trim(),
     images: Array.isArray(images) ? images : [],

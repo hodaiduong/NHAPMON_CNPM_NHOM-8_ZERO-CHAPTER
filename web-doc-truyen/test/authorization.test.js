@@ -94,6 +94,16 @@ test('role permissions protect stories, chapters, comments, members, and role as
     body: { chapterNumber: 1, title: 'Chapter', content: 'Text' }
   });
   assert.equal(ownChapter.status, 201);
+  assert.equal((await request(`/api/stories/${storyId}/chapters`, {
+    identity: 'uploader',
+    method: 'POST',
+    body: { chapterNumber: 1, title: 'Duplicate chapter', content: 'Duplicate' }
+  })).status, 409);
+  assert.equal((await request(`/api/stories/${storyId}/chapters`, {
+    identity: 'uploader',
+    method: 'POST',
+    body: { chapterNumber: 1.5, title: 'Fractional chapter', content: 'Invalid' }
+  })).status, 400);
 
   const otherChapter = await request('/api/stories/2/chapters', {
     identity: 'uploader',
