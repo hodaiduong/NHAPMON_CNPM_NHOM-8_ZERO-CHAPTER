@@ -24,6 +24,7 @@ app.use((req, res, next) => {
   }
   next();
 });
+app.use(express.static(path.resolve(__dirname, '..', 'frontend')));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ==========================================
@@ -617,6 +618,7 @@ function getPersistedState() {
     nextAuthorId,
     nextTeamId,
     stories,
+    nextStoryId,
     chapters,
     nextChapterId,
     comments,
@@ -650,6 +652,7 @@ function loadPersistedState() {
     if (Number.isInteger(saved.nextAuthorId)) nextAuthorId = saved.nextAuthorId;
     if (Number.isInteger(saved.nextTeamId)) nextTeamId = saved.nextTeamId;
     if (saved.stories) stories = saved.stories;
+    if (Number.isInteger(saved.nextStoryId)) nextStoryId = saved.nextStoryId;
     if (saved.chapters) chapters = saved.chapters;
     if (Number.isInteger(saved.nextChapterId)) nextChapterId = saved.nextChapterId;
     if (saved.comments) comments = saved.comments;
@@ -668,7 +671,13 @@ function loadPersistedState() {
     if (Number.isInteger(saved.nextAdId)) nextAdId = saved.nextAdId;
     if (saved.seoSettings) seoSettings = saved.seoSettings;
     if (saved.systemSettings) systemSettings = saved.systemSettings;
-    if (saved.members) members = saved.members;
+    if (saved.members) {
+      members = saved.members.map(member => ({
+        ...member,
+        favorites: Array.isArray(member.favorites) ? member.favorites : [],
+        readingHistory: Array.isArray(member.readingHistory) ? member.readingHistory : []
+      }));
+    }
   } catch (error) {
     console.error(`Không thể đọc dữ liệu bền vững ${dataFile}: ${error.message}`);
   }
@@ -707,10 +716,33 @@ function currentIdentity(req) {
   return token ? sessions.get(decodeURIComponent(token.slice('zc_session='.length))) : null;
 }
 
+function canViewStory(req, story) {
+  if (!story.hidden) return true;
+  const identity = currentIdentity(req);
+  return Boolean(identity && (
+    ['superadmin', 'moderator'].includes(identity.role) ||
+    story.ownerId === identity.id
+  ));
+}
+
 function requireAuth(req, res, next) {
   req.user = currentIdentity(req);
   if (!req.user) return res.status(401).json({ message: 'Vui lòng đăng nhập bằng tài khoản demo.' });
   next();
+}
+
+function requireMember(req, res, next) {
+  requireAuth(req, res, () => {
+    if (req.user.role !== 'member' || !req.user.memberId) {
+      return res.status(403).json({ success: false, message: 'Chức năng này chỉ dành cho tài khoản độc giả.' });
+    }
+    const member = members.find(item => item.id === req.user.memberId);
+    if (!member || member.status !== 'active') {
+      return res.status(403).json({ success: false, message: 'Tài khoản không còn quyền truy cập.' });
+    }
+    req.member = member;
+    next();
+  });
 }
 
 function hasPermission(user, resource, action, entity) {
@@ -836,7 +868,41 @@ app.post('/api/catalog/:type', authorize('catalog', 'write'), (req, res) => {
 });
 
 app.get('/api/stories', (req, res) => {
-  const catalogStories = stories.map(story => ({
+  const query = String(req.query.q || req.query.search || '').trim().toLocaleLowerCase('vi-VN');
+  const genreFilter = String(req.query.genreId || req.query.genre || '').trim();
+  const statusFilter = String(req.query.status || '').trim();
+  const sort = String(req.query.sort || 'default');
+  if (query.length > 100) return res.status(400).json({ success: false, message: 'Từ khóa tìm kiếm tối đa 100 ký tự.' });
+  if (statusFilter && !['DANG_TIEN_HANH', 'HOAN_THANH', 'TAM_NGUNG'].includes(statusFilter)) {
+    return res.status(400).json({ success: false, message: 'Trạng thái truyện không hợp lệ.' });
+  }
+  if (!['default', 'newest', 'title', 'chapters'].includes(sort)) {
+    return res.status(400).json({ success: false, message: 'Kiểu sắp xếp không hợp lệ.' });
+  }
+
+  const filteredStories = stories.filter(story => {
+    if (!canViewStory(req, story)) return false;
+    if (query && !`${story.title} ${story.author} ${story.description}`.toLocaleLowerCase('vi-VN').includes(query)) return false;
+    if (statusFilter && story.status !== statusFilter) return false;
+    if (genreFilter) {
+      const genreId = Number(genreFilter);
+      if (Number.isInteger(genreId)) {
+        if (!story.genres.includes(genreId)) return false;
+      } else {
+        const genre = GENRES.find(item => item.name.toLocaleLowerCase('vi-VN') === genreFilter.toLocaleLowerCase('vi-VN'));
+        if (!genre || !story.genres.includes(genre.id)) return false;
+      }
+    }
+    return true;
+  });
+  if (sort === 'newest') filteredStories.sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
+  if (sort === 'title') filteredStories.sort((a, b) => a.title.localeCompare(b.title, 'vi'));
+  if (sort === 'chapters') filteredStories.sort((a, b) =>
+    chapters.filter(chapter => chapter.storyId === b.id).length -
+    chapters.filter(chapter => chapter.storyId === a.id).length
+  );
+
+  const catalogStories = filteredStories.map(story => ({
     id: story.id,
     title: story.title,
     ownerId: story.ownerId,
@@ -870,9 +936,11 @@ app.get('/api/members', authorize('members', 'read'), (req, res) => {
     .filter(member => status === 'all' || member.status === status)
     .filter(member => !query || [member.username, member.name, member.email]
       .some(value => value.toLocaleLowerCase().includes(query)))
-    .map(member => ({
-      ...member,
-      readingHistory: member.readingHistory.map(item => {
+    .map(member => {
+      const { passwordHash, ...safeMember } = member;
+      return {
+      ...safeMember,
+      readingHistory: (member.readingHistory || []).map(item => {
         const story = stories.find(entry => entry.id === item.storyId);
         const chapter = chapters.find(entry => entry.storyId === item.storyId && entry.chapterNumber === item.chapterNumber);
         return {
@@ -881,7 +949,8 @@ app.get('/api/members', authorize('members', 'read'), (req, res) => {
           chapterTitle: chapter ? chapter.title : `Chương ${item.chapterNumber}`
         };
       })
-    }));
+    };
+  });
 
   res.json({
     success: true,
@@ -913,8 +982,88 @@ app.patch('/api/members/:id/status', authorize('members', 'status', req =>
   });
 });
 
+app.get('/api/favorites', requireMember, (req, res) => {
+  res.json({ success: true, data: req.member.favorites || [] });
+});
+
+app.post('/api/favorites', requireMember, (req, res) => {
+  const storyId = Number(req.body.storyId);
+  if (!Number.isInteger(storyId) || !stories.some(story => story.id === storyId && !story.hidden)) {
+    return res.status(404).json({ success: false, message: 'Không tìm thấy truyện để thêm vào thư viện.' });
+  }
+  if (!Array.isArray(req.member.favorites)) req.member.favorites = [];
+  if (!req.member.favorites.includes(storyId)) req.member.favorites.push(storyId);
+  res.status(200).json({ success: true, message: 'Đã thêm truyện vào thư viện.', data: req.member.favorites });
+});
+
+app.delete('/api/favorites/:storyId', requireMember, (req, res) => {
+  const storyId = Number(req.params.storyId);
+  if (!Number.isInteger(storyId) || storyId <= 0) {
+    return res.status(400).json({ success: false, message: 'Mã truyện không hợp lệ.' });
+  }
+  req.member.favorites = (req.member.favorites || []).filter(id => id !== storyId);
+  res.status(204).end();
+});
+
+app.get('/api/history', requireMember, (req, res) => {
+  const data = (req.member.readingHistory || [])
+    .map(entry => {
+      const story = stories.find(item => item.id === entry.storyId);
+      if (!story) return null;
+      const chapter = entry.chapterId
+        ? chapters.find(item => item.id === entry.chapterId && item.storyId === story.id)
+        : chapters.find(item => item.storyId === story.id && item.chapterNumber === entry.chapterNumber);
+      return {
+        storyId: story.id,
+        storyTitle: story.title,
+        cover: story.cover || null,
+        chapterId: chapter ? chapter.id : null,
+        chapterNumber: chapter ? chapter.chapterNumber : entry.chapterNumber,
+        chapterTitle: chapter ? chapter.title : `Chương ${entry.chapterNumber}`,
+        lastReadAt: entry.lastReadAt
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => new Date(b.lastReadAt) - new Date(a.lastReadAt));
+  res.json({ success: true, data });
+});
+
+app.put('/api/history', requireMember, (req, res) => {
+  const storyId = Number(req.body.storyId);
+  const chapterId = Number(req.body.chapterId);
+  const story = stories.find(item => item.id === storyId && !item.hidden);
+  const chapter = chapters.find(item => item.id === chapterId && item.storyId === storyId);
+  if (!story || !chapter) {
+    return res.status(400).json({ success: false, message: 'Truyện hoặc chương không hợp lệ.' });
+  }
+  if (!Array.isArray(req.member.readingHistory)) req.member.readingHistory = [];
+  const entry = {
+    storyId,
+    chapterId,
+    chapterNumber: chapter.chapterNumber,
+    lastReadAt: new Date().toISOString()
+  };
+  const existingIndex = req.member.readingHistory.findIndex(item => item.storyId === storyId);
+  if (existingIndex === -1) req.member.readingHistory.push(entry);
+  else req.member.readingHistory[existingIndex] = entry;
+  res.json({ success: true, message: 'Đã cập nhật lịch sử đọc.', data: entry });
+});
+
+app.delete('/api/history/:storyId', requireMember, (req, res) => {
+  const storyId = Number(req.params.storyId);
+  if (!Number.isInteger(storyId) || storyId <= 0) {
+    return res.status(400).json({ success: false, message: 'Mã truyện không hợp lệ.' });
+  }
+  req.member.readingHistory = (req.member.readingHistory || []).filter(item => item.storyId !== storyId);
+  res.status(204).end();
+});
+
 app.get('/api/stories/:storyId/chapters', (req, res) => {
   const storyId = Number(req.params.storyId);
+  const story = stories.find(item => item.id === storyId);
+  if (!story || !canViewStory(req, story)) {
+    return res.status(404).json({ success: false, message: 'Không tìm thấy truyện.' });
+  }
   const storyChapters = chapters
     .filter(c => c.storyId === storyId)
     .sort((a, b) => a.chapterNumber - b.chapterNumber)
@@ -930,7 +1079,7 @@ app.get('/api/stories/:storyId/chapters', (req, res) => {
 app.get('/api/stories/:storyId', (req, res) => {
   const storyId = Number(req.params.storyId);
   const story = stories.find(item => item.id === storyId);
-  if (!story) return res.status(404).json({ message: 'Không tìm thấy truyện.' });
+  if (!story || !canViewStory(req, story)) return res.status(404).json({ message: 'Không tìm thấy truyện.' });
 
   res.json({
     id: story.id,
@@ -951,6 +1100,8 @@ app.get('/api/chapters/:chapterId', (req, res) => {
   const chapterId = Number(req.params.chapterId);
   const chapter = chapters.find(item => item.id === chapterId);
   if (!chapter) return res.status(404).json({ message: 'Không tìm thấy chương.' });
+  const story = stories.find(item => item.id === chapter.storyId);
+  if (!story || !canViewStory(req, story)) return res.status(404).json({ message: 'Không tìm thấy chương.' });
 
   res.json({
     id: chapter.id,
@@ -1428,6 +1579,7 @@ app.post('/api/auth/register', (req, res) => {
     coins: 0,
     status: 'active',
     role: 'member',
+    favorites: [],
     readingHistory: []
   };
   members.push(member);
@@ -1482,11 +1634,20 @@ app.patch('/api/auth/me', requireAuth, (req, res) => {
     member.passwordHash = hashPassword(password);
   }
   member.lastActiveAt = new Date().toISOString();
+  req.user.name = member.name;
   const { passwordHash, ...publicMember } = member;
   res.json({ success: true, message: 'Đã cập nhật hồ sơ.', data: publicMember });
 });
 
 app.get('/api/auth/me', requireAuth, (req, res) => {
+  if (req.user.role === 'member' && req.user.memberId) {
+    const member = members.find(item => item.id === req.user.memberId);
+    if (!member || member.status !== 'active') {
+      return res.status(401).json({ authenticated: false, message: 'Phiên đăng nhập không còn hợp lệ.' });
+    }
+    const { passwordHash, ...publicMember } = member;
+    return res.json({ authenticated: true, ...publicMember, role: 'member' });
+  }
   res.json({ authenticated: true, ...req.user });
 });
 
@@ -1721,6 +1882,10 @@ app.delete('/api/stories/:id', authorize('stories', 'delete', req =>
   for (const chapterId of removedChapterIds) {
     delete vipChapterPrices[chapterId];
   }
+  members.forEach(member => {
+    member.favorites = (member.favorites || []).filter(storyId => storyId !== id);
+    member.readingHistory = (member.readingHistory || []).filter(entry => entry.storyId !== id);
+  });
 
   res.json({ success: true, message: 'Đã xóa truyện và toàn bộ chương liên quan!' });
 });

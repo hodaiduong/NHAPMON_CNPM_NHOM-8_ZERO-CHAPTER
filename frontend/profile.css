@@ -1,0 +1,16 @@
+.profile-page { padding-block: 2rem 3rem; }
+.profile-heading h1 { margin: 0; font: 800 clamp(2rem, 5vw, 3.2rem) Georgia, serif; }
+.profile-heading .muted { margin-top: .5rem; }
+.profile-grid { display: grid; grid-template-columns: minmax(17rem, .8fr) minmax(0, 1.2fr); gap: 1rem; }
+.profile-grid > .detail-panel { margin-top: 0; }
+.profile-grid .section-heading { margin-top: 0; }
+.profile-grid .section-heading h2 { margin: 0; }
+.profile-list { display: grid; gap: .65rem; }
+.profile-row { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding: .8rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--field); }
+.profile-row a { color: var(--text); font-weight: 700; text-decoration: none; }
+.profile-row a:hover { color: var(--accent); }
+.profile-row small { display: block; margin-top: .25rem; color: var(--muted); }
+.profile-row button, .profile-logout { min-height: 2.3rem; padding: .45rem .7rem; border: 1px solid var(--field-border); background: transparent; color: var(--accent); font-size: .82rem; }
+.profile-logout { margin-top: 1rem; border-color: #9e4b59; color: #ffc0c9; }
+.profile-grid input { width: 100%; padding: .65rem .75rem; border: 1px solid var(--field-border); border-radius: .5rem; background: var(--field); color: var(--text); font: inherit; }
+@media (max-width: 48rem) { .profile-grid { grid-template-columns: 1fr; } }

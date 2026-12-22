@@ -439,3 +439,22 @@ button:disabled {
     flex: 1;
   }
 }
+
+[hidden] { display: none !important; }
+.chapter-picker { display: flex; align-items: center; gap: .55rem; color: var(--muted); font-size: .9rem; font-weight: 650; }
+.reader-message { margin-bottom: 1rem; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--card-bg); color: var(--ink); }
+.reader-message.error { border-color: #b91c1c; color: #b91c1c; }
+.reader-head-card { margin-top: 1rem; }
+.reader-head-card a { color: var(--genre); font-size: .88rem; font-weight: 650; text-decoration: none; }
+.pages-box { min-height: 12rem; }
+.page-panel-text { line-height: 1.9; }
+.reader-comments { margin-top: 1.5rem; padding: 1.2rem; }
+.reader-comments h2 { margin: 0 0 1rem; font-size: 1.25rem; }
+.reader-comment-form { display: grid; grid-template-columns: 1fr; gap: .6rem; padding: 0; border: 0; background: transparent; }
+.reader-comment-form label { color: var(--muted); font-size: .9rem; font-weight: 600; }
+.reader-comment-form textarea { width: 100%; padding: .7rem; border: 1px solid var(--border); border-radius: .6rem; font: inherit; resize: vertical; }
+.reader-comment-form button { justify-self: start; }
+.reader-comment-list { display: grid; gap: .7rem; margin-top: 1rem; }
+.reader-comment { padding: .8rem; border-radius: .6rem; background: var(--cream-bg); }
+.reader-comment p { margin: .25rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reader-comment small { color: var(--muted); }

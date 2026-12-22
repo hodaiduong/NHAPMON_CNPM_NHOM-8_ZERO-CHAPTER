@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng ký · ZeroChapter</title>
+  <link rel="stylesheet" href="auth.css">
+</head>
+<body>
+  <main class="auth-container">
+    <section class="auth-box">
+      <a class="auth-brand" href="index.html">ZeroChapter</a>
+      <p class="subtitle">Tạo tài khoản để lưu truyện và tiếp tục hành trình đọc.</p>
+      <form id="registerForm">
+        <label for="registerName">Tên hiển thị</label>
+        <input id="registerName" name="name" autocomplete="name" maxlength="100" required>
+        <label for="registerUsername">Tên đăng nhập</label>
+        <input id="registerUsername" name="username" autocomplete="username" minlength="3" maxlength="30" pattern="[a-zA-Z0-9_.-]+" required>
+        <label for="registerEmail">Email</label>
+        <input id="registerEmail" name="email" type="email" autocomplete="email" maxlength="254" required>
+        <label for="registerPassword">Mật khẩu</label>
+        <input id="registerPassword" name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+        <label for="registerConfirm">Nhập lại mật khẩu</label>
+        <input id="registerConfirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="6" maxlength="128" required>
+        <p id="authMessage" role="alert" aria-live="polite"></p>
+        <button id="registerSubmit" type="submit">Tạo tài khoản</button>
+      </form>
+      <p class="switch-page">Đã có tài khoản? <a href="login.html">Đăng nhập</a></p>
+      <a href="index.html" class="back-home">← Về thư viện</a>
+    </section>
+  </main>
+  <script src="api.js"></script>
+  <script src="auth.js"></script>
+</body>
+</html>

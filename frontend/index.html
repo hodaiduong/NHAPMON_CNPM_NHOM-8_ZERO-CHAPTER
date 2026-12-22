@@ -3,20 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Khám phá và đọc truyện trên ZeroChapter.">
   <title>ZeroChapter · Thư viện truyện</title>
   <link rel="stylesheet" href="style.css">
+  <script defer src="api.js"></script>
   <script defer src="script.js"></script>
 </head>
 <body>
   <header class="site-header">
     <nav class="shell nav" aria-label="Điều hướng chính">
       <a class="brand" href="index.html">
-        <!-- Thay dòng chữ Z bằng: <img class="brand-logo" src="assets/logo.png" alt=""> -->
         <span class="brand-mark" aria-hidden="true">Z</span>
         <span>ZeroChapter</span>
       </a>
+      <div class="main-links">
+        <a href="#library">Khám phá</a>
+        <a id="my-library-link" href="profile.html#favorites">Tủ sách</a>
+      </div>
       <div class="account">
-        <span class="account-status" id="account-status">Chưa đăng nhập</span>
+        <span class="account-status" id="account-status">Đang kiểm tra phiên...</span>
         <a class="account-link" id="account-link" href="login.html">
           <span class="account-avatar" id="account-avatar" aria-hidden="true" hidden></span>
           <span id="account-label">Đăng nhập</span>
@@ -24,60 +29,116 @@
       </div>
     </nav>
   </header>
+
   <main class="shell">
+    <div id="site-message" class="site-message" role="status" hidden></div>
     <section id="library" aria-labelledby="library-title">
       <div class="hero">
         <div>
-          <h1 id="library-title">Thư viện<br>ZeroChapter</h1>
-          <p>Tìm truyện theo tên, tác giả hoặc thể loại.</p>
-          <a class="action" href="#filters">Khám phá kho truyện <span aria-hidden="true">↓</span></a>
+          <p class="eyebrow">Mỗi câu chuyện bắt đầu từ một chương</p>
+          <h1 id="library-title">Mở trang mới,<br>khám phá thế giới mới.</h1>
+          <p>Tìm kiếm truyện yêu thích, lưu vào tủ sách và tiếp tục đọc ở bất cứ đâu.</p>
+          <a class="action" href="#filters">Khám phá thư viện <span aria-hidden="true">↓</span></a>
         </div>
         <div class="hero-art" aria-hidden="true"><span></span><span>Z</span><span></span></div>
       </div>
-      <h2 class="section-title">Kho truyện</h2>
-      <form id="filters" role="search">
-        <label>Tên truyện hoặc tác giả
-          <input type="search" id="query" placeholder="Nhập từ khóa">
+
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Thư viện ZeroChapter</p>
+          <h2 class="section-title">Kho truyện</h2>
+        </div>
+        <a class="text-link" href="profile.html">Xem lịch sử đọc →</a>
+      </div>
+
+      <form id="filters" class="filter-form" role="search">
+        <label>Tên truyện, tác giả
+          <input type="search" id="query" placeholder="Ví dụ: Phàm Nhân Tu Tiên" maxlength="100">
         </label>
         <label>Thể loại
           <select id="genre"><option value="">Tất cả thể loại</option></select>
         </label>
-        <button type="submit">Tìm kiếm</button>
+        <label>Trạng thái
+          <select id="status">
+            <option value="">Tất cả trạng thái</option>
+            <option value="DANG_TIEN_HANH">Đang tiến hành</option>
+            <option value="HOAN_THANH">Hoàn thành</option>
+            <option value="TAM_NGUNG">Tạm ngừng</option>
+          </select>
+        </label>
+        <label>Sắp xếp
+          <select id="sort">
+            <option value="default">Mặc định</option>
+            <option value="newest">Cập nhật mới</option>
+            <option value="title">Tên truyện A-Z</option>
+            <option value="chapters">Nhiều chương</option>
+          </select>
+        </label>
+        <button type="submit">Tìm truyện</button>
       </form>
       <p id="result-count" role="status"></p>
-      <ul id="books" class="books"></ul>
+      <ul id="books" class="books" aria-live="polite"></ul>
     </section>
-    <section id="detail" hidden aria-labelledby="detail-title">
-      <a href="index.html">← Về thư viện</a>
-      <h1 id="detail-title"></h1>
-      <p id="detail-meta"></p>
-    </section>
-    <template id="book-template">
-      <li><a class="book">
-        <div class="cover" aria-hidden="true"></div>
-        <div class="book-info">
-          <h2></h2>
-          <p class="author"></p>
-          <p class="genre"></p>
+
+    <section id="detail" class="detail-section" hidden aria-labelledby="detail-title">
+      <button type="button" class="back-button" id="back-to-library">← Về thư viện</button>
+      <div class="detail-card">
+        <div class="detail-cover" id="detail-cover" aria-hidden="true"></div>
+        <div class="detail-copy">
+          <p class="eyebrow" id="detail-status"></p>
+          <h1 id="detail-title"></h1>
+          <p class="detail-meta" id="detail-meta"></p>
+          <p id="detail-description" class="detail-description"></p>
+          <div class="detail-actions">
+            <a class="action" id="read-first" href="#">Đọc chương đầu</a>
+            <a class="action action-secondary" id="read-latest" href="#">Đọc chương mới nhất</a>
+            <button type="button" id="favorite-button" class="action action-secondary">♡ Lưu vào tủ sách</button>
+          </div>
         </div>
-      </a></li>
-    </template>
+      </div>
+
+      <section class="detail-panel" aria-labelledby="chapters-title">
+        <div class="section-heading">
+          <div><p class="eyebrow">Bắt đầu hành trình</p><h2 id="chapters-title">Danh sách chương</h2></div>
+          <span id="chapter-count" class="muted"></span>
+        </div>
+        <ol id="chapter-list" class="chapter-list"></ol>
+      </section>
+
+      <div class="interaction-grid">
+        <section class="detail-panel">
+          <h2>Bình luận</h2>
+          <form id="comment-form" class="stack-form">
+            <label for="comment-content">Chia sẻ cảm nhận</label>
+            <textarea id="comment-content" rows="3" maxlength="2000" required placeholder="Viết bình luận (tối đa 2000 ký tự)"></textarea>
+            <button type="submit">Gửi bình luận</button>
+          </form>
+          <div id="comment-list" class="comment-list" aria-live="polite"></div>
+        </section>
+        <section class="detail-panel">
+          <h2>Báo lỗi nội dung</h2>
+          <form id="report-form" class="stack-form">
+            <label for="report-type">Loại lỗi</label>
+            <select id="report-type">
+              <option value="image_error">Ảnh không hiển thị</option>
+              <option value="lost_chapter">Mất chương</option>
+              <option value="wrong_order">Sai thứ tự chương</option>
+              <option value="typo">Lỗi chính tả</option>
+              <option value="other">Khác</option>
+            </select>
+            <label for="report-chapter">Chương liên quan</label>
+            <select id="report-chapter"><option value="">Không chọn chương</option></select>
+            <label for="report-detail">Mô tả chi tiết</label>
+            <textarea id="report-detail" rows="3" maxlength="2000" required placeholder="Mô tả lỗi để chúng tôi kiểm tra"></textarea>
+            <button type="submit">Gửi báo lỗi</button>
+          </form>
+        </section>
+      </div>
+    </section>
   </main>
-  <script>
-    // TV3 gọi hàm này sau khi đã xác nhận phiên trên trang chủ.
-    // Truyền null khi chưa có phiên hoặc sau khi đăng xuất.
-    function renderHomeAccount(account) {
-      const name = typeof account?.displayName === "string" ? account.displayName.trim() : "";
-      const link = document.querySelector("#account-link");
-      const label = document.querySelector("#account-label");
-      const status = document.querySelector("#account-status");
-      const avatar = document.querySelector("#account-avatar");
-      link.href = name ? "profile.html" : "login.html";
-      label.textContent = name || "Đăng nhập";
-      status.textContent = name ? "Đã đăng nhập" : "Chưa đăng nhập";
-      avatar.hidden = !name;
-      avatar.textContent = Array.from(name)[0]?.toLocaleUpperCase("vi") || "";
-    }
-  </script>
+  <footer class="site-footer shell">
+    <span>© <span id="footer-year"></span> ZeroChapter</span>
+    <a href="/admin.html">Quản trị</a>
+  </footer>
 </body>
 </html>

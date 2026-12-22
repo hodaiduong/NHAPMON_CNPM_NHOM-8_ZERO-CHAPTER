@@ -57,13 +57,23 @@ const result = await response.json();
 | GET | `/api/public/config` | Banner, quảng cáo, SEO và cấu hình công khai |
 | GET | `/api/comments` | Danh sách bình luận |
 
+`GET /api/stories` hỗ trợ các query `q`, `genre`, `status` và `sort` để tìm kiếm, lọc và sắp xếp danh sách.
+
 ## API thành viên
 
 | Phương thức | Endpoint | Mô tả |
 |---|---|---|
+| GET | `/api/favorites` | Lấy danh sách ID truyện yêu thích |
+| POST | `/api/favorites` | Thêm truyện yêu thích (`{ "storyId": 1 }`) |
+| DELETE | `/api/favorites/:storyId` | Xóa truyện yêu thích |
+| GET | `/api/history` | Xem lịch sử đọc |
+| PUT | `/api/history` | Cập nhật chương đọc gần nhất (`{ "storyId": 1, "chapterId": 101 }`) |
+| DELETE | `/api/history/:storyId` | Xóa lịch sử đọc của truyện |
 | POST | `/api/comments` | Gửi bình luận |
 | POST | `/api/reports` | Gửi báo lỗi |
 | GET | `/api/notifications/me` | Xem thông báo của tài khoản |
+
+Các endpoint thành viên yêu cầu đăng nhập và dùng cookie phiên.
 
 ## API quản trị
 

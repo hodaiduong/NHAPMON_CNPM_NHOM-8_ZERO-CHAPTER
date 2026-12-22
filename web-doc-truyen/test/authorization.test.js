@@ -16,8 +16,8 @@ after(async () => {
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
 });
 
-async function request(path, { identity, method = 'GET', body } = {}) {
-  let cookie;
+async function request(path, { identity, cookie: sessionCookie, method = 'GET', body } = {}) {
+  let cookie = sessionCookie;
   if (identity) {
     const login = await fetch(`${baseUrl}/api/auth/demo-login`, {
       method: 'POST',
@@ -35,7 +35,11 @@ async function request(path, { identity, method = 'GET', body } = {}) {
     },
     body: body ? JSON.stringify(body) : undefined
   });
-  return { status: response.status, data: await response.json() };
+  return {
+    status: response.status,
+    data: response.status === 204 ? null : await response.json(),
+    cookie: response.headers.get('set-cookie')?.split(';')[0] || cookie
+  };
 }
 
 test('role permissions protect stories, chapters, comments, members, and role assignment', async () => {
@@ -249,6 +253,27 @@ test('role permissions protect stories, chapters, comments, members, and role as
   });
   assert.equal(registered.status, 201);
   assert.equal(registered.data.authenticated, true);
+  const memberCookie = registered.cookie;
+  assert.equal((await request('/api/favorites', { cookie: memberCookie })).data.data.length, 0);
+  assert.equal((await request('/api/favorites', {
+    cookie: memberCookie,
+    method: 'POST',
+    body: { storyId: 1 }
+  })).status, 200);
+  assert.deepEqual((await request('/api/favorites', { cookie: memberCookie })).data.data, [1]);
+  assert.equal((await request('/api/history', {
+    cookie: memberCookie,
+    method: 'PUT',
+    body: { storyId: 1, chapterId: 101 }
+  })).status, 200);
+  const history = await request('/api/history', { cookie: memberCookie });
+  assert.equal(history.data.data[0].storyTitle, 'Updated by owner');
+  assert.equal(history.data.data[0].chapterId, 101);
+  assert.equal((await request('/api/history', {
+    cookie: memberCookie,
+    method: 'PUT',
+    body: { storyId: 1, chapterId: 999999 }
+  })).status, 400);
 
   const roleChange = await request('/api/auth/demo-identities/author/role', {
     identity: 'superadmin',

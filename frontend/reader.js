@@ -1,381 +1,252 @@
-const STANDALONE_TEST_COMICS = [
-  {
-    id: "test-001",
-    code: "TEST01",
-    title: "Hành trình qua khu rừng rêu",
-    author: "Nhóm 8 — ZeroChapter",
-    genre: "Phiêu lưu",
-    status: "Đang tiến hành",
-    cover: "",
-    description:
-      "Bộ dữ liệu test độc lập dùng để kiểm tra giao diện đọc truyện, chuyển chương trước/sau, danh sách chương và trạng thái lỗi.",
-    chapters: [
-      {
-        id: "ch-1",
-        title: "Chương 1: Ngưỡng cửa khu rừng",
-        pages: [
-          "Ánh nắng buổi sớm xuyên qua tán rêu xanh, mở ra con đường mòn dẫn vào khu rừng cổ."
-        ]
-      },
-      {
-        id: "ch-2",
-        title: "Chương 2: Dòng suối dưới vòm lá",
-        pages: [
-          "Tiếng suối chảy róc rách giúp dẫn đường khi sương mù phủ kín lối đi trong rừng.",
-          "Bên bờ suối là tấm bia đá khắc ký hiệu dẫn lên đỉnh đồi phía bắc."
-        ]
-      },
-      {
-        id: "ch-3",
-        title: "Chương 3: Ngọn tháp trên đồi cao",
-        pages: [
-          "Sau chặng leo dốc dài, ngọn tháp cổ hiện ra trọn vẹn giữa nền trời quang đãng."
-        ]
-      }
-    ]
-  },
-  {
-    id: "test-002",
-    code: "TEST02",
-    title: "Biên niên ký ánh sáng xanh",
-    author: "Nhóm 8 — ZeroChapter",
-    genre: "Giả tưởng",
-    status: "Đang tiến hành",
-    cover: "",
-    description:
-      "Truyện test thứ hai để kiểm tra chuyển đổi qua lại giữa các truyện trên thanh chọn truyện.",
-    chapters: [
-      {
-        id: "ch-201",
-        title: "Chương 1: Đêm ở hải đăng cũ",
-        pages: [
-          "Ngọn đèn hải đăng phát ra ánh sáng xanh lam dịu nhẹ dù toàn bộ lưới điện đã ngắt."
-        ]
-      },
-      {
-        id: "ch-202",
-        title: "Chương 2: Dấu vết bên ghềnh đá",
-        pages: [
-          "Những mảnh tinh thể nhỏ lấp lánh dọc bờ đá tạo thành lối dẫn ra bãi cát."
-        ]
-      }
-    ]
-  }
-];
+(() => {
+  const params = new URLSearchParams(location.search);
+  const storyId = Number(params.get('story') || params.get('comic'));
+  const requestedChapter = params.get('chapter');
+  const content = document.querySelector('#readerContent');
+  const errorSection = document.querySelector('#readerError');
+  const message = document.querySelector('#readerMessage');
+  const chapterSelect = document.querySelector('#chapterSelect');
+  const chapterBody = document.querySelector('#chapterBody');
+  let story;
+  let chapters = [];
+  let chapterIndex = 0;
+  let currentUser = null;
+  let messageTimer;
 
-function cloneSample() {
-  return JSON.parse(JSON.stringify(STANDALONE_TEST_COMICS));
-}
-
-function normalizeComicsArray(data) {
-  if (!data) return [];
-  if (Array.isArray(data)) return data;
-  if (Array.isArray(data.comics)) return data.comics;
-  if (data.comic && typeof data.comic === "object") return [data.comic];
-  return [];
-}
-
-const params = new URLSearchParams(window.location.search);
-let comics = cloneSample();
-let currentComicId = params.get("comic") || comics[0].id;
-let currentChapterIndex = 0;
-
-const comicSelectEl = document.getElementById("comicSelect");
-const backDetailBtnEl = document.getElementById("backDetailBtn");
-const backReaderBtnEl = document.getElementById("backReaderBtn");
-const toggleImportBtnEl = document.getElementById("toggleImportBtn");
-
-const importDataCardEl = document.getElementById("importDataCard");
-const jsonFileInputEl = document.getElementById("jsonFileInput");
-const resetSampleBtnEl = document.getElementById("resetSampleBtn");
-const jsonTextInputEl = document.getElementById("jsonTextInput");
-const applyJsonBtnEl = document.getElementById("applyJsonBtn");
-const closeImportBtnEl = document.getElementById("closeImportBtn");
-const importErrorMsgEl = document.getElementById("importErrorMsg");
-
-const errorCardEl = document.getElementById("errorCard");
-const errorTitleEl = document.getElementById("errorTitle");
-const errorDescEl = document.getElementById("errorDesc");
-const recoverBtnEl = document.getElementById("recoverBtn");
-
-const readerViewEl = document.getElementById("readerView");
-const readerComicSubEl = document.getElementById("readerComicSub");
-const readerChapterHeadingEl = document.getElementById("readerChapterHeading");
-const chapterSelectEl = document.getElementById("chapterSelect");
-const chapterPagesBoxEl = document.getElementById("chapterPagesBox");
-
-const prevChapterTopEl = document.getElementById("prevChapterTop");
-const nextChapterTopEl = document.getElementById("nextChapterTop");
-const prevChapterBottomEl = document.getElementById("prevChapterBottom");
-const nextChapterBottomEl = document.getElementById("nextChapterBottom");
-const chapterIndicatorTopEl = document.getElementById("chapterIndicatorTop");
-const chapterIndicatorBottomEl = document.getElementById("chapterIndicatorBottom");
-
-const detailViewEl = document.getElementById("detailView");
-const coverBoxEl = document.getElementById("coverBox");
-const comicTitleEl = document.getElementById("comicTitle");
-const comicAuthorEl = document.getElementById("comicAuthor");
-const comicGenreEl = document.getElementById("comicGenre");
-const comicStatusEl = document.getElementById("comicStatus");
-const comicDescEl = document.getElementById("comicDesc");
-const readFirstBtnEl = document.getElementById("readFirstBtn");
-const readLatestBtnEl = document.getElementById("readLatestBtn");
-const chapterCountLabelEl = document.getElementById("chapterCountLabel");
-const chapterListEl = document.getElementById("chapterList");
-
-function renderComicOptions() {
-  comicSelectEl.innerHTML = "";
-  comics.forEach((comic, idx) => {
-    const id = comic.id || `test-${idx + 1}`;
-    comic.id = id;
-    const opt = document.createElement("option");
-    opt.value = id;
-    opt.textContent = `${comic.code || id.toUpperCase()} — ${comic.title || "Truyện test"}`;
-    if (id === currentComicId) opt.selected = true;
-    comicSelectEl.appendChild(opt);
-  });
-}
-
-function showError(title, desc) {
-  readerViewEl.classList.add("hidden");
-  detailViewEl.classList.add("hidden");
-  backDetailBtnEl.classList.add("hidden");
-  backReaderBtnEl.classList.add("hidden");
-  errorTitleEl.textContent = title;
-  errorDescEl.textContent = desc;
-  errorCardEl.classList.remove("hidden");
-}
-
-function showReader(comicId, chapterIdx) {
-  const comic = comics.find((item) => item.id === comicId);
-  if (!comic) {
-    showError("Không tìm thấy truyện", `Truyện với mã "${comicId}" không tồn tại.`);
-    return;
+  function showMessage(text, isError = false) {
+    message.textContent = text;
+    message.classList.toggle('error', isError);
+    message.hidden = !text;
+    clearTimeout(messageTimer);
+    if (text) messageTimer = setTimeout(() => { message.hidden = true; }, 5000);
   }
 
-  const chapters = Array.isArray(comic.chapters) ? comic.chapters : [];
-  const chapter = chapters[chapterIdx];
-  if (!chapter) {
-    showError(
-      "Không tìm thấy chương",
-      `Chương ở chỉ mục ${chapterIdx} của "${comic.title}" không tồn tại.`
-    );
-    return;
+  function showError(title, detail) {
+    content.hidden = true;
+    document.querySelector('#errorTitle').textContent = title;
+    document.querySelector('#errorDescription').textContent = detail;
+    errorSection.hidden = false;
   }
 
-  currentComicId = comic.id;
-  currentChapterIndex = chapterIdx;
-  renderComicOptions();
+  function safeImageUrl(value) {
+    try {
+      const url = new URL(value, location.origin);
+      return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+    } catch { return ''; }
+  }
 
-  errorCardEl.classList.add("hidden");
-  detailViewEl.classList.add("hidden");
-  backReaderBtnEl.classList.add("hidden");
-  backDetailBtnEl.classList.remove("hidden");
-  readerViewEl.classList.remove("hidden");
+  function renderBody(detail) {
+    chapterBody.replaceChildren();
+    const pages = Array.isArray(detail.pages) ? detail.pages : [];
+    if (pages.length) {
+      pages.forEach((value, index) => {
+        const panel = document.createElement('section');
+        panel.className = 'page-panel';
+        const label = document.createElement('div');
+        label.className = 'page-panel-label';
+        label.textContent = `Trang ${index + 1}`;
+        panel.append(label);
+        const imageUrl = safeImageUrl(value);
+        if (imageUrl) {
+          const image = document.createElement('img');
+          image.className = 'page-panel-img';
+          image.src = imageUrl;
+          image.alt = `${detail.title} · Trang ${index + 1}`;
+          image.loading = 'lazy';
+          image.onerror = () => {
+            image.remove();
+            const error = document.createElement('p');
+            error.className = 'page-panel-text';
+            error.textContent = 'Ảnh chương này hiện không tải được.';
+            panel.append(error);
+          };
+          panel.append(image);
+        } else {
+          const text = document.createElement('p');
+          text.className = 'page-panel-text';
+          text.textContent = String(value);
+          panel.append(text);
+        }
+        chapterBody.append(panel);
+      });
+      return;
+    }
 
-  readerComicSubEl.textContent = comic.title || "";
-  readerChapterHeadingEl.textContent = chapter.title || `Chương ${chapterIdx + 1}`;
-
-  chapterSelectEl.innerHTML = "";
-  chapters.forEach((ch, idx) => {
-    const opt = document.createElement("option");
-    opt.value = String(idx);
-    opt.textContent = ch.title || `Chương ${idx + 1}`;
-    if (idx === chapterIdx) opt.selected = true;
-    chapterSelectEl.appendChild(opt);
-  });
-
-  const isFirst = chapterIdx === 0;
-  const isLast = chapterIdx === chapters.length - 1;
-
-  prevChapterTopEl.disabled = isFirst;
-  prevChapterBottomEl.disabled = isFirst;
-  nextChapterTopEl.disabled = isLast;
-  nextChapterBottomEl.disabled = isLast;
-
-  const indicatorText = `Chương ${chapterIdx + 1} / ${chapters.length}`;
-  chapterIndicatorTopEl.textContent = indicatorText;
-  chapterIndicatorBottomEl.textContent = indicatorText;
-
-  chapterPagesBoxEl.innerHTML = "";
-  const pages = Array.isArray(chapter.pages) ? chapter.pages : [];
-  if (pages.length === 0) {
-    chapterPagesBoxEl.innerHTML = `<p class="muted-text">Chương này chưa có nội dung trang.</p>`;
-  } else {
-    pages.forEach((pageItem, pIdx) => {
-      const panel = document.createElement("div");
-      panel.className = "page-panel";
-
-      const label = document.createElement("div");
-      label.className = "page-panel-label";
-      label.textContent = `Trang ${pIdx + 1}`;
-      panel.appendChild(label);
-
-      if (
-        typeof pageItem === "string" &&
-        (pageItem.startsWith("data:image") || pageItem.startsWith("http"))
-      ) {
-        const img = document.createElement("img");
-        img.className = "page-panel-img";
-        img.src = pageItem;
-        img.alt = `${chapter.title || "Chương"} - Trang ${pIdx + 1}`;
-        panel.appendChild(img);
-      } else {
-        const p = document.createElement("p");
-        p.className = "page-panel-text";
-        p.textContent = String(pageItem);
-        panel.appendChild(p);
-      }
-
-      chapterPagesBoxEl.appendChild(panel);
+    const paragraphs = String(detail.text || '').split(/\n{2,}/).filter(Boolean);
+    if (!paragraphs.length) {
+      const empty = document.createElement('p');
+      empty.className = 'muted-text';
+      empty.textContent = 'Chương này chưa có nội dung.';
+      chapterBody.append(empty);
+      return;
+    }
+    paragraphs.forEach(paragraph => {
+      const panel = document.createElement('section');
+      panel.className = 'page-panel';
+      const text = document.createElement('p');
+      text.className = 'page-panel-text';
+      text.textContent = paragraph;
+      panel.append(text);
+      chapterBody.append(panel);
     });
   }
 
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-function showDetail(comicId) {
-  const comic = comics.find((item) => item.id === comicId) || comics[0];
-  currentComicId = comic.id;
-  renderComicOptions();
-
-  errorCardEl.classList.add("hidden");
-  readerViewEl.classList.add("hidden");
-  backDetailBtnEl.classList.add("hidden");
-  backReaderBtnEl.classList.remove("hidden");
-  detailViewEl.classList.remove("hidden");
-
-  coverBoxEl.innerHTML = comic.cover
-    ? `<img src="${comic.cover}" alt="${comic.title || ""}" />`
-    : `<span>${comic.code || "TEST"}</span>`;
-
-  comicTitleEl.textContent = comic.title || "Chưa có tiêu đề";
-  comicAuthorEl.textContent = comic.author || "—";
-  comicGenreEl.textContent = comic.genre || "—";
-  comicStatusEl.textContent = comic.status || "—";
-  comicDescEl.textContent = comic.description || "Chưa có phần giới thiệu.";
-
-  const chapters = Array.isArray(comic.chapters) ? comic.chapters : [];
-  chapterCountLabelEl.textContent = `${chapters.length} chương`;
-  readFirstBtnEl.disabled = chapters.length === 0;
-  readLatestBtnEl.disabled = chapters.length === 0;
-
-  chapterListEl.innerHTML = "";
-  if (chapters.length === 0) {
-    chapterListEl.innerHTML = `<li class="muted-text">Truyện hiện chưa có chương nào.</li>`;
-    return;
+  function updateNavigation() {
+    const first = chapterIndex <= 0;
+    const last = chapterIndex >= chapters.length - 1;
+    ['#previousChapter', '#previousChapterBottom'].forEach(selector => {
+      document.querySelector(selector).disabled = first;
+    });
+    ['#nextChapter', '#nextChapterBottom'].forEach(selector => {
+      document.querySelector(selector).disabled = last;
+    });
+    const label = `Chương ${chapterIndex + 1} / ${chapters.length}`;
+    document.querySelector('#chapterIndicator').textContent = label;
+    document.querySelector('#bottomIndicator').textContent = label;
+    document.querySelector('#chapterProgress').textContent = `${story.totalChapters || chapters.length} chương`;
+    chapterSelect.value = String(chapterIndex);
   }
 
-  chapters.forEach((chapter, idx) => {
-    const li = document.createElement("li");
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "chapter-item-btn";
-    btn.innerHTML = `
-      <span class="chapter-item-title">${chapter.title || `Chương ${idx + 1}`}</span>
-      <span class="chapter-item-meta">${(chapter.pages || []).length} trang →</span>
-    `;
-    btn.addEventListener("click", () => showReader(comic.id, idx));
-    li.appendChild(btn);
-    chapterListEl.appendChild(li);
-  });
-}
+  async function loadComments(chapterId) {
+    const list = document.querySelector('#readerComments');
+    list.replaceChildren();
+    try {
+      const comments = await ZeroApi.request(`/comments?storyId=${story.id}`);
+      const matching = comments.filter(item => item.chapterId === chapterId);
+      if (!matching.length) {
+        const empty = document.createElement('p');
+        empty.className = 'muted-text';
+        empty.textContent = 'Chưa có bình luận nào cho chương này.';
+        list.append(empty);
+        return;
+      }
+      matching.forEach(comment => {
+        const article = document.createElement('article');
+        article.className = 'reader-comment';
+        const author = document.createElement('strong');
+        author.textContent = comment.authorName;
+        const text = document.createElement('p');
+        text.textContent = comment.content;
+        const date = document.createElement('small');
+        date.textContent = comment.createdAt ? new Date(comment.createdAt).toLocaleString('vi-VN') : '';
+        article.append(author, text, date);
+        list.append(article);
+      });
+    } catch (error) { showMessage(error.message, true); }
+  }
 
-function goStep(delta) {
-  showReader(currentComicId, currentChapterIndex + delta);
-}
-
-function applyRawJson(rawText) {
-  try {
-    const parsed = JSON.parse(rawText);
-    const list = normalizeComicsArray(parsed);
-    if (list.length === 0) {
-      importErrorMsgEl.textContent = "JSON không chứa danh sách truyện hợp lệ.";
+  async function showChapter(index, updateUrl = true) {
+    if (!Number.isInteger(index) || index < 0 || index >= chapters.length) {
+      showError('Không tìm thấy chương', 'Chương này không tồn tại hoặc chưa được đăng.');
       return;
     }
-    comics = list;
-    currentComicId = comics[0].id || "test-1";
-    importErrorMsgEl.textContent = "";
-    importDataCardEl.classList.add("hidden");
-    showReader(currentComicId, 0);
-  } catch {
-    importErrorMsgEl.textContent = "Định dạng JSON không hợp lệ, hãy kiểm tra lại.";
+    chapterIndex = index;
+    const chapter = chapters[index];
+    try {
+      const detail = await ZeroApi.request(`/chapters/${chapter.id}`);
+      document.title = `${detail.title} · ${story.title} · ZeroChapter`;
+      document.querySelector('#storyLink').textContent = story.title;
+      document.querySelector('#storyLink').href = `index.html?truyen=${story.id}`;
+      document.querySelector('#backDetailLink').href = `index.html?truyen=${story.id}`;
+      document.querySelector('#chapterHeading').textContent = detail.title;
+      renderBody(detail);
+      updateNavigation();
+      errorSection.hidden = true;
+      content.hidden = false;
+      if (updateUrl) {
+        const nextParams = new URLSearchParams(location.search);
+        nextParams.set('story', story.id);
+        nextParams.set('chapter', chapter.id);
+        history.pushState({ storyId: story.id, chapterId: chapter.id }, '', `?${nextParams}`);
+      }
+      if (currentUser?.role === 'member') {
+        try {
+          await ZeroApi.request('/history', {
+            method: 'PUT',
+            body: { storyId: story.id, chapterId: chapter.id }
+          });
+        } catch (error) {
+          if (error.status !== 401 && error.status !== 403) showMessage(error.message, true);
+        }
+      }
+      await loadComments(chapter.id);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (error) {
+      showError('Không thể tải chương', error.message);
+    }
   }
-}
 
-backDetailBtnEl.addEventListener("click", () => showDetail(currentComicId));
-backReaderBtnEl.addEventListener("click", () =>
-  showReader(currentComicId, currentChapterIndex ?? 0)
-);
+  document.querySelector('#previousChapter').addEventListener('click', () => showChapter(chapterIndex - 1));
+  document.querySelector('#previousChapterBottom').addEventListener('click', () => showChapter(chapterIndex - 1));
+  document.querySelector('#nextChapter').addEventListener('click', () => showChapter(chapterIndex + 1));
+  document.querySelector('#nextChapterBottom').addEventListener('click', () => showChapter(chapterIndex + 1));
+  chapterSelect.addEventListener('change', () => showChapter(Number(chapterSelect.value)));
 
-toggleImportBtnEl.addEventListener("click", () => {
-  importDataCardEl.classList.toggle("hidden");
-});
+  document.querySelector('#readerCommentForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!currentUser) {
+      location.assign(`login.html?return=${encodeURIComponent(location.href)}`);
+      return;
+    }
+    try {
+      await ZeroApi.request('/comments', {
+        method: 'POST',
+        body: {
+          storyId: story.id,
+          chapterId: chapters[chapterIndex].id,
+          content: document.querySelector('#readerCommentInput').value.trim()
+        }
+      });
+      event.target.reset();
+      await loadComments(chapters[chapterIndex].id);
+      showMessage('Đã gửi bình luận.');
+    } catch (error) { showMessage(error.message, true); }
+  });
 
-closeImportBtnEl.addEventListener("click", () => {
-  importDataCardEl.classList.add("hidden");
-});
+  window.addEventListener('popstate', () => {
+    const chapterId = Number(new URLSearchParams(location.search).get('chapter'));
+    const index = chapters.findIndex(item => item.id === chapterId);
+    if (index >= 0) showChapter(index, false);
+  });
 
-resetSampleBtnEl.addEventListener("click", () => {
-  comics = cloneSample();
-  currentComicId = comics[0].id;
-  jsonTextInputEl.value = "";
-  importErrorMsgEl.textContent = "";
-  importDataCardEl.classList.add("hidden");
-  showReader(currentComicId, 0);
-});
-
-applyJsonBtnEl.addEventListener("click", () => applyRawJson(jsonTextInputEl.value.trim()));
-
-jsonFileInputEl.addEventListener("change", (event) => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    const content = String(reader.result || "");
-    jsonTextInputEl.value = content;
-    applyRawJson(content);
-  };
-  reader.readAsText(file, "utf-8");
-});
-
-comicSelectEl.addEventListener("change", () => showReader(comicSelectEl.value, 0));
-chapterSelectEl.addEventListener("change", () =>
-  showReader(currentComicId, Number(chapterSelectEl.value))
-);
-
-recoverBtnEl.addEventListener("click", () => {
-  currentComicId = comics[0].id;
-  showReader(currentComicId, 0);
-});
-
-readFirstBtnEl.addEventListener("click", () => showReader(currentComicId, 0));
-readLatestBtnEl.addEventListener("click", () => {
-  const comic = comics.find((item) => item.id === currentComicId);
-  if (comic && Array.isArray(comic.chapters) && comic.chapters.length > 0) {
-    showReader(currentComicId, comic.chapters.length - 1);
+  async function init() {
+    if (!Number.isInteger(storyId) || storyId <= 0) {
+      showError('Thiếu mã truyện', 'Hãy mở chương từ trang chi tiết truyện.');
+      return;
+    }
+    try {
+      currentUser = await ZeroApi.currentUser();
+      const profileLink = document.querySelector('#profileLink');
+      if (currentUser) {
+        profileLink.href = 'profile.html';
+        profileLink.textContent = 'Tài khoản';
+      }
+      story = await ZeroApi.request(`/stories/${storyId}`);
+      chapters = await ZeroApi.request(`/stories/${storyId}/chapters`);
+      if (!chapters.length) {
+        showError('Chưa có chương', 'Truyện này hiện chưa có chương để đọc.');
+        return;
+      }
+      chapterSelect.replaceChildren();
+      chapters.forEach((chapter, index) => {
+        chapterSelect.add(new Option(`Chương ${chapter.number}: ${chapter.title}`, index));
+      });
+      let startIndex = requestedChapter
+        ? chapters.findIndex(chapter => chapter.id === Number(requestedChapter))
+        : 0;
+      if (startIndex < 0 && /^\d+$/.test(requestedChapter || '')) {
+        const legacyIndex = Number(requestedChapter);
+        if (legacyIndex >= 0 && legacyIndex < chapters.length) startIndex = legacyIndex;
+      }
+      if (startIndex < 0) {
+        showError('Không tìm thấy chương', 'Mã chương trong đường dẫn không tồn tại.');
+        return;
+      }
+      await showChapter(startIndex, false);
+    } catch (error) {
+      showError('Không thể kết nối', error.message);
+    }
   }
-});
 
-prevChapterTopEl.addEventListener("click", () => goStep(-1));
-prevChapterBottomEl.addEventListener("click", () => goStep(-1));
-nextChapterTopEl.addEventListener("click", () => goStep(1));
-nextChapterBottomEl.addEventListener("click", () => goStep(1));
-
-const paramComic = params.get("comic");
-const paramChapter = params.get("chapter");
-
-if (paramComic && !comics.some((item) => item.id === paramComic)) {
-  renderComicOptions();
-  showError("Không tìm thấy truyện", `Truyện với mã "${paramComic}" không tồn tại.`);
-} else if (paramChapter !== null) {
-  const idx = Number(paramChapter);
-  if (Number.isInteger(idx) && idx >= 0) {
-    showReader(currentComicId, idx);
-  } else {
-    renderComicOptions();
-    showError("Không tìm thấy chương", `Tham số chương "${paramChapter}" không hợp lệ.`);
-  }
-} else {
-  showReader(currentComicId, 0);
-}
+  init();
+})();

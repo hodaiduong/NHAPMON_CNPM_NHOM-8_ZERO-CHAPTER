@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tài khoản · ZeroChapter</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="profile.css">
+  <script defer src="api.js"></script>
+  <script defer src="profile.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="shell nav">
+      <a class="brand" href="index.html"><span class="brand-mark">Z</span><span>ZeroChapter</span></a>
+      <div class="account">
+        <span class="account-status" id="account-status">Tài khoản</span>
+        <a class="account-link" id="account-link" href="profile.html"><span class="account-avatar" id="account-avatar" hidden></span><span id="account-label">Hồ sơ</span></a>
+      </div>
+    </nav>
+  </header>
+  <main class="shell profile-page">
+    <div id="profile-message" class="site-message" role="status" hidden></div>
+    <section class="profile-heading">
+      <p class="eyebrow">Khu vực cá nhân</p>
+      <h1>Tài khoản của tôi</h1>
+      <p id="member-since" class="muted"></p>
+    </section>
+    <div class="profile-grid">
+      <section class="detail-panel">
+        <h2>Thông tin hồ sơ</h2>
+        <form id="profile-form" class="stack-form">
+          <label for="profile-name">Tên hiển thị</label>
+          <input id="profile-name" type="text" maxlength="100" required>
+          <label for="profile-email">Email</label>
+          <input id="profile-email" type="email" required>
+          <label for="profile-password">Mật khẩu mới <span class="muted">(để trống nếu không đổi)</span></label>
+          <input id="profile-password" type="password" minlength="6" maxlength="128" autocomplete="new-password">
+          <button type="submit">Lưu thay đổi</button>
+        </form>
+        <button id="logout-button" class="profile-logout" type="button">Đăng xuất</button>
+      </section>
+      <section id="favorites" class="detail-panel">
+        <div class="section-heading"><h2>Tủ sách</h2><span id="favorite-count" class="muted"></span></div>
+        <div id="favorite-list" class="profile-list" aria-live="polite"></div>
+      </section>
+      <section id="history" class="detail-panel">
+        <div class="section-heading"><h2>Lịch sử đọc</h2><span id="history-count" class="muted"></span></div>
+        <div id="history-list" class="profile-list" aria-live="polite"></div>
+      </section>
+      <section class="detail-panel">
+        <h2>Thông báo</h2>
+        <div id="notification-list" class="profile-list" aria-live="polite"></div>
+      </section>
+    </div>
+  </main>
+  <footer class="site-footer shell"><a href="index.html">← Về thư viện</a><a href="/admin.html">Quản trị</a></footer>
+</body>
+</html>
