@@ -1,54 +1,24 @@
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Đăng nhập - ZeroChapter</title>
-    <link rel="stylesheet" href="auth.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>Đăng nhập – ZeroChapter</title>
+  <script>
+    // Giữ URL cũ cho thư Supabase. Chỉ chuyển trạng thái hiển thị sang trang chủ.
+    const query = new URLSearchParams(location.search)
+    const fragment = new URLSearchParams(location.hash.slice(1))
+    const target = new URL('../giaodien/index.html?access=login', location.href)
+    if ([query, fragment].some(params => params.has('error') || params.has('error_code'))) {
+      target.searchParams.set('confirmation', 'invalid')
+    } else if (query.get('code') || fragment.get('type') === 'signup') {
+      target.searchParams.set('confirmation', 'return')
+    }
+    location.replace(target.href)
+  </script>
 </head>
 <body>
-
-    <div class="auth-container">
-        <div class="auth-box">
-
-            <h1>ZeroChapter</h1>
-            <p class="subtitle">Chào mừng bạn quay trở lại!</p>
-
-            <form id="loginForm">
-
-                <label>Email</label>
-                <input type="email" id="loginEmail"
-                       placeholder="Nhập email của bạn" required>
-
-                <label>Mật khẩu</label>
-                <input type="password" id="loginPassword"
-                       placeholder="Nhập mật khẩu" required>
-
-<p style="text-align: right; margin-bottom: 15px;">
-    <a href="forgot-password.html"
-       style="color: #12695e; font-size: 14px; font-weight: 600;">
-        Quên mật khẩu?
-    </a>
-</p>
-
-<p id="loginMessage"></p>
-
-                <button type="submit">Đăng nhập</button>
-
-            </form>
-
-            <p class="switch-page">
-                Chưa có tài khoản?
-                <a href="register.html">Đăng ký ngay</a>
-            </p>
-
-            <a href="../giaodien/index.html" class="back-home">← Về trang chủ</a>
-
-        </div>
-    </div>
-
-    <script src="session.js"></script>
-    <script src="auth.js"></script>
+  <a href="../giaodien/index.html?access=login">Mở đăng nhập trên trang chủ ZeroChapter</a>
 </body>
 </html>
