@@ -1,10 +1,14 @@
 """Run from backend with python -m unittest test_auth. No real network calls."""
+import io
 import json
 import os
 import unittest
-from unittest.mock import patch
+from contextlib import redirect_stdout
+from unittest.mock import Mock, patch
 
 import httpx
+
+from check_tv3_live import run
 
 with patch.dict(os.environ, SUPABASE_URL="https://example.supabase.co", SUPABASE_KEY="test"):
     from app import app
@@ -38,6 +42,8 @@ class AuthTest(unittest.TestCase):
             elif path == "/rest/v1/genres":
                 data = [{"id": 2, "name": "Kiếm hiệp"}]
             elif path == "/rest/v1/stories":
+                if req.url.params.get("select") == "id" and req.url.params.get("limit") == "1":
+                    return httpx.Response(200, json=[], request=req)
                 self.assertEqual(req.url.params["visibility"], "eq.published")
                 if "story_genres.genre_id" in req.url.params:
                     self.assertEqual(req.url.params["story_genres.genre_id"], "eq.2")
@@ -68,7 +74,10 @@ class AuthTest(unittest.TestCase):
             elif path == "/auth/v1/user":
                 data = USER
             elif path in ("/auth/v1/token", "/auth/v1/verify"):
-                if body.get("password") == "wrong" or body.get("token") == "bad":
+                changed = next((data["password"] for method, url, data in self.calls
+                                if method == "PUT" and url == "/auth/v1/user" and "password" in data), None)
+                if (body.get("password") == "wrong" or body.get("token") == "bad"
+                        or (changed and "password" in body and body["password"] != changed)):
                     return httpx.Response(400, json={"msg": "invalid"}, request=req)
                 data = SESSION
             elif path == "/auth/v1/logout":
@@ -168,3 +177,20 @@ class AuthTest(unittest.TestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.json["user"]["name"], "Thông")
         self.assertEqual(response.json["refresh_token"], "refresh")
+
+    def test_live_flow_with_mocked_supabase(self):
+        confirm = Mock()
+        read = Mock(side_effect=["12345678", "new-password-Tv3", "new-password-Tv3"])
+        output = io.StringIO()
+        with redirect_stdout(output):
+            run(self.client, USER["email"], confirm, read)
+        confirm.assert_called_once()
+        self.assertEqual(sum(url == "/auth/v1/recover" for _, url, _ in self.calls), 1)
+        self.assertIn("Từ chối mật khẩu cũ", output.getvalue())
+        for value in ("12345678", "new-password-Tv3", USER["email"]):
+            self.assertNotIn(value, output.getvalue())
+
+    def test_empty_recovery_code_stops_before_verify(self):
+        with redirect_stdout(io.StringIO()), self.assertRaisesRegex(RuntimeError, "Thiếu mã"):
+            run(self.client, USER["email"], Mock(), Mock(return_value=""))
+        self.assertFalse(any(url == "/auth/v1/verify" for _, url, _ in self.calls))

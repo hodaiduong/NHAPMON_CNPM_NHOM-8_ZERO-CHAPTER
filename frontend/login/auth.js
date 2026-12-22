@@ -66,25 +66,131 @@ bind('loginForm', 'loginMessage', async form => {
   location.replace(home)
 })
 
-bind('forgotPasswordForm', 'forgotMessage', async (form, button) => {
-  const email = byId('forgotEmail').value.trim()
+if (byId('forgotPasswordForm')) setupRecovery()
+
+function setupRecovery() {
+  const form = byId('forgotPasswordForm')
+  const email = byId('forgotEmail')
   const fields = byId('resetFields')
-  if (fields.hidden) {
-    validate(!cookieMode, 'Bản máy chủ này chưa hỗ trợ khôi phục qua Supabase.')
-    await api('auth/forgot-password', 'POST', {email})
-    byId('forgotEmail').readOnly = true
-    fields.hidden = byId('retry').hidden = false
-    for (const input of fields.querySelectorAll('input')) input.disabled = false
-    button.textContent = 'Đặt lại mật khẩu'
-    byId('otp').focus()
-    return 'Nếu email đã đăng ký, bạn sẽ nhận được mã xác nhận. Hãy kiểm tra cả thư rác.'
+  const otp = byId('otp')
+  const submit = byId('submitRecovery')
+  const retry = byId('retry')
+  const change = byId('changeEmail')
+  const status = byId('forgotMessage')
+  const key = 'zc:recovery:next'
+  let until = 0
+  let busy = false
+  let timer
+  try { until = Number(sessionStorage.getItem(key)) || 0 } catch {}
+
+  function message(text, error = false) {
+    status.className = error ? 'error' : ''
+    status.textContent = text
   }
-  const password = byId('newPassword').value
-  checkPassword(password)
-  await api('auth/reset-password', 'POST', {email, password, otp: byId('otp').value.trim()})
-  clearSession()
-  form.reset()
-  fields.hidden = button.hidden = byId('retry').hidden = true
-  for (const input of fields.querySelectorAll('input')) input.disabled = true
-  return 'Đã đặt lại mật khẩu. Hãy quay lại đăng nhập bằng mật khẩu mới.'
-})
+
+  function render() {
+    const seconds = Math.max(0, Math.ceil((until - Date.now()) / 1000))
+    retry.disabled = busy || seconds > 0
+    retry.textContent = seconds ? 'Gửi lại sau ' + seconds + ' giây' : 'Gửi lại mã'
+    change.disabled = submit.disabled = busy
+    email.readOnly = busy || !fields.hidden
+    fields.disabled = busy || fields.hidden
+    submit.textContent = busy ? 'Đang xử lý…' : fields.hidden ? 'Gửi mã xác nhận' : 'Đặt lại mật khẩu'
+    clearTimeout(timer)
+    if (seconds) timer = setTimeout(render, 1000)
+  }
+
+  function cooldown() {
+    until = Date.now() + 60000
+    try { sessionStorage.setItem(key, String(until)) } catch {}
+  }
+
+  function step(reset) {
+    fields.hidden = !reset
+    byId('step').textContent = reset ? 'Bước 2 / 2' : 'Bước 1 / 2'
+    byId('heading').textContent = reset ? 'Đặt mật khẩu mới' : 'Quên mật khẩu?'
+    byId('intro').textContent = reset ?
+      'Nếu email đã đăng ký, hãy nhập mã trong thư mới nhất. Nhớ kiểm tra cả thư rác.' :
+      'Nhập email đã đăng ký để nhận mã xác nhận từ ZeroChapter.'
+    render()
+    if (reset) otp.focus()
+    else email.focus()
+  }
+
+  change.onclick = () => {
+    fields.querySelectorAll('input').forEach(input => { input.value = '' })
+    fields.querySelectorAll('[data-toggle]').forEach(button => {
+      if (byId(button.dataset.toggle).type === 'text') button.click()
+    })
+    message('')
+    step(false)
+  }
+  for (const button of fields.querySelectorAll('[data-toggle]')) {
+    button.onclick = () => {
+      const input = byId(button.dataset.toggle)
+      const show = input.type === 'password'
+      input.type = show ? 'text' : 'password'
+      button.textContent = show ? 'Ẩn' : 'Hiện'
+      button.setAttribute('aria-pressed', String(show))
+    }
+  }
+
+  async function run(send) {
+    if (busy) return
+    if (cookieMode) return message('Máy chủ này chưa hỗ trợ khôi phục tài khoản Supabase.', true)
+    const address = email.value.trim()
+    if (send && until > Date.now()) {
+      step(true)
+      message('Nếu vừa yêu cầu mã, hãy dùng mã trong thư hoặc chờ để gửi lại.')
+      return
+    }
+    busy = true
+    render()
+    message('')
+    try {
+      if (send) {
+        const response = await api('auth/forgot-password', 'POST', {email: address})
+        validate(response?.status === 'success', 'Chưa xác nhận được yêu cầu gửi mã.')
+        cooldown()
+        otp.value = ''
+      } else {
+        const password = byId('newPassword').value
+        checkPassword(password)
+        const token = otp.value.trim()
+        validate(/^[0-9]{6,10}$/.test(token), 'Mã xác nhận cần có từ 6 đến 10 chữ số.')
+        const data = await api('auth/reset-password', 'POST', {email: address, otp: token, password})
+        validate(data?.status === 'success', 'Chưa xác nhận được kết quả. Hãy thử đăng nhập.')
+        clearSession()
+        clearTimeout(timer)
+        form.reset()
+        form.hidden = true
+        byId('step').textContent = 'Hoàn tất'
+        byId('heading').textContent = 'Đã đổi mật khẩu'
+        byId('intro').textContent = 'Bạn có thể đăng nhập bằng mật khẩu mới.'
+        byId('back').textContent = 'Đăng nhập ngay →'
+        byId('back').focus()
+      }
+    } catch (error) {
+      if (error.status === 429) cooldown()
+      const errors = {
+        400: send ? 'Hãy kiểm tra địa chỉ email.' : 'Mã sai, đã hết hạn hoặc mật khẩu không được chấp nhận. Hãy kiểm tra lại hoặc yêu cầu mã mới.',
+        429: 'Quá nhiều yêu cầu. Vui lòng thử lại sau.'
+      }
+      message(error.validation || errors[error.status] || 'Không thể kết nối dịch vụ tài khoản. Hãy thử lại sau.', true)
+      return
+    } finally {
+      busy = false
+      if (!form.hidden) render()
+    }
+    if (send) {
+      if (!fields.hidden) message('Đã gửi lại yêu cầu. Hãy dùng mã mới nhất.')
+      step(true)
+    }
+  }
+  retry.onclick = () => run(true)
+  form.onsubmit = event => {
+    event.preventDefault()
+    run(fields.hidden)
+  }
+  render()
+}
