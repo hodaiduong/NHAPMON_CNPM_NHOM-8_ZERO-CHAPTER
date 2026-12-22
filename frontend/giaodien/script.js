@@ -302,8 +302,8 @@ function bindAccount(){
    button.disabled=true
    msg.textContent='Đang xử lý…'
    try{
-    const result=await api('auth/'+action,'POST',payload)
-    if(action==='login'||(!cookieMode&&result?.access_token)){
+    await api('auth/'+action,'POST',payload)
+    if(action==='login'){
      location.reload()
      return
     }
@@ -311,10 +311,11 @@ function bindAccount(){
     msg.textContent=''
     show(false)
     $('#loginEmail').value=payload.email
-    $('#loginMessage').textContent=!cookieMode&&!result?.access_token?
-     'Kiểm tra email để xác nhận tài khoản trước khi đăng nhập.':'Đã đăng ký. Bạn có thể đăng nhập.'
+    $('#loginPassword').value=''
+    $('#loginMessage').textContent=!cookieMode?
+     'Hãy mở thư xác nhận đăng ký, nhấn liên kết rồi quay lại đăng nhập. Kiểm tra cả thư rác.':'Đã đăng ký. Bạn có thể đăng nhập.'
    }catch(err){
-    msg.textContent=err.status===409?'Email đã được dùng.':err.status===403?'Tài khoản không được phép truy cập.':err.status===401?'Kiểm tra email, mật khẩu và xác nhận email.':err.status===429?'Quá nhiều yêu cầu. Hãy thử lại sau.':'Không thể xử lý. Kiểm tra lại dữ liệu và máy chủ.'
+    msg.textContent=err.status===409?'Email đã được dùng.':err.status===403?'Tài khoản không được phép truy cập.':err.status===401?'Kiểm tra email và mật khẩu. Nếu mới đăng ký, hãy xác nhận email trước.':err.status===429?'Quá nhiều yêu cầu. Hãy thử lại sau.':'Không thể xử lý. Kiểm tra lại dữ liệu và máy chủ.'
    }finally{button.disabled=false}
   }
  }
