@@ -144,19 +144,6 @@ p {
     gap: 10px;
 }
 
-.topbar .brand {
-    display: inline-flex;
-    align-items: center;
-    margin-right: 7px;
-}
-
-.topbar .brand img {
-    display: block;
-    width: 145px;
-    max-height: 65px;
-    object-fit: contain;
-}
-
 .story-selector {
     display: flex;
     align-items: center;
