@@ -1471,7 +1471,11 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
 });
 
 app.post('/api/auth/demo-login', (req, res) => {
-  const identity = demoIdentities.find(user => user.id === String(req.body.identity || 'superadmin'));
+  const identityId = String(req.body?.identity || '');
+  if (!identityId) {
+    return res.status(400).json({ success: false, message: 'Vui lòng chọn tài khoản demo.' });
+  }
+  const identity = demoIdentities.find(user => user.id === identityId);
   if (!identity) return res.status(400).json({ success: false, message: 'Tài khoản demo không hợp lệ.' });
   const sessionId = crypto.randomBytes(24).toString('hex');
   sessions.set(sessionId, identity);

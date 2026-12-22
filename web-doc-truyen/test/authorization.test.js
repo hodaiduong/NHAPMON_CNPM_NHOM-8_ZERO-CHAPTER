@@ -39,6 +39,15 @@ async function request(path, { identity, method = 'GET', body } = {}) {
 }
 
 test('role permissions protect stories, chapters, comments, members, and role assignment', async () => {
+  assert.equal((await request('/api/auth/demo-login', {
+    method: 'POST',
+    body: {}
+  })).status, 400);
+  assert.equal((await request('/api/auth/demo-login', {
+    method: 'POST',
+    body: { identity: 'unknown' }
+  })).status, 400);
+
   assert.equal((await request('/api/stories', {
     method: 'POST',
     body: { title: 'No session', author: 'Guest', genres: [1] }
