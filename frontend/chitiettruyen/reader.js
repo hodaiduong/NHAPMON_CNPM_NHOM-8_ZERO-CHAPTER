@@ -662,19 +662,6 @@
             story.description ||
             "Chưa có giới thiệu.";
 
-        $("comicRating").textContent =
-            formatNumber(
-                story.rating ??
-                story.averageRating ??
-                story.average_rating
-            );
-
-        $("comicViews").textContent =
-            formatNumber(
-                story.views ??
-                story.viewCount ??
-                story.view_count
-            );
 
         const cover = $("comicCover");
         const fallback = $("coverFallback");
