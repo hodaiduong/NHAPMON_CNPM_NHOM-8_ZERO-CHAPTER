@@ -44,6 +44,7 @@ def run(client, email, wait_for_confirmation, read_secret):
         wait_for_confirmation("Mở thư xác nhận đăng ký, xác nhận xong rồi nhấn Enter. ")
     elif registration.get("access_token"):
         logout(registration["access_token"])
+        raise RuntimeError("Cần bật Confirm email trong Supabase.")
     else:
         raise RuntimeError("Thiếu trạng thái xác nhận hoặc phiên đăng ký.")
 

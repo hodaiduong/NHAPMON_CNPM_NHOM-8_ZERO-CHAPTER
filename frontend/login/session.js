@@ -62,7 +62,11 @@ window.zcSession = (() => {
     }
     if (!response.ok) throw Object.assign(Error(path), {status: response.status})
     const data = response.status === 204 ? null : await response.json()
-    if (!cookieMode && (path === 'auth/login' || (path === 'auth/register' && data?.access_token))) save(data)
+    if (!cookieMode && path === 'auth/register' &&
+        (data?.confirmation_required !== true || data.access_token || data.refresh_token)) {
+      throw new Error('Máy chủ chưa yêu cầu xác nhận email.')
+    }
+    if (!cookieMode && path === 'auth/login') save(data)
     return data
   }
 

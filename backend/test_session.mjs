@@ -62,3 +62,13 @@ test('D1 continues to use same-origin cookies', async () => {
   }, 8787)
   assert.equal((await client.me()).name, user.name)
 })
+
+test('Registration never saves a session, even if the server returns tokens', async () => {
+  for (const data of [{confirmation_required: true}, session]) {
+    const client = browser(async () => Response.json(data, {status: 201}))
+    const pending = client.api('auth/register', 'POST', {})
+    if (data.access_token) await assert.rejects(pending)
+    else assert.equal((await pending).confirmation_required, true)
+    assert.equal(client.hasSession(), false)
+  }
+})

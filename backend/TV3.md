@@ -2,16 +2,18 @@
 
 ## Cấu hình Flask và Supabase
 
-1. Dự án zerochapter đã được khởi tạo. Không chạy lại schema trên dự án này. Dùng [verify_tv3.sql](database/verify_tv3.sql) trong SQL Editor để kiểm tra cấu trúc và quyền đọc. Danh mục trống có thể trả về `false`. Hàm `is_admin()` dùng trong các chính sách nằm trong schema `zerochapter_private`.
+1. Dự án chung [ZERO-CHAPER](https://supabase.com/dashboard/project/dxuafczqfbhxiomocrxf) đã được khởi tạo. Không chạy lại schema trên dự án này. Dùng [verify_tv3.sql](database/verify_tv3.sql) trong SQL Editor để kiểm tra cấu trúc và quyền đọc. Danh mục trống có thể trả về `false`. Hàm `is_admin()` dùng trong các chính sách nằm trong schema `zerochapter_private`.
 
    Backend cần bảng `public.profiles`, trigger `on_auth_user_created` và các chính sách RLS trong [schema.sql](database/schema.sql). Chỉ chạy toàn bộ schema trên cơ sở dữ liệu mới. Tài khoản cũ thiếu hồ sơ cần được quản trị viên bổ sung hồ sơ trước khi đăng nhập.
-2. Nếu chưa có `backend/.env`, sao chép [mẫu cấu hình](.env.example) thành `backend/.env` rồi điền thông tin của cùng dự án. Dùng khóa publishable hoặc anon. Không đưa file này lên Git.
-3. Bật Email trong Supabase Auth. Đặt Site URL trỏ đến trang đăng nhập, ví dụ `http://localhost:5500/login/login.html`. Nếu bật Confirm email, người dùng cần xác nhận trước khi đăng nhập.
-4. Trong [mẫu thư Supabase Auth](https://supabase.com/docs/guides/auth/auth-email-templates), chỉnh **Reset password** để gửi mã một lần. Ví dụ nội dung HTML là `<p>Mã đặt lại mật khẩu ZeroChapter của bạn là <strong>{{ .Token }}</strong>. Nhập mã trên trang Quên mật khẩu. Không chia sẻ mã này.</p>`. Giao diện dùng mã nhập tay. Nếu chỉ gửi đường dẫn mặc định thì người dùng sẽ không có mã để nhập. Kiểm tra cấu hình SMTP và quyền gửi tới địa chỉ nhận.
+2. Sao chép [mẫu cấu hình](.env.example) thành `backend/.env`. Nếu đã có file, kiểm tra lại cả URL và khóa. Điền khóa publishable của cùng dự án từ Dashboard → Settings → API Keys. Không dùng service role và không đưa file .env lên Git.
+3. Trong Authentication → Sign In / Providers, bật Email và **Confirm email**. Thư đăng ký dùng liên kết xác nhận. Người dùng mở liên kết rồi tự đăng nhập bằng mật khẩu. Đăng nhập đúng, sai và đăng xuất đều không yêu cầu gửi thư. Đăng ký lại không đổi mật khẩu cũ.
+4. Khi chạy thử theo hướng dẫn bên dưới, đặt `SIGNUP_REDIRECT_URL=http://localhost:5500/login/login.html`. Với Live Server từ gốc repo, thêm `/frontend` trước `/login`. URL cần nằm trong Redirect URLs của Supabase. Khi triển khai, bỏ biến này để dùng Site URL của nhóm hoặc đặt URL HTTPS đã được nhóm cho phép.
+5. Chỉ gửi mã khi người dùng yêu cầu ở **Quên mật khẩu**. Nhóm trưởng cần thiết lập SMTP riêng và lưu [mẫu OTP](reset-password.html) tại Authentication → Emails → Reset password. Giữ nguyên mẫu Confirm signup. Nếu thư khôi phục vẫn chỉ chứa liên kết thì chưa thể nhập OTP thật. Không lưu thông tin SMTP trong mã nguồn.
 
 ```dotenv
-SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-SUPABASE_KEY=YOUR_PUBLISHABLE_KEY
+SUPABASE_URL=https://dxuafczqfbhxiomocrxf.supabase.co
+SUPABASE_KEY=YOUR_PROJECT_PUBLISHABLE_KEY
+SIGNUP_REDIRECT_URL=http://localhost:5500/login/login.html
 FRONTEND_URL=http://localhost:5500
 FLASK_DEBUG=false
 ```
@@ -63,7 +65,7 @@ python backend/check_tv3_live.py
 ```
 
 - Kiểm tra tên máy chủ trước khi nhập `TV3`. Chỉ dùng địa chỉ email mới do bạn quản lý, có thể nhận thư từ dự án. Với dịch vụ gửi thư mặc định, dùng địa chỉ thành viên của tổ chức Supabase.
-- Lệnh tạo tài khoản thử có mật khẩu ngẫu nhiên. Nếu dự án yêu cầu xác nhận, mở thư đăng ký và nhấn xác nhận trước khi tiếp tục. Nếu đã đăng ký trước đây, dùng email thử khác.
+- Lệnh tạo tài khoản thử có mật khẩu ngẫu nhiên. Mở thư đăng ký và nhấn xác nhận trước khi tiếp tục. Nếu đã đăng ký trước đây, dùng email thử khác.
 - Lệnh đăng nhập, kiểm tra hồ sơ người đọc và đăng xuất. Sau đó lệnh yêu cầu thư khôi phục. Chỉ nhập mã và mật khẩu mới trong terminal riêng trên máy của bạn. Nếu thư chỉ có liên kết, kiểm tra mẫu Reset password ở trên.
 - Kiểm thử chỉ hoàn tất khi tài khoản cũ đăng nhập được bằng mật khẩu mới và mật khẩu trước đó bị từ chối. Tài khoản thử vẫn tồn tại kể cả khi dừng giữa chừng. Không dùng lại mật khẩu cá nhân.
 - HTTP 429 báo giới hạn yêu cầu. Chờ trước khi thử lại. HTTP 202 chỉ xác nhận máy chủ nhận yêu cầu gửi thư, chưa xác nhận email đã đến.

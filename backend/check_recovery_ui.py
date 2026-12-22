@@ -51,6 +51,22 @@ def check(browser, width):
         with patch.object(httpx.Client, "send", verify):
             page.route("**/*", route)
             page.clock.install()
+            for url, message in [("/login/register.html", "#registerMessage"),
+                                 ("/giaodien/index.html?access=register", "#loginMessage")]:
+                page.goto(ORIGIN + url)
+                page.fill("#registerName", "Reader")
+                page.fill("#registerEmail", USER["email"])
+                page.fill("#registerPassword", "ExampleOld!")
+                page.fill("#confirmPassword", "ExampleOld!")
+                page.click("#registerForm button[type=submit]")
+                page.locator(message).filter(has_text="thư xác nhận").wait_for()
+                assert not page.evaluate("zcSession.hasSession()")
+            assert statuses == [201, 201], statuses
+            assert [path for _, path, _ in fixture.calls] == ["/auth/v1/signup"] * 2
+            page.goto(ORIGIN + "/login/login.html#type=signup&access_token=mock")
+            assert page.url == ORIGIN + "/login/login.html"
+            assert not page.evaluate("zcSession.hasSession()")
+            statuses.clear()
             page.goto(ORIGIN + "/login/forgot-password.html")
             if width == 360:
                 page.click("#theme")
