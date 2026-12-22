@@ -1807,27 +1807,53 @@ app.post('/api/stories/:storyId/chapters/bulk', authorize('chapters', 'create', 
   const storyId = Number(req.params.storyId);
   if (!stories.some(s => s.id === storyId)) return res.status(404).json({ success: false, message: 'Truyện không tồn tại!' });
   const items = req.body.items;
-  if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ success: false, message: 'Danh sách chương không hợp lệ!' });
+  if (!Array.isArray(items) || items.length === 0 || items.length > 500) {
+    return res.status(400).json({ success: false, message: 'Danh sách chương phải có từ 1 đến 500 mục.' });
+  }
 
-  let count = 0;
-  for (const item of items) {
+  const submittedNumbers = new Set();
+  const normalizedItems = [];
+  for (const [index, item] of items.entries()) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      return res.status(400).json({ success: false, message: `Dữ liệu chương thứ ${index + 1} không hợp lệ.` });
+    }
     const chapterNumber = Number(item.chapterNumber);
-    const title = String(item.title || '').trim();
-    const content = String(item.content || '').trim();
-    if (chapterNumber <= 0 || !title || !content) continue;
-    chapters.push({
-      id: nextChapterId++,
-      storyId,
+    const title = typeof item.title === 'string' ? item.title.trim() : '';
+    const content = typeof item.content === 'string' ? item.content.trim() : '';
+    if (!Number.isInteger(chapterNumber) || chapterNumber <= 0 || !title || !content) {
+      return res.status(400).json({ success: false, message: `Số chương, tiêu đề hoặc nội dung ở mục ${index + 1} không hợp lệ.` });
+    }
+    if (submittedNumbers.has(chapterNumber) || chapters.some(chapter =>
+      chapter.storyId === storyId && chapter.chapterNumber === chapterNumber
+    )) {
+      return res.status(409).json({ success: false, message: `Số chương ${chapterNumber} đã tồn tại hoặc bị lặp trong danh sách.` });
+    }
+    if (item.images !== undefined && (!Array.isArray(item.images) || item.images.some(image => typeof image !== 'string'))) {
+      return res.status(400).json({ success: false, message: `Danh sách ảnh ở mục ${index + 1} không hợp lệ.` });
+    }
+    submittedNumbers.add(chapterNumber);
+    normalizedItems.push({
       chapterNumber,
       title,
       content,
-      images: Array.isArray(item.images) ? item.images : [],
-      scheduledAt: item.scheduledAt || null,
-      createdAt: new Date().toISOString()
+      images: item.images || [],
+      scheduledAt: item.scheduledAt || null
     });
-    count++;
   }
-  res.status(201).json({ success: true, message: `Đã đăng ${count} chương!`, data: { count } });
+
+  const createdAt = new Date().toISOString();
+  const createdChapters = normalizedItems.map(item => ({
+    id: nextChapterId++,
+    storyId,
+    ...item,
+    createdAt
+  }));
+  chapters.push(...createdChapters);
+  res.status(201).json({
+    success: true,
+    message: `Đã đăng ${createdChapters.length} chương!`,
+    data: { count: createdChapters.length, chapters: createdChapters }
+  });
 });
 
 app.post('/api/stories/:storyId/chapters/reorder', authorize('chapters', 'update', req =>
