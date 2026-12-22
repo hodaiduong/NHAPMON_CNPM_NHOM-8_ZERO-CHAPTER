@@ -1017,14 +1017,22 @@ app.get('/api/comments', (req, res) => {
 });
 
 app.delete('/api/comments/bulk', authorize('comments', 'delete'), (req, res) => {
-  const ids = Array.isArray(req.body.ids)
-    ? req.body.ids.map(Number).filter(Number.isInteger)
-    : [];
-  if (!ids.length) {
-    return res.status(400).json({ success: false, message: 'Danh sách bình luận cần xóa không hợp lệ.' });
+  if (!Array.isArray(req.body.ids) || req.body.ids.length === 0 || req.body.ids.length > 100) {
+    return res.status(400).json({ success: false, message: 'Chọn từ 1 đến 100 bình luận để xóa.' });
+  }
+  const ids = req.body.ids.map(Number);
+  if (ids.some(id => !Number.isInteger(id) || id <= 0)) {
+    return res.status(400).json({ success: false, message: 'Danh sách mã bình luận không hợp lệ.' });
   }
   const idSet = new Set(ids);
-  const deletedCount = comments.filter(comment => idSet.has(comment.id)).length;
+  if (idSet.size !== ids.length) {
+    return res.status(400).json({ success: false, message: 'Danh sách mã bình luận không được trùng lặp.' });
+  }
+  const existingIds = new Set(comments.map(comment => comment.id));
+  if (ids.some(id => !existingIds.has(id))) {
+    return res.status(404).json({ success: false, message: 'Một hoặc nhiều bình luận không còn tồn tại.' });
+  }
+  const deletedCount = ids.length;
   comments = comments.filter(comment => !idSet.has(comment.id));
   res.json({ success: true, message: `Đã xóa ${deletedCount} bình luận vi phạm.`, deletedCount });
 });

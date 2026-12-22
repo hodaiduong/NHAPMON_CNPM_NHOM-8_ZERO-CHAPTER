@@ -198,6 +198,11 @@ test('role permissions protect stories, chapters, comments, members, and role as
   assert.equal((await request('/api/comments/bulk', {
     identity: 'moderator',
     method: 'DELETE',
+    body: { ids: [spamComment.data.data.id, spamComment.data.data.id] }
+  })).status, 400);
+  assert.equal((await request('/api/comments/bulk', {
+    identity: 'moderator',
+    method: 'DELETE',
     body: { ids: [spamComment.data.data.id] }
   })).status, 200);
 
