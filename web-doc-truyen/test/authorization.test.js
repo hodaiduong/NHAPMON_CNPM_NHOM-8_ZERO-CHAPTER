@@ -155,6 +155,8 @@ test('role permissions protect stories, chapters, comments, members, and role as
     identity: 'moderator',
     method: 'DELETE'
   })).status, 200);
+  assert.equal((await request(`/api/comments?storyId=${storyId}`)).data.length, 0);
+  assert.equal((await request('/api/reports', { identity: 'moderator' })).data.data.some(item => item.storyId === storyId && item.chapterId === ownChapter.data.data.id), false);
   assert.equal((await request('/api/members/1/status', {
     identity: 'moderator',
     method: 'PATCH',

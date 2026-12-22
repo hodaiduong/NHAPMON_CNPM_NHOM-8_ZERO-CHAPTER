@@ -1805,6 +1805,9 @@ app.delete('/api/chapters/:id', authorize('chapters', 'delete', req =>
   }
 
   chapters = chapters.filter(c => c.id !== id);
+  comments = comments.filter(comment => comment.chapterId !== id);
+  readerReports = readerReports.filter(report => report.chapterId !== id);
+  delete vipChapterPrices[id];
   res.json({ success: true, message: 'Đã xóa chương thành công!' });
 });
 
