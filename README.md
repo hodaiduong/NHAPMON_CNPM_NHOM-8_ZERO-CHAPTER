@@ -93,3 +93,9 @@
 
 **ZeroChapter – Every Story Begins with a Chapter.**
 
+
+## Cloudflare Workers preview
+
+Workers Builds must use the repository root as its root directory, run `npm run build` as its build command, and deploy with `npx wrangler deploy`. The root `wrangler.toml` points to the Worker entry point and the generated `dist/` assets; the build copies the admin page to `dist/index.html` for the preview root URL.
+
+The admin API remains the Express service in `web-doc-truyen/`. Configure the Worker's `API_ORIGIN` variable to the publicly reachable origin of that service. Without it, `/api/*` returns an explicit 503 rather than serving HTML as a fake API response.

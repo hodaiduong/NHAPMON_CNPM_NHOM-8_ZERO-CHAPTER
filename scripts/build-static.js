@@ -7,6 +7,6 @@ const output = path.join(root, 'dist');
 
 fs.rmSync(output, { recursive: true, force: true });
 fs.cpSync(source, output, { recursive: true });
-fs.writeFileSync(path.join(output, '_redirects'), '/* /admin.html 200\n');
+fs.copyFileSync(path.join(source, 'admin.html'), path.join(output, 'index.html'));
 
 console.log(`ZERO-CHAPTER static build created at ${output}`);
