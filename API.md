@@ -39,7 +39,7 @@ Flask dùng Supabase Bearer token. Worker dùng cookie HttpOnly cùng origin. Đ
 |DELETE| /api/history |Xóa toàn bộ lịch sử|
 
 
-Flask lưu tới trang. D1 lưu tới chương, trả pageNumber bằng 1. Riêng Flask hỗ trợ POST /auth/refresh (refresh_token), /auth/forgot-password (email) và /auth/reset-password (email, otp, password). Worker trả 501 cho ba đường dẫn này. Xem [cấu hình Supabase](backend/TV3.md).
+Flask lưu tới trang. D1 lưu tới chương, trả pageNumber bằng 1. Riêng Flask hỗ trợ POST /auth/refresh (refresh_token), /auth/forgot-password (email, trả 202 kèm verifier PKCE) và /auth/reset-password (code từ liên kết email, verifier của trình duyệt yêu cầu, password mới). Worker trả 501 cho ba đường dẫn này. Xem [cấu hình Supabase](backend/TV3.md).
 
 ## Quản trị
 
