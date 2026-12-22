@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const crypto = require('crypto');
+const fs = require('fs');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -591,6 +592,106 @@ let members = [
 ];
 
 // ==========================================
+// 1A. LƯU TRỮ BỀN VỮNG CHO BACKEND
+// ==========================================
+const persistenceEnabled = process.env.NODE_ENV !== 'test';
+const dataDirectory = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.join(__dirname, 'data');
+const dataFile = process.env.DATA_FILE
+  ? path.resolve(process.env.DATA_FILE)
+  : path.join(dataDirectory, 'backend-data.json');
+
+function getPersistedState() {
+  return {
+    GENRES,
+    AUTHORS,
+    TRANSLATION_TEAMS,
+    nextGenreId,
+    nextAuthorId,
+    nextTeamId,
+    stories,
+    chapters,
+    nextChapterId,
+    comments,
+    nextCommentId,
+    readerReports,
+    nextReportId,
+    notifications,
+    nextNotificationId,
+    coinTransactions,
+    nextCoinTransactionId,
+    vipSettings,
+    vipChapterPrices,
+    banners,
+    nextBannerId,
+    ads,
+    nextAdId,
+    seoSettings,
+    systemSettings,
+    members
+  };
+}
+
+function loadPersistedState() {
+  if (!persistenceEnabled || !fs.existsSync(dataFile)) return;
+  try {
+    const saved = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+    if (saved.GENRES) GENRES = saved.GENRES;
+    if (saved.AUTHORS) AUTHORS = saved.AUTHORS;
+    if (saved.TRANSLATION_TEAMS) TRANSLATION_TEAMS = saved.TRANSLATION_TEAMS;
+    if (Number.isInteger(saved.nextGenreId)) nextGenreId = saved.nextGenreId;
+    if (Number.isInteger(saved.nextAuthorId)) nextAuthorId = saved.nextAuthorId;
+    if (Number.isInteger(saved.nextTeamId)) nextTeamId = saved.nextTeamId;
+    if (saved.stories) stories = saved.stories;
+    if (saved.chapters) chapters = saved.chapters;
+    if (Number.isInteger(saved.nextChapterId)) nextChapterId = saved.nextChapterId;
+    if (saved.comments) comments = saved.comments;
+    if (Number.isInteger(saved.nextCommentId)) nextCommentId = saved.nextCommentId;
+    if (saved.readerReports) readerReports = saved.readerReports;
+    if (Number.isInteger(saved.nextReportId)) nextReportId = saved.nextReportId;
+    if (saved.notifications) notifications = saved.notifications;
+    if (Number.isInteger(saved.nextNotificationId)) nextNotificationId = saved.nextNotificationId;
+    if (saved.coinTransactions) coinTransactions = saved.coinTransactions;
+    if (Number.isInteger(saved.nextCoinTransactionId)) nextCoinTransactionId = saved.nextCoinTransactionId;
+    if (saved.vipSettings) vipSettings = saved.vipSettings;
+    if (saved.vipChapterPrices) vipChapterPrices = saved.vipChapterPrices;
+    if (saved.banners) banners = saved.banners;
+    if (Number.isInteger(saved.nextBannerId)) nextBannerId = saved.nextBannerId;
+    if (saved.ads) ads = saved.ads;
+    if (Number.isInteger(saved.nextAdId)) nextAdId = saved.nextAdId;
+    if (saved.seoSettings) seoSettings = saved.seoSettings;
+    if (saved.systemSettings) systemSettings = saved.systemSettings;
+    if (saved.members) members = saved.members;
+  } catch (error) {
+    console.error(`Không thể đọc dữ liệu bền vững ${dataFile}: ${error.message}`);
+  }
+}
+
+function persistState() {
+  if (!persistenceEnabled) return;
+  try {
+    fs.mkdirSync(dataDirectory, { recursive: true });
+    const temporaryFile = `${dataFile}.tmp`;
+    fs.writeFileSync(temporaryFile, JSON.stringify(getPersistedState(), null, 2), 'utf8');
+    fs.renameSync(temporaryFile, dataFile);
+  } catch (error) {
+    console.error(`Không thể lưu dữ liệu backend: ${error.message}`);
+  }
+}
+
+loadPersistedState();
+
+app.use((req, res, next) => {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    res.on('finish', () => {
+      if (res.statusCode >= 200 && res.statusCode < 400) persistState();
+    });
+  }
+  next();
+});
+
+// ==========================================
 // 2. PHIÊN DEMO VÀ MIDDLEWARE PHÂN QUYỀN PHÍA SERVER
 // ==========================================
 function currentIdentity(req) {
@@ -659,6 +760,43 @@ function authorize(resource, action, findEntity) {
 // ==========================================
 // 3. API ĐỌC CÔNG KHAI VÀ CÁC API QUẢN LÝ CÓ PHÂN QUYỀN
 // ==========================================
+app.get('/api/health', (req, res) => {
+  res.json({
+    success: true,
+    status: 'online',
+    persistence: persistenceEnabled,
+    dataFile: persistenceEnabled ? dataFile : null,
+    timestamp: new Date().toISOString()
+  });
+});
+
+app.get('/api/docs', (req, res) => {
+  res.json({
+    success: true,
+    data: {
+      baseUrl: '/api',
+      authentication: {
+        memberRegister: 'POST /api/auth/register',
+        memberLogin: 'POST /api/auth/login',
+        memberLogout: 'POST /api/auth/logout',
+        currentUser: 'GET /api/auth/me',
+        demoLogin: 'POST /api/auth/demo-login'
+      },
+      public: [
+        'GET /api/health',
+        'GET /api/stories',
+        'GET /api/stories/:storyId',
+        'GET /api/stories/:storyId/chapters',
+        'GET /api/chapters/:chapterId',
+        'GET /api/comments',
+        'GET /api/public/config',
+        'GET /api/notifications/me'
+      ],
+      note: 'Các endpoint quản trị yêu cầu Cookie zc_session và vai trò Super Admin hoặc Moderator.'
+    }
+  });
+});
+
 app.get('/api/genres', (req, res) => {
   res.json(GENRES);
 });
@@ -1228,6 +1366,104 @@ app.delete('/api/system/ads/:id', authorize('system', 'write', req =>
 
 app.get('/api/auth/demo-identities', (req, res) => {
   res.json(demoIdentities.map(({ id, name, role }) => ({ id, name, role })));
+});
+
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `scrypt:${salt}:${derived}`;
+}
+
+function verifyPassword(password, storedHash) {
+  if (!storedHash) return password === '123456';
+  const [algorithm, salt, derived] = String(storedHash).split(':');
+  if (algorithm !== 'scrypt' || !salt || !derived) return false;
+  if (!/^[a-f0-9]{128}$/.test(derived)) return false;
+  const candidate = crypto.scryptSync(password, salt, 64).toString('hex');
+  return crypto.timingSafeEqual(Buffer.from(candidate, 'hex'), Buffer.from(derived, 'hex'));
+}
+
+app.post('/api/auth/register', (req, res) => {
+  const username = String(req.body.username || '').trim().toLowerCase();
+  const name = String(req.body.name || '').trim();
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  if (!/^[a-z0-9_.-]{3,30}$/.test(username)) {
+    return res.status(400).json({ success: false, message: 'Tên đăng nhập chỉ gồm chữ thường, số, dấu chấm, gạch dưới hoặc gạch ngang (3-30 ký tự).' });
+  }
+  if (!name || name.length > 100) return res.status(400).json({ success: false, message: 'Tên hiển thị không hợp lệ.' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ success: false, message: 'Email không hợp lệ.' });
+  if (password.length < 6 || password.length > 128) return res.status(400).json({ success: false, message: 'Mật khẩu phải từ 6 đến 128 ký tự.' });
+  if (members.some(member => member.username.toLowerCase() === username || member.email.toLowerCase() === email)) {
+    return res.status(409).json({ success: false, message: 'Tên đăng nhập hoặc email đã được sử dụng.' });
+  }
+  const id = members.reduce((max, member) => Math.max(max, Number(member.id) || 0), 0) + 1;
+  const member = {
+    id,
+    username,
+    name,
+    email,
+    passwordHash: hashPassword(password),
+    joinedAt: new Date().toISOString(),
+    lastActiveAt: new Date().toISOString(),
+    coins: 0,
+    status: 'active',
+    role: 'member',
+    readingHistory: []
+  };
+  members.push(member);
+  const sessionId = crypto.randomBytes(24).toString('hex');
+  sessions.set(sessionId, { id: String(member.id), name: member.name, role: 'member', memberId: member.id });
+  res.setHeader('Set-Cookie', `zc_session=${sessionId}; Path=/; HttpOnly; SameSite=Lax`);
+  const { passwordHash, ...publicMember } = member;
+  res.status(201).json({ success: true, message: 'Đăng ký tài khoản thành công.', authenticated: true, data: publicMember });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const login = String(req.body.username || req.body.email || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  if (!login || !password) return res.status(400).json({ success: false, message: 'Tên đăng nhập/email và mật khẩu là bắt buộc.' });
+  const member = members.find(item =>
+    item.username.toLowerCase() === login || item.email.toLowerCase() === login
+  );
+  if (!member || member.status !== 'active' || !verifyPassword(password, member.passwordHash)) {
+    return res.status(401).json({ success: false, message: 'Thông tin đăng nhập không đúng hoặc tài khoản đã bị khóa.' });
+  }
+  member.lastActiveAt = new Date().toISOString();
+  const sessionId = crypto.randomBytes(24).toString('hex');
+  sessions.set(sessionId, { id: String(member.id), name: member.name, role: 'member', memberId: member.id });
+  res.setHeader('Set-Cookie', `zc_session=${sessionId}; Path=/; HttpOnly; SameSite=Lax`);
+  const { passwordHash, ...publicMember } = member;
+  res.json({ success: true, message: 'Đăng nhập thành công.', authenticated: true, data: publicMember });
+});
+
+app.patch('/api/auth/me', requireAuth, (req, res) => {
+  if (req.user.role !== 'member') {
+    return res.status(400).json({ success: false, message: 'Chỉ tài khoản thành viên mới có thể cập nhật hồ sơ tại endpoint này.' });
+  }
+  const member = members.find(item => item.id === req.user.memberId);
+  if (!member) return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản thành viên.' });
+
+  if (req.body.name !== undefined) {
+    const name = String(req.body.name).trim();
+    if (!name || name.length > 100) return res.status(400).json({ success: false, message: 'Tên hiển thị không hợp lệ.' });
+    member.name = name;
+  }
+  if (req.body.email !== undefined) {
+    const email = String(req.body.email).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ success: false, message: 'Email không hợp lệ.' });
+    if (members.some(item => item.id !== member.id && item.email.toLowerCase() === email)) {
+      return res.status(409).json({ success: false, message: 'Email đã được sử dụng.' });
+    }
+    member.email = email;
+  }
+  if (req.body.password !== undefined) {
+    const password = String(req.body.password);
+    if (password.length < 6 || password.length > 128) return res.status(400).json({ success: false, message: 'Mật khẩu mới phải từ 6 đến 128 ký tự.' });
+    member.passwordHash = hashPassword(password);
+  }
+  member.lastActiveAt = new Date().toISOString();
+  const { passwordHash, ...publicMember } = member;
+  res.json({ success: true, message: 'Đã cập nhật hồ sơ.', data: publicMember });
 });
 
 app.get('/api/auth/me', requireAuth, (req, res) => {

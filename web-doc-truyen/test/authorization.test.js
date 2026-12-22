@@ -1,3 +1,4 @@
+process.env.NODE_ENV = 'test';
 const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
 const app = require('../server');
@@ -179,6 +180,13 @@ test('role permissions protect stories, chapters, comments, members, and role as
     method: 'POST',
     body: { title: 'Thông báo Mod', message: 'Nội dung kiểm thử', scope: 'all' }
   })).status, 201);
+
+  const registered = await request('/api/auth/register', {
+    method: 'POST',
+    body: { username: 'reader_test', name: 'Reader Test', email: 'reader.test@example.com', password: 'secret123' }
+  });
+  assert.equal(registered.status, 201);
+  assert.equal(registered.data.authenticated, true);
 
   const roleChange = await request('/api/auth/demo-identities/author/role', {
     identity: 'superadmin',

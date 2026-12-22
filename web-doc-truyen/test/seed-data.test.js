@@ -1,3 +1,4 @@
+process.env.NODE_ENV = 'test';
 const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
 const app = require('../server');
