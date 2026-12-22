@@ -50,9 +50,22 @@ def check(browser, width):
             assert not page.evaluate("zcSession.hasSession()")
         assert statuses == [201, 201], statuses
         assert [path for _, path, _ in fixture.calls] == ["/auth/v1/signup"] * 2
-        page.goto(ORIGIN + "/login/login.html#type=signup&access_token=mock")
-        assert page.url == ORIGIN + "/login/login.html"
-        assert not page.evaluate("zcSession.hasSession()")
+        for suffix, message in [
+            ("?code=mock-code", "đã mở liên kết"),
+            ("#type=signup&access_token=mock", "đã mở liên kết"),
+            ("?error=access_denied#error_code=otp_expired", "hết hạn"),
+            ("", ""),
+        ]:
+            page.goto(ORIGIN + "/login/login.html" + suffix)
+            page.wait_for_selector("#access[open] #loginEmail")
+            assert page.url == ORIGIN + "/giaodien/index.html"
+            assert page.evaluate("document.referrer") == ""
+            assert not page.evaluate("zcSession.hasSession()")
+            assert page.evaluate("document.activeElement.id") == "loginEmail"
+            text = page.inner_text("#loginMessage")
+            assert message in text if message else not text
+            assert page.evaluate("document.body.scrollWidth <= window.innerWidth")
+        assert statuses == [201, 201]
         statuses.clear()
         page.goto(ORIGIN + "/login/forgot-password.html")
         if width == 360:
