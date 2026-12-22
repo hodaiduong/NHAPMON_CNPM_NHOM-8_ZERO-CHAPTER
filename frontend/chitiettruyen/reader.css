@@ -395,25 +395,6 @@ textarea {
     gap: 10px;
 }
 
-.story-stats {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-
-    gap: 15px;
-    margin-top: 12px;
-
-    color: var(--sub);
-    font-size: 14px;
-}
-
-#ratingBox {
-    color: #a77b22;
-}
-
-html[data-theme="cosmic"] #ratingBox {
-    color: #f4cc75;
-}
 
 #accountNotice {
     margin: 10px 0 0;
