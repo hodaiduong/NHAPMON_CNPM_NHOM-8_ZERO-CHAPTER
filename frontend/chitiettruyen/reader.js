@@ -11,6 +11,8 @@
 
     const params = new URLSearchParams(location.search);
 
+    const demo = params.get("demo") === "1";
+
     const state = {
         user: null,
         sessionKnown: false,
@@ -47,7 +49,7 @@
 
     // Dùng chung với thư viện của TV1.
     const GUEST_FAVORITES_KEY =
-        "zerochapter_tv1_guest_favorites";
+        demo ? "zerochapter_tv1_sample_favorites:guest" : "zerochapter_tv1_guest_favorites";
 
     let settings = { ...DEFAULT_SETTINGS };
 
@@ -55,7 +57,28 @@
        HÀM HỖ TRỢ
        ============================== */
 
+    // Bản tĩnh dùng cùng kho mẫu với trang chủ, không ghi vào tài khoản thật.
+    async function sampleData(path) {
+        const stories = window.zcSamples;
+        if (path === "stories") return stories;
+        const [type, id, part] = path.split("/");
+        const story = stories.find(book => sameId(book.id,
+            type === "chapters" ? state.story?.id : id));
+        if (!story) throw new Error("Không tìm thấy truyện mẫu");
+        if (type === "stories" && !part) return story;
+        if (type === "stories" && part === "chapters") {
+            return story.chapters.map((_, i) => ({
+                id: i + 1, storyId: story.id, number: i + 1, title: "Chương " + (i + 1)
+            }));
+        }
+        if (type === "chapters" && story.chapters[id - 1]) {
+            return {id: Number(id), storyId: story.id, text: story.chapters[id - 1]};
+        }
+        throw new Error("Không tìm thấy chương mẫu");
+    }
+
     function api(path, method = "GET", body) {
+        if (demo) return sampleData(path);
         if (!window.zcSession) {
             return Promise.reject(
                 new Error("Thiếu session.js")
@@ -184,7 +207,7 @@
             state.story.id
         );
 
-        url.searchParams.delete("demo");
+        if (!demo) url.searchParams.delete("demo");
 
         if (chapter) {
             url.searchParams.set("chapter", chapter.id);
@@ -1349,7 +1372,7 @@
         // và mã truyện để tránh trộn lẫn ghi chú.
         return [
             "zerochapter_tv2_notes",
-            zcSession.base.href,
+            demo ? "sample" : zcSession.base.href,
             account,
             state.story.id
         ].map(encodeURIComponent).join(":");
@@ -1630,16 +1653,12 @@
                 throw new Error("Thiếu session.js");
             }
 
-            if (params.get("demo") === "1") {
-                showMessage(
-                    "Đây là liên kết dữ liệu mẫu. " +
-                    "Hãy mở website đã kết nối Backend."
-                );
-
-                return;
+            if (demo) {
+                state.sessionKnown = true;
+                $("accountNotice").textContent = "Đang đọc truyện mẫu.";
+            } else {
+                await loadAccount();
             }
-
-            await loadAccount();
             await loadPersonalData();
 
             await loadStories();
