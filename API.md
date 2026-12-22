@@ -35,6 +35,14 @@ Flask dùng Supabase Bearer token. Worker dùng cookie HttpOnly cùng origin. Đ
 | DELETE | /favorites/:storyId | 204 |
 | GET | /history | Mảng gồm storyId, chapterId, pageNumber, title, chapterNumber |
 | PUT | /history | storyId, chapterId, pageNumber → 204. Một vị trí gần nhất cho mỗi truyện và tài khoản |
+|GET| /api/favorites |Không cần body|
+|POST| /api/favorites |storyId|
+|DELETE| /api/favorites/:storyId |ID Truyện -> 204|
+|GET| /api/history |Không cần body|
+|PUT| /api/history |storyId, chapterId, pageNumber|
+|DELETE| /api/history /:storyId|ID Truyện -> 204|
+|DELETE| /api/history |Xóa toàn bộ lịch sử|
+
 
 Flask lưu tới trang. D1 lưu tới chương, trả pageNumber bằng 1. Riêng Flask hỗ trợ POST /auth/refresh (refresh_token), /auth/forgot-password (email) và /auth/reset-password (email, otp, password). Worker trả 501 cho ba đường dẫn này. Xem [cấu hình Supabase](backend/TV3.md).
 
