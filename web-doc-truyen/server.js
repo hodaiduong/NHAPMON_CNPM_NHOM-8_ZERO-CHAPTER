@@ -1698,9 +1698,15 @@ app.delete('/api/stories/:id', authorize('stories', 'delete', req =>
     return res.status(404).json({ success: false, message: 'Truyện không tồn tại!' });
   }
 
+  const removedChapterIds = new Set(chapters.filter(chapter => chapter.storyId === id).map(chapter => chapter.id));
   stories = stories.filter(s => s.id !== id);
   // Xóa luôn các chương thuộc truyện này
   chapters = chapters.filter(c => c.storyId !== id);
+  comments = comments.filter(comment => comment.storyId !== id);
+  readerReports = readerReports.filter(report => report.storyId !== id);
+  for (const chapterId of removedChapterIds) {
+    delete vipChapterPrices[chapterId];
+  }
 
   res.json({ success: true, message: 'Đã xóa truyện và toàn bộ chương liên quan!' });
 });

@@ -141,6 +141,16 @@ test('role permissions protect stories, chapters, comments, members, and role as
     method: 'PUT',
     body: { title: 'Mod edit', author: 'Author', genres: [1] }
   })).status, 403);
+  assert.equal((await request('/api/comments', {
+    identity: 'uploader',
+    method: 'POST',
+    body: { storyId, chapterId: ownChapter.data.data.id, content: 'Owned story comment' }
+  })).status, 201);
+  assert.equal((await request('/api/reports', {
+    identity: 'uploader',
+    method: 'POST',
+    body: { storyId, chapterId: ownChapter.data.data.id, type: 'typo', detail: 'Owned story report' }
+  })).status, 201);
   assert.equal((await request(`/api/chapters/${ownChapter.data.data.id}`, {
     identity: 'moderator',
     method: 'DELETE'
@@ -154,6 +164,8 @@ test('role permissions protect stories, chapters, comments, members, and role as
     identity: 'moderator',
     method: 'DELETE'
   })).status, 200);
+  assert.equal((await request(`/api/comments?storyId=${storyId}`)).data.length, 0);
+  assert.equal((await request('/api/reports', { identity: 'moderator' })).data.data.some(item => item.storyId === storyId), false);
 
   const comment = await request('/api/comments', {
     identity: 'moderator',
