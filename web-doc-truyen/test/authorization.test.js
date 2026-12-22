@@ -114,6 +114,11 @@ test('role permissions protect stories, chapters, comments, members, and role as
     ] }
   })).status, 409);
   assert.equal((await request(`/api/stories/${storyId}/chapters`)).data.length, beforeBulkCount);
+  assert.equal((await request(`/api/stories/${storyId}/chapters/reorder`, {
+    identity: 'uploader',
+    method: 'POST',
+    body: { order: [ownChapter.data.data.id, ownChapter.data.data.id] }
+  })).status, 400);
 
   const otherChapter = await request('/api/stories/2/chapters', {
     identity: 'uploader',

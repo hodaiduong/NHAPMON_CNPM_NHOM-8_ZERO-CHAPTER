@@ -1860,11 +1860,19 @@ app.post('/api/stories/:storyId/chapters/reorder', authorize('chapters', 'update
   stories.find(story => story.id === Number(req.params.storyId))), (req, res) => {
   const storyId = Number(req.params.storyId);
   const order = req.body.order;
-  if (!Array.isArray(order)) return res.status(400).json({ success: false, message: 'Thứ tự chương không hợp lệ!' });
-
-  order.forEach((chapterId, index) => {
-    const chapter = chapters.find(c => c.id === Number(chapterId) && c.storyId === storyId);
-    if (chapter) chapter.chapterNumber = index + 1;
+  const storyChapters = chapters.filter(chapter => chapter.storyId === storyId);
+  if (!Array.isArray(order) || order.length !== storyChapters.length ||
+      order.some(chapterId => !Number.isInteger(Number(chapterId))) ||
+      new Set(order.map(Number)).size !== storyChapters.length) {
+    return res.status(400).json({ success: false, message: 'Thứ tự phải chứa đủ mã chương, không trùng lặp.' });
+  }
+  const chapterById = new Map(storyChapters.map(chapter => [chapter.id, chapter]));
+  const orderedChapters = order.map(chapterId => chapterById.get(Number(chapterId)));
+  if (orderedChapters.some(chapter => !chapter)) {
+    return res.status(400).json({ success: false, message: 'Danh sách chứa chương không thuộc truyện này.' });
+  }
+  orderedChapters.forEach((chapter, index) => {
+    chapter.chapterNumber = index + 1;
   });
   res.json({ success: true, message: 'Đã sắp xếp lại thứ tự chương!' });
 });
