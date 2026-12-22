@@ -637,6 +637,7 @@ function hasPermission(user, resource, action, entity) {
   if (['reports', 'notifications', 'analytics', 'finance', 'system'].includes(resource)) {
     if (action === 'read' && ['reports', 'notifications', 'analytics'].includes(resource)) return user.role === 'moderator';
     if (resource === 'reports' && action === 'status') return user.role === 'moderator';
+    if (resource === 'notifications' && action === 'write') return user.role === 'moderator';
   }
   if (resource === 'roles') return false;
   return false;
@@ -846,6 +847,9 @@ function classifyComment(content) {
 
 app.get('/api/comments', (req, res) => {
   const storyId = req.query.storyId ? Number(req.query.storyId) : null;
+  if (req.query.storyId && (!Number.isInteger(storyId) || storyId <= 0)) {
+    return res.status(400).json({ success: false, message: 'storyId không hợp lệ.' });
+  }
   const category = String(req.query.category || req.query.filter || 'all').toLocaleLowerCase('vi-VN');
   const search = String(req.query.search || req.query.q || '').trim().toLocaleLowerCase('vi-VN');
 
@@ -912,6 +916,12 @@ app.delete('/api/comments/:id', authorize('comments', 'delete', req =>
 app.get('/api/reports', authorize('reports', 'read'), (req, res) => {
   const status = String(req.query.status || 'all');
   const type = String(req.query.type || 'all');
+  if (!['all', 'pending', 'processing', 'resolved'].includes(status)) {
+    return res.status(400).json({ success: false, message: 'Bộ lọc trạng thái báo lỗi không hợp lệ.' });
+  }
+  if (!['all', 'image_error', 'lost_chapter', 'wrong_order', 'typo', 'other'].includes(type)) {
+    return res.status(400).json({ success: false, message: 'Loại báo lỗi không hợp lệ.' });
+  }
   const query = String(req.query.q || '').trim().toLocaleLowerCase();
   const data = readerReports
     .filter(report => status === 'all' || report.status === status)
@@ -941,6 +951,40 @@ app.patch('/api/reports/:id', authorize('reports', 'status', req =>
   report.note = String(req.body.note || report.note).trim();
   report.handledAt = status === 'resolved' ? new Date().toISOString() : null;
   res.json({ success: true, message: 'Đã cập nhật trạng thái phản hồi.', data: report });
+});
+
+app.post('/api/reports', requireAuth, (req, res) => {
+  const storyId = Number(req.body.storyId);
+  const chapterId = req.body.chapterId ? Number(req.body.chapterId) : null;
+  const type = String(req.body.type || 'other');
+  const detail = String(req.body.detail || '').trim();
+  if (!['image_error', 'lost_chapter', 'wrong_order', 'typo', 'other'].includes(type)) {
+    return res.status(400).json({ success: false, message: 'Loại báo lỗi không hợp lệ.' });
+  }
+  const story = stories.find(item => item.id === storyId);
+  if (!story) return res.status(404).json({ success: false, message: 'Không tìm thấy truyện.' });
+  if (chapterId !== null && !chapters.some(chapter => chapter.id === chapterId && chapter.storyId === storyId)) {
+    return res.status(400).json({ success: false, message: 'Chương không thuộc truyện đã chọn.' });
+  }
+  if (!detail || detail.length > 2000) {
+    return res.status(400).json({ success: false, message: 'Nội dung phản hồi là bắt buộc và tối đa 2000 ký tự.' });
+  }
+  const report = {
+    id: nextReportId++,
+    memberId: req.user.id,
+    memberName: req.user.name,
+    type,
+    storyId,
+    storyTitle: story.title,
+    chapterId,
+    detail,
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+    handledAt: null,
+    note: ''
+  };
+  readerReports.unshift(report);
+  res.status(201).json({ success: true, message: 'Đã gửi phản hồi cho quản trị viên.', data: report });
 });
 
 app.get('/api/notifications', authorize('notifications', 'read'), (req, res) => res.json({ success: true, data: notifications }));
@@ -981,6 +1025,9 @@ app.patch('/api/notifications/:id/status', authorize('notifications', 'write', r
 
 app.get('/api/analytics', authorize('analytics', 'read'), (req, res) => {
   const period = String(req.query.period || 'week');
+  if (!['day', 'week', 'month'].includes(period)) {
+    return res.status(400).json({ success: false, message: 'Khoảng thời gian thống kê không hợp lệ.' });
+  }
   const views = period === 'month'
     ? [6200, 7350, 8120, 9050, 8840, 10240, 11580, 12010, 10890, 12440, 13120, 13750]
     : period === 'day'
@@ -1002,7 +1049,11 @@ app.get('/api/analytics', authorize('analytics', 'read'), (req, res) => {
           : ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'CN'],
       topViews,
       newMembers: members.length,
-      newChaptersToday: chapters.filter(chapter => chapter.scheduledAt && new Date(chapter.scheduledAt).toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10)).length || 3,
+      newChaptersToday: chapters.filter(chapter => {
+        if (!chapter.scheduledAt) return false;
+        const date = new Date(chapter.scheduledAt);
+        return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10);
+      }).length || 3,
       totalViews: views.reduce((sum, value) => sum + value, 0)
     }
   });
@@ -1077,13 +1128,48 @@ app.get('/api/system', authorize('system', 'read'), (req, res) => {
   res.json({ success: true, data: { banners, ads, seo: seoSettings, settings: systemSettings } });
 });
 
+app.get('/api/public/config', (req, res) => {
+  res.json({
+    success: true,
+    data: {
+      settings: systemSettings,
+      seo: seoSettings,
+      banners: banners.filter(item => item.active),
+      ads: ads.filter(item => item.active),
+      vip: vipSettings
+    }
+  });
+});
+
+app.get('/api/notifications/me', requireAuth, (req, res) => {
+  const visible = notifications.filter(item =>
+    item.status === 'active' &&
+    (item.scope === 'all' || String(item.recipientId) === String(req.user.id))
+  );
+  res.json({ success: true, data: visible });
+});
+
 app.put('/api/system/settings', authorize('system', 'write'), (req, res) => {
-  systemSettings = { ...systemSettings, ...req.body, maintenanceEnabled: req.body.maintenanceEnabled === true };
+  systemSettings = {
+    siteName: String(req.body.siteName ?? systemSettings.siteName).trim() || systemSettings.siteName,
+    logoUrl: String(req.body.logoUrl ?? systemSettings.logoUrl).trim(),
+    faviconUrl: String(req.body.faviconUrl ?? systemSettings.faviconUrl).trim(),
+    footerText: String(req.body.footerText ?? systemSettings.footerText).trim(),
+    contactEmail: String(req.body.contactEmail ?? systemSettings.contactEmail).trim(),
+    maintenanceEnabled: req.body.maintenanceEnabled === true,
+    maintenanceMessage: String(req.body.maintenanceMessage ?? systemSettings.maintenanceMessage).trim()
+  };
   res.json({ success: true, message: 'Đã lưu cài đặt chung.', data: systemSettings });
 });
 
 app.put('/api/system/seo', authorize('system', 'write'), (req, res) => {
-  seoSettings = { ...seoSettings, ...req.body };
+  seoSettings = {
+    title: String(req.body.title ?? seoSettings.title).trim(),
+    description: String(req.body.description ?? seoSettings.description).trim(),
+    keywords: String(req.body.keywords ?? seoSettings.keywords).trim(),
+    sitemapUrl: String(req.body.sitemapUrl ?? seoSettings.sitemapUrl).trim(),
+    defaultUrl: String(req.body.defaultUrl ?? seoSettings.defaultUrl).trim()
+  };
   res.json({ success: true, message: 'Đã lưu cấu hình SEO.', data: seoSettings });
 });
 
@@ -1099,9 +1185,19 @@ app.post('/api/system/banners', authorize('system', 'write'), (req, res) => {
 app.patch('/api/system/banners/:id', authorize('system', 'write'), (req, res) => {
   const banner = banners.find(item => item.id === Number(req.params.id));
   if (!banner) return res.status(404).json({ success: false, message: 'Không tìm thấy banner.' });
-  Object.assign(banner, req.body);
-  banner.active = req.body.active !== false;
+  if (req.body.title !== undefined) banner.title = String(req.body.title).trim();
+  if (req.body.imageUrl !== undefined) banner.imageUrl = String(req.body.imageUrl).trim();
+  if (req.body.linkUrl !== undefined) banner.linkUrl = String(req.body.linkUrl).trim();
+  if (req.body.position !== undefined) banner.position = String(req.body.position).trim();
+  if (req.body.active !== undefined) banner.active = req.body.active === true;
   res.json({ success: true, message: 'Đã cập nhật banner.', data: banner });
+});
+
+app.delete('/api/system/banners/:id', authorize('system', 'write', req =>
+  banners.find(item => item.id === Number(req.params.id))), (req, res) => {
+  const id = Number(req.params.id);
+  banners = banners.filter(item => item.id !== id);
+  res.json({ success: true, message: 'Đã xóa banner.' });
 });
 
 app.post('/api/system/ads', authorize('system', 'write'), (req, res) => {
@@ -1115,9 +1211,19 @@ app.post('/api/system/ads', authorize('system', 'write'), (req, res) => {
 app.patch('/api/system/ads/:id', authorize('system', 'write'), (req, res) => {
   const ad = ads.find(item => item.id === Number(req.params.id));
   if (!ad) return res.status(404).json({ success: false, message: 'Không tìm thấy quảng cáo.' });
-  Object.assign(ad, req.body);
-  ad.active = req.body.active !== false;
+  if (req.body.name !== undefined) ad.name = String(req.body.name).trim();
+  if (req.body.position !== undefined) ad.position = String(req.body.position).trim();
+  if (req.body.format !== undefined) ad.format = String(req.body.format).trim();
+  if (req.body.code !== undefined) ad.code = String(req.body.code).trim();
+  if (req.body.active !== undefined) ad.active = req.body.active === true;
   res.json({ success: true, message: 'Đã cập nhật quảng cáo.', data: ad });
+});
+
+app.delete('/api/system/ads/:id', authorize('system', 'write', req =>
+  ads.find(item => item.id === Number(req.params.id))), (req, res) => {
+  const id = Number(req.params.id);
+  ads = ads.filter(item => item.id !== id);
+  res.json({ success: true, message: 'Đã xóa quảng cáo.' });
 });
 
 app.get('/api/auth/demo-identities', (req, res) => {
@@ -1497,6 +1603,22 @@ app.post('/api/crawl', authorize('roles', 'assign'), async (req, res) => {
 // Điều hướng mặc định về trang admin
 app.get('/', (req, res) => {
   res.redirect('/admin.html');
+});
+
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, message: 'API endpoint không tồn tại.' });
+});
+
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  if (error instanceof SyntaxError && error.status === 400 && 'body' in error) {
+    return res.status(400).json({ success: false, message: 'JSON trong yêu cầu không hợp lệ.' });
+  }
+  const status = Number(error.status) >= 400 && Number(error.status) < 600 ? Number(error.status) : 500;
+  res.status(status).json({
+    success: false,
+    message: status === 500 ? 'Lỗi máy chủ nội bộ.' : String(error.message || 'Yêu cầu không hợp lệ.')
+  });
 });
 
 if (require.main === module) {

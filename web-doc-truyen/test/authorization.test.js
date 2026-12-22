@@ -168,6 +168,17 @@ test('role permissions protect stories, chapters, comments, members, and role as
   assert.equal((await request('/api/analytics?period=week', { identity: 'moderator' })).status, 200);
   assert.equal((await request('/api/finance', { identity: 'superadmin' })).status, 200);
   assert.equal((await request('/api/system', { identity: 'superadmin' })).status, 200);
+  assert.equal((await request('/api/public/config')).status, 200);
+  assert.equal((await request('/api/reports', {
+    identity: 'uploader',
+    method: 'POST',
+    body: { storyId: 1, chapterId: 101, type: 'typo', detail: 'Có lỗi chính tả tại tên chương.' }
+  })).status, 201);
+  assert.equal((await request('/api/notifications', {
+    identity: 'moderator',
+    method: 'POST',
+    body: { title: 'Thông báo Mod', message: 'Nội dung kiểm thử', scope: 'all' }
+  })).status, 201);
 
   const roleChange = await request('/api/auth/demo-identities/author/role', {
     identity: 'superadmin',

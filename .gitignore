@@ -208,6 +208,11 @@ cython_debug/
 # Temporary file for partial code execution
 tempCodeRunnerFile.py
 
+# Wrangler / Cloudflare build artifacts
+.wrangler/
+.wrangler-dry-run/
+dist/
+
 # Ruff stuff:
 .ruff_cache/
 
