@@ -996,11 +996,16 @@ app.get('/api/comments', (req, res) => {
   }
   const category = String(req.query.category || req.query.filter || 'all').toLocaleLowerCase('vi-VN');
   const search = String(req.query.search || req.query.q || '').trim().toLocaleLowerCase('vi-VN');
+  if (!['all', 'clean', 'sensitive', 'spam', 'spoil'].includes(category)) {
+    return res.status(400).json({ success: false, message: 'Bộ lọc bình luận không hợp lệ.' });
+  }
+  if (search.length > 100) {
+    return res.status(400).json({ success: false, message: 'Từ khóa tìm kiếm tối đa 100 ký tự.' });
+  }
 
   const filtered = comments
     .filter(comment => !storyId || comment.storyId === storyId)
     .filter(comment => {
-      if (!['all', 'clean', 'sensitive', 'spam', 'spoil'].includes(category)) return true;
       const classification = classifyComment(comment.content);
       if (category === 'all') return true;
       if (category === 'clean') return classification.categories.length === 0;

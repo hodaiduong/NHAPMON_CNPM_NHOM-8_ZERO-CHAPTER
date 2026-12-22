@@ -200,6 +200,7 @@ test('role permissions protect stories, chapters, comments, members, and role as
   const spamList = await request('/api/comments?category=spam');
   assert.equal(spamList.status, 200);
   assert.equal(spamList.data.some(item => item.categories.includes('spam')), true);
+  assert.equal((await request('/api/comments?category=unknown')).status, 400);
   assert.equal((await request('/api/comments/bulk', {
     identity: 'moderator',
     method: 'DELETE',
