@@ -1,7 +1,7 @@
 import { randomBytes, createHash, timingSafeEqual, scryptSync } from 'node:crypto'
 import { Buffer } from 'node:buffer'
 
-const home = '/frontend/giaodien/index.html'
+const home = '/trang-chu'
 const profile = '/frontend/trang-ca-nhan/trangcanhan.html'
 const ttl = 7 * 86400
 const digest = token => createHash('sha256').update(token).digest('hex')
@@ -182,7 +182,13 @@ export default {
         return json({error:500,status:'error',message:'Lỗi máy chủ.'},500)
       }
     }
-    if (path === '/' || path === '/index.html') return Response.redirect(url.origin+home+url.search,302)
+    if (['/', '/index.html', '/frontend/giaodien/index.html', '/frontend/giaodien/', '/trang-chu/'].includes(path)) {
+      return Response.redirect(url.origin+home+url.search,302)
+    }
+    if (path === home) {
+      url.pathname = '/giaodien/index.html'
+      return env.ASSETS.fetch(new Request(url,req))
+    }
     const account = path.match(/^\/frontend\/login\/(login|register|profile)\.html$/)
     if (account) return Response.redirect(url.origin+(account[1]==='profile'?profile:home+'?access='+account[1]),302)
     if (!path.startsWith('/frontend/')) return new Response('Not found',{status:404})
