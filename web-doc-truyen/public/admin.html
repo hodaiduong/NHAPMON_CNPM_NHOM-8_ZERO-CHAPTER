@@ -734,10 +734,26 @@
       <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <h2 class="text-lg font-bold text-slate-800">Kiểm duyệt bình luận</h2>
-            <p class="text-xs text-slate-500 mt-1">Moderator/Super Admin có thể xóa bình luận vi phạm.</p>
+            <h2 class="text-lg font-bold text-slate-800">Kiểm duyệt bình luận & đánh giá</h2>
+            <p class="text-xs text-slate-500 mt-1">Lọc từ ngữ nhạy cảm, link quảng cáo và nội dung spoil; xóa bình luận vi phạm.</p>
           </div>
           <button type="button" id="refreshCommentsBtn" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold">Làm mới</button>
+        </div>
+        <div class="mt-4 grid gap-2 md:grid-cols-[minmax(0,1fr)_180px_auto]">
+          <input id="commentSearch" type="text" placeholder="Tìm người viết hoặc nội dung..." class="rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+          <select id="commentCategoryFilter" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">
+            <option value="all">Tất cả bình luận</option>
+            <option value="spam">Spam / quảng cáo</option>
+            <option value="spoil">Tiết lộ nội dung (Spoil)</option>
+            <option value="sensitive">Từ ngữ nhạy cảm</option>
+            <option value="clean">Nội dung sạch</option>
+          </select>
+          <button type="button" id="deleteSelectedCommentsBtn" class="rounded-lg bg-red-600 px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" disabled>Xóa mục đã chọn</button>
+        </div>
+        <div id="commentStats" class="mt-3 flex flex-wrap gap-2 text-xs"></div>
+        <div class="mt-3 flex items-center gap-2 text-xs text-slate-600">
+          <input id="selectAllComments" type="checkbox" class="h-4 w-4" />
+          <label for="selectAllComments">Chọn tất cả bình luận đang hiển thị</label>
         </div>
         <div id="commentList" class="mt-4 space-y-2" aria-live="polite"></div>
       </div>
@@ -1052,6 +1068,11 @@
         } catch (err) { showAlert(err.message, 'error'); }
       });
       document.getElementById('refreshCommentsBtn').addEventListener('click', loadComments);
+      document.getElementById('commentCategoryFilter').addEventListener('change', loadComments);
+      document.getElementById('commentSearch').addEventListener('input', () => {
+        window.clearTimeout(window.commentSearchTimer);
+        window.commentSearchTimer = window.setTimeout(loadComments, 250);
+      });
       document.getElementById('commentList').addEventListener('click', async event => {
         const button = event.target.closest('[data-delete-comment]');
         if (!button) return;
@@ -1059,6 +1080,27 @@
           await apiRequest(`/api/comments/${button.dataset.deleteComment}`, { method: 'DELETE' });
           await loadComments();
           showAlert('Đã xóa bình luận vi phạm.', 'success');
+        } catch (err) { showAlert(err.message, 'error'); }
+      });
+      document.getElementById('commentList').addEventListener('change', updateSelectedComments);
+      document.getElementById('selectAllComments').addEventListener('change', event => {
+        document.querySelectorAll('[data-comment-checkbox]').forEach(checkbox => {
+          checkbox.checked = event.target.checked;
+        });
+        updateSelectedComments();
+      });
+      document.getElementById('deleteSelectedCommentsBtn').addEventListener('click', async () => {
+        const ids = [...document.querySelectorAll('[data-comment-checkbox]:checked')]
+          .map(checkbox => Number(checkbox.value));
+        if (!ids.length) return;
+        if (!window.confirm(`Xóa ${ids.length} bình luận đã chọn?`)) return;
+        try {
+          const result = await apiRequest('/api/comments/bulk', {
+            method: 'DELETE',
+            body: JSON.stringify({ ids })
+          });
+          await loadComments();
+          showAlert(result.message, 'success');
         } catch (err) { showAlert(err.message, 'error'); }
       });
     }
@@ -1222,19 +1264,55 @@
       if (!['superadmin', 'moderator'].includes(currentIdentity.role)) return;
       const list = document.getElementById('commentList');
       try {
-        const result = await apiRequest('/api/comments');
+        const category = document.getElementById('commentCategoryFilter').value;
+        const search = document.getElementById('commentSearch').value.trim();
+        const params = new URLSearchParams();
+        if (category !== 'all') params.set('category', category);
+        if (search) params.set('search', search);
+        const [allComments, result] = await Promise.all([
+          apiRequest('/api/comments'),
+          apiRequest(`/api/comments${params.toString() ? `?${params}` : ''}`)
+        ]);
+        const stats = {
+          spam: allComments.filter(comment => comment.categories.includes('spam')).length,
+          spoil: allComments.filter(comment => comment.categories.includes('spoil')).length,
+          sensitive: allComments.filter(comment => comment.categories.includes('sensitive')).length
+        };
+        document.getElementById('commentStats').innerHTML = `
+          <span class="rounded-full bg-slate-100 px-2 py-1">Tất cả: <strong>${allComments.length}</strong></span>
+          <span class="rounded-full bg-amber-50 px-2 py-1 text-amber-700">Spam: <strong>${stats.spam}</strong></span>
+          <span class="rounded-full bg-violet-50 px-2 py-1 text-violet-700">Spoil: <strong>${stats.spoil}</strong></span>
+          <span class="rounded-full bg-red-50 px-2 py-1 text-red-700">Nhạy cảm: <strong>${stats.sensitive}</strong></span>
+        `;
         list.innerHTML = result.length ? result.map(comment => `
           <article class="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-slate-200 p-3">
-            <div>
-              <p class="text-sm">${escapeHTML(comment.content)}</p>
-              <p class="mt-1 text-xs text-slate-500">${escapeHTML(comment.authorName)} · Truyện #${comment.storyId}, chương #${comment.chapterId}</p>
+            <div class="flex min-w-0 flex-1 items-start gap-3">
+              <input type="checkbox" value="${comment.id}" data-comment-checkbox class="mt-1 h-4 w-4 shrink-0" />
+              <div>
+                <div class="flex flex-wrap gap-1">
+                  ${comment.categories.length ? comment.categories.map(categoryName => `
+                    <span class="rounded-full px-2 py-0.5 text-[10px] font-bold ${categoryName === 'spam' ? 'bg-amber-100 text-amber-700' : categoryName === 'spoil' ? 'bg-violet-100 text-violet-700' : 'bg-red-100 text-red-700'}">${categoryName === 'spam' ? 'SPAM' : categoryName === 'spoil' ? 'SPOIL' : 'NHẠY CẢM'}</span>
+                  `).join('') : '<span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">SẠCH</span>'}
+                </div>
+                <p class="mt-1 text-sm">${escapeHTML(comment.content)}</p>
+                <p class="mt-1 text-xs text-slate-500">${escapeHTML(comment.authorName)} · Truyện #${comment.storyId}, chương #${comment.chapterId}</p>
+              </div>
             </div>
             <button type="button" data-delete-comment="${comment.id}" class="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700">Xóa vi phạm</button>
           </article>
-        `).join('') : '<p class="text-sm text-slate-500 italic">Chưa có bình luận nào.</p>';
+        `).join('') : '<p class="text-sm text-slate-500 italic">Chưa có bình luận nào phù hợp bộ lọc.</p>';
+        document.getElementById('selectAllComments').checked = false;
+        updateSelectedComments();
       } catch (err) {
         list.innerHTML = `<p class="text-sm text-red-600">${escapeHTML(err.message)}</p>`;
       }
+    }
+
+    function updateSelectedComments() {
+      const selectedCount = document.querySelectorAll('[data-comment-checkbox]:checked').length;
+      const deleteButton = document.getElementById('deleteSelectedCommentsBtn');
+      deleteButton.disabled = selectedCount === 0;
+      deleteButton.textContent = selectedCount ? `Xóa ${selectedCount} mục đã chọn` : 'Xóa mục đã chọn';
     }
 
     function renderGenreCheckboxes() {

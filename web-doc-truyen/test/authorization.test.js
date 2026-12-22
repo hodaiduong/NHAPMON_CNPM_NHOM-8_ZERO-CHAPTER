@@ -132,6 +132,23 @@ test('role permissions protect stories, chapters, comments, members, and role as
     method: 'DELETE'
   })).status, 200);
 
+  const spamComment = await request('/api/comments', {
+    identity: 'moderator',
+    method: 'POST',
+    body: { storyId: 1, chapterId: 101, content: 'Xem spoiler tại https://spam.example để mua acc' }
+  });
+  assert.equal(spamComment.status, 201);
+  assert.deepEqual(spamComment.data.data.categories.sort(), ['spam', 'spoil']);
+
+  const spamList = await request('/api/comments?category=spam');
+  assert.equal(spamList.status, 200);
+  assert.equal(spamList.data.some(item => item.categories.includes('spam')), true);
+  assert.equal((await request('/api/comments/bulk', {
+    identity: 'moderator',
+    method: 'DELETE',
+    body: { ids: [spamComment.data.data.id] }
+  })).status, 200);
+
   const roleChange = await request('/api/auth/demo-identities/author/role', {
     identity: 'superadmin',
     method: 'PUT',
