@@ -453,6 +453,11 @@
     <button type="button" class="nav-pill" data-scroll="crawlPanel">Leech / Crawl</button>
     <button type="button" class="nav-pill" data-scroll="memberPanel">Thành viên</button>
     <button type="button" class="nav-pill" data-scroll="commentPanel">Bình luận</button>
+    <button type="button" class="nav-pill" data-scroll="reportPanel">Báo lỗi</button>
+    <button type="button" class="nav-pill" data-scroll="notificationPanel">Thông báo</button>
+    <button type="button" class="nav-pill" data-scroll="analyticsPanel">Thống kê</button>
+    <button type="button" class="nav-pill" data-scroll="financePanel">Tài chính VIP</button>
+    <button type="button" class="nav-pill" data-scroll="systemPanel">Hệ thống / SEO</button>
     <button type="button" class="nav-pill" data-scroll="rolePanel">Phân quyền</button>
   </nav>
 
@@ -758,6 +763,122 @@
         <div id="commentList" class="mt-4 space-y-2" aria-live="polite"></div>
       </div>
     </section>
+    <section id="reportPanel" class="mt-6">
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex flex-wrap justify-between items-start gap-3">
+          <div><h2 class="text-lg font-bold text-slate-800">Xử lý báo lỗi của độc giả</h2><p class="text-xs text-slate-500 mt-1">Ảnh, mất chương, sai thứ tự, chính tả và phản hồi khác.</p></div>
+          <button type="button" id="refreshReportsBtn" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold">Làm mới</button>
+        </div>
+        <div class="stats-grid mt-4">
+          <div class="stat-card"><span>Tổng phản hồi</span><strong id="reportTotalStat">0</strong></div>
+          <div class="stat-card"><span>Chờ xử lý</span><strong id="reportPendingStat">0</strong></div>
+          <div class="stat-card"><span>Đã hoàn thành</span><strong id="reportResolvedStat">0</strong></div>
+        </div>
+        <div class="content-row mb-4">
+          <input id="reportSearch" type="text" placeholder="Tìm thành viên, truyện hoặc nội dung..." class="w-full px-3 py-2 text-sm" />
+          <select id="reportStatusFilter" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-sm">
+            <option value="all">Tất cả trạng thái</option><option value="pending">Chờ xử lý</option><option value="processing">Đang xử lý</option><option value="resolved">Đã xử lý</option>
+          </select>
+        </div>
+        <div id="reportList" class="space-y-3"></div>
+      </div>
+    </section>
+    <section id="notificationPanel" class="mt-6">
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex flex-wrap justify-between items-start gap-3"><div><h2 class="text-lg font-bold text-slate-800">Quản lý thông báo</h2><p class="text-xs text-slate-500 mt-1">Gửi tin tức chung hoặc thông báo riêng theo tài khoản.</p></div></div>
+        <form id="notificationForm" class="mt-4 grid gap-3 md:grid-cols-2">
+          <input id="notificationTitle" type="text" placeholder="Tiêu đề thông báo" class="rounded-lg border border-slate-200 px-3 py-2 text-sm" required />
+          <select id="notificationPriority" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="info">Thông tin</option><option value="warning">Cảnh báo</option><option value="success">Thành công</option></select>
+          <select id="notificationScope" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="all">Toàn hệ thống</option><option value="member">Một tài khoản</option></select>
+          <select id="notificationRecipient" class="hidden rounded-lg border border-slate-200 px-3 py-2 text-sm"></select>
+          <textarea id="notificationMessage" placeholder="Nội dung thông báo" class="md:col-span-2 min-h-24 rounded-lg border border-slate-200 px-3 py-2 text-sm" required></textarea>
+          <button type="submit" class="md:col-span-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white">Gửi thông báo</button>
+        </form>
+        <div id="notificationList" class="mt-5 space-y-2"></div>
+      </div>
+    </section>
+    <section id="analyticsPanel" class="mt-6">
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex flex-wrap justify-between items-start gap-3">
+          <div><h2 class="text-lg font-bold text-slate-800">Thống kê & Dashboard</h2><p class="text-xs text-slate-500 mt-1">Lượt xem, truyện nổi bật, thành viên mới và chương mới.</p></div>
+          <select id="analyticsPeriod" class="rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="week">Theo tuần</option><option value="day">Theo ngày</option><option value="month">Theo tháng</option></select>
+        </div>
+        <div class="stats-grid mt-4">
+          <div class="stat-card"><span>Tổng lượt xem</span><strong id="analyticsViews">0</strong></div>
+          <div class="stat-card"><span>Thành viên mới</span><strong id="analyticsMembers">0</strong></div>
+          <div class="stat-card"><span>Chương đăng hôm nay</span><strong id="analyticsChapters">0</strong></div>
+        </div>
+        <div class="grid gap-4 lg:grid-cols-2">
+          <div class="rounded-xl border border-slate-200 p-4"><h3 class="text-sm font-bold">Biểu đồ lượt xem</h3><div id="analyticsChart" class="mt-4 flex h-48 items-end gap-2"></div></div>
+          <div class="rounded-xl border border-slate-200 p-4"><h3 class="text-sm font-bold">Top truyện</h3><div id="topStoryList" class="mt-3 space-y-2"></div></div>
+        </div>
+      </div>
+    </section>
+    <section id="financePanel" class="mt-6">
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <h2 class="text-lg font-bold text-slate-800">Tài chính, nạp xu & VIP</h2>
+        <p class="text-xs text-slate-500 mt-1">Theo dõi giao dịch, điều chỉnh xu, đặt giá chương VIP và gói hội viên.</p>
+        <div class="stats-grid mt-4"><div class="stat-card"><span>Doanh thu gộp</span><strong id="financeRevenue">0</strong></div><div class="stat-card"><span>Chia tác giả</span><strong id="authorShare">70%</strong></div><div class="stat-card"><span>Chia nhóm dịch</span><strong id="teamShare">30%</strong></div></div>
+        <div class="grid gap-4 lg:grid-cols-2 mt-4">
+          <form id="coinAdjustmentForm" class="rounded-xl border border-slate-200 p-4 space-y-3">
+            <h3 class="font-bold text-sm">Cộng / trừ xu thủ công</h3>
+            <select id="coinMemberId" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></select>
+            <input id="coinAmount" type="number" placeholder="Số xu (+ cộng, - trừ)" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" required />
+            <input id="coinNote" type="text" placeholder="Lý do điều chỉnh" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <button type="submit" class="w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white">Áp dụng</button>
+          </form>
+          <form id="vipSettingsForm" class="rounded-xl border border-slate-200 p-4 space-y-3">
+            <h3 class="font-bold text-sm">Thiết lập VIP</h3>
+            <label class="flex items-center gap-2 text-sm"><input id="vipEnabled" type="checkbox" /> Bật tính năng chương VIP</label>
+            <label class="flex items-center gap-2 text-sm"><input id="vipAdFreeEnabled" type="checkbox" /> Bật gói không quảng cáo</label>
+            <input id="vipAdFreePrice" type="number" placeholder="Giá gói không quảng cáo (VNĐ)" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <textarea id="vipPackages" placeholder="Gói VIP: Tên | Giá | Số ngày | Xu thưởng" class="min-h-20 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea>
+            <button type="submit" class="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white">Lưu thiết lập VIP</button>
+          </form>
+        </div>
+        <form id="vipChapterForm" class="mt-4 rounded-xl border border-slate-200 p-4">
+          <h3 class="font-bold text-sm">Giá mở khóa từng chương VIP</h3>
+          <textarea id="vipChapterPrices" class="mt-3 min-h-20 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="ID chương:giá, ví dụ 102:20,105:25"></textarea>
+          <button type="submit" class="mt-3 rounded-lg bg-amber-600 px-4 py-2 text-sm font-bold text-white">Cập nhật giá chương</button>
+        </form>
+        <div class="mt-4 rounded-xl border border-slate-200 p-4">
+          <h3 class="font-bold text-sm">Lịch sử nạp / cộng / trừ xu</h3>
+          <div id="transactionList" class="mt-3 space-y-2"></div>
+        </div>
+      </div>
+    </section>
+    <section id="systemPanel" class="mt-6">
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <h2 class="text-lg font-bold text-slate-800">Banner, quảng cáo & cài đặt hệ thống</h2>
+        <p class="text-xs text-slate-500 mt-1">Quản lý giao diện, SEO, logo, favicon, footer và chế độ bảo trì.</p>
+        <div class="grid gap-4 lg:grid-cols-2 mt-4">
+          <form id="systemSettingsForm" class="rounded-xl border border-slate-200 p-4 space-y-3">
+            <h3 class="font-bold text-sm">Cài đặt chung</h3>
+            <input id="siteName" type="text" placeholder="Tên website" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <input id="siteLogo" type="text" placeholder="URL logo" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <input id="siteFavicon" type="text" placeholder="URL favicon" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <input id="contactEmail" type="email" placeholder="Email liên hệ" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <textarea id="footerText" placeholder="Thông tin chân trang" class="w-full min-h-20 rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea>
+            <label class="flex items-center gap-2 text-sm"><input id="maintenanceEnabled" type="checkbox" /> Bật chế độ bảo trì</label>
+            <textarea id="maintenanceMessage" placeholder="Thông báo bảo trì" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea>
+            <button type="submit" class="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white">Lưu cài đặt chung</button>
+          </form>
+          <form id="seoSettingsForm" class="rounded-xl border border-slate-200 p-4 space-y-3">
+            <h3 class="font-bold text-sm">Tối ưu SEO</h3>
+            <input id="seoTitle" type="text" placeholder="Title" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <textarea id="seoDescription" placeholder="Meta Description" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea>
+            <input id="seoKeywords" type="text" placeholder="Meta Keywords" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <input id="seoSitemap" type="text" placeholder="URL Sitemap" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <input id="seoUrl" type="text" placeholder="Tên miền mặc định" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <button type="submit" class="w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white">Lưu SEO</button>
+          </form>
+        </div>
+        <div class="grid gap-4 lg:grid-cols-2 mt-4">
+          <div class="rounded-xl border border-slate-200 p-4"><h3 class="font-bold text-sm">Banner / Slider</h3><form id="bannerForm" class="mt-3 space-y-2"><input id="bannerTitle" type="text" placeholder="Tên banner" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" required /><input id="bannerImage" type="text" placeholder="URL ảnh" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" required /><input id="bannerLink" type="text" placeholder="URL liên kết" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /><button type="submit" class="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white">Thêm banner</button></form><div id="bannerList" class="mt-3 space-y-2"></div></div>
+          <div class="rounded-xl border border-slate-200 p-4"><h3 class="font-bold text-sm">Quản lý quảng cáo</h3><form id="adForm" class="mt-3 space-y-2"><input id="adName" type="text" placeholder="Tên quảng cáo" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" required /><select id="adPosition" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="top">Đầu trang</option><option value="sidebar">Thanh bên</option><option value="between">Giữa nội dung</option><option value="popup">Popup</option></select><textarea id="adCode" placeholder="Mã HTML quảng cáo" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea><button type="submit" class="rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white">Thêm quảng cáo</button></form><div id="adList" class="mt-3 space-y-2"></div></div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -977,6 +1098,8 @@
       bindMemberActions();
       await loadMembers();
       await loadComments();
+      bindOperationsActions();
+      await loadOperationsData();
     }
 
     const roleNames = {
@@ -1025,6 +1148,14 @@
       document.querySelector('[data-scroll="memberPanel"]').classList.toggle('hidden', !isSuperAdmin && !isModerator);
       document.getElementById('commentPanel').classList.toggle('hidden', !isSuperAdmin && !isModerator);
       document.querySelector('[data-scroll="commentPanel"]').classList.toggle('hidden', !isSuperAdmin && !isModerator);
+      ['reportPanel', 'notificationPanel', 'analyticsPanel'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', !isSuperAdmin && !isModerator);
+        document.querySelector(`[data-scroll="${id}"]`).classList.toggle('hidden', !isSuperAdmin && !isModerator);
+      });
+      ['financePanel', 'systemPanel'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', !isSuperAdmin);
+        document.querySelector(`[data-scroll="${id}"]`).classList.toggle('hidden', !isSuperAdmin);
+      });
       ['catalogPanel', 'crawlPanel'].forEach(id =>
         document.getElementById(id).classList.toggle('hidden', !isSuperAdmin)
       );
@@ -1159,6 +1290,274 @@
           showAlert(res.message, 'success');
         } catch (err) { showAlert(err.message, 'error'); }
       });
+    }
+
+    function bindOperationsActions() {
+      document.getElementById('refreshReportsBtn').addEventListener('click', loadReports);
+      document.getElementById('reportSearch').addEventListener('input', () => {
+        clearTimeout(window.reportSearchTimer);
+        window.reportSearchTimer = setTimeout(loadReports, 250);
+      });
+      document.getElementById('reportStatusFilter').addEventListener('change', loadReports);
+      document.getElementById('reportList').addEventListener('click', async event => {
+        const button = event.target.closest('[data-report-action]');
+        if (!button) return;
+        const id = Number(button.dataset.reportAction);
+        const status = button.dataset.reportStatus;
+        const noteInput = document.querySelector(`[data-report-note="${id}"]`);
+        try {
+          await apiRequest(`/api/reports/${id}`, { method: 'PATCH', body: JSON.stringify({ status, note: noteInput?.value || '' }) });
+          await loadReports();
+          showAlert(status === 'resolved' ? 'Đã đánh dấu báo lỗi hoàn thành.' : 'Đã cập nhật trạng thái xử lý.', 'success');
+        } catch (err) { showAlert(err.message, 'error'); }
+      });
+
+      document.getElementById('notificationScope').addEventListener('change', event => {
+        document.getElementById('notificationRecipient').classList.toggle('hidden', event.target.value !== 'member');
+      });
+      document.getElementById('notificationForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        try {
+          await apiRequest('/api/notifications', {
+            method: 'POST',
+            body: JSON.stringify({
+              title: document.getElementById('notificationTitle').value.trim(),
+              message: document.getElementById('notificationMessage').value.trim(),
+              scope: document.getElementById('notificationScope').value,
+              recipientId: Number(document.getElementById('notificationRecipient').value),
+              priority: document.getElementById('notificationPriority').value
+            })
+          });
+          event.target.reset();
+          document.getElementById('notificationRecipient').classList.add('hidden');
+          await loadNotifications();
+          showAlert('Đã gửi thông báo.', 'success');
+        } catch (err) { showAlert(err.message, 'error'); }
+      });
+      document.getElementById('notificationList').addEventListener('click', async event => {
+        const button = event.target.closest('[data-notification-status]');
+        if (!button) return;
+        try {
+          await apiRequest(`/api/notifications/${button.dataset.notificationStatusId}/status`, {
+            method: 'PATCH',
+            body: JSON.stringify({ status: button.dataset.notificationStatus })
+          });
+          await loadNotifications();
+        } catch (err) { showAlert(err.message, 'error'); }
+      });
+
+      document.getElementById('analyticsPeriod').addEventListener('change', loadAnalytics);
+
+      document.getElementById('coinAdjustmentForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        try {
+          await apiRequest('/api/finance/coin-adjustment', {
+            method: 'POST',
+            body: JSON.stringify({
+              memberId: Number(document.getElementById('coinMemberId').value),
+              amount: Number(document.getElementById('coinAmount').value),
+              note: document.getElementById('coinNote').value
+            })
+          });
+          event.target.reset();
+          await loadFinance();
+          await loadMembers();
+          showAlert('Đã điều chỉnh số xu.', 'success');
+        } catch (err) { showAlert(err.message, 'error'); }
+      });
+      document.getElementById('vipSettingsForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const packages = document.getElementById('vipPackages').value.split('\n').map((line, index) => {
+          const [name, price, durationDays, coinBonus] = line.split('|').map(value => value?.trim());
+          return { id: index + 1, name, price: Number(price), durationDays: Number(durationDays), coinBonus: Number(coinBonus) };
+        }).filter(item => item.name);
+        try {
+          await apiRequest('/api/finance/settings', {
+            method: 'PUT',
+            body: JSON.stringify({
+              enabled: document.getElementById('vipEnabled').checked,
+              adFreeEnabled: document.getElementById('vipAdFreeEnabled').checked,
+              adFreePrice: Number(document.getElementById('vipAdFreePrice').value),
+              memberPackages: packages
+            })
+          });
+          showAlert('Đã lưu thiết lập VIP.', 'success');
+        } catch (err) { showAlert(err.message, 'error'); }
+      });
+      document.getElementById('vipChapterForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const prices = {};
+        document.getElementById('vipChapterPrices').value.split(/[,\n]/).forEach(part => {
+          const [chapterId, price] = part.split(':').map(value => value?.trim());
+          if (chapterId && price) prices[chapterId] = Number(price);
+        });
+        try {
+          await apiRequest('/api/finance/vip-chapters', { method: 'PUT', body: JSON.stringify({ prices }) });
+          showAlert('Đã cập nhật giá chương VIP.', 'success');
+        } catch (err) { showAlert(err.message, 'error'); }
+      });
+
+      document.getElementById('systemSettingsForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        try {
+          await apiRequest('/api/system/settings', {
+            method: 'PUT',
+            body: JSON.stringify({
+              siteName: document.getElementById('siteName').value,
+              logoUrl: document.getElementById('siteLogo').value,
+              faviconUrl: document.getElementById('siteFavicon').value,
+              contactEmail: document.getElementById('contactEmail').value,
+              footerText: document.getElementById('footerText').value,
+              maintenanceEnabled: document.getElementById('maintenanceEnabled').checked,
+              maintenanceMessage: document.getElementById('maintenanceMessage').value
+            })
+          });
+          showAlert('Đã lưu cài đặt chung.', 'success');
+        } catch (err) { showAlert(err.message, 'error'); }
+      });
+      document.getElementById('seoSettingsForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        try {
+          await apiRequest('/api/system/seo', {
+            method: 'PUT',
+            body: JSON.stringify({
+              title: document.getElementById('seoTitle').value,
+              description: document.getElementById('seoDescription').value,
+              keywords: document.getElementById('seoKeywords').value,
+              sitemapUrl: document.getElementById('seoSitemap').value,
+              defaultUrl: document.getElementById('seoUrl').value
+            })
+          });
+          showAlert('Đã lưu cấu hình SEO.', 'success');
+        } catch (err) { showAlert(err.message, 'error'); }
+      });
+      document.getElementById('bannerForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        try {
+          await apiRequest('/api/system/banners', {
+            method: 'POST',
+            body: JSON.stringify({ title: document.getElementById('bannerTitle').value, imageUrl: document.getElementById('bannerImage').value, linkUrl: document.getElementById('bannerLink').value })
+          });
+          event.target.reset();
+          await loadSystem();
+          showAlert('Đã thêm banner.', 'success');
+        } catch (err) { showAlert(err.message, 'error'); }
+      });
+      document.getElementById('adForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        try {
+          await apiRequest('/api/system/ads', {
+            method: 'POST',
+            body: JSON.stringify({ name: document.getElementById('adName').value, position: document.getElementById('adPosition').value, code: document.getElementById('adCode').value })
+          });
+          event.target.reset();
+          await loadSystem();
+          showAlert('Đã thêm quảng cáo.', 'success');
+        } catch (err) { showAlert(err.message, 'error'); }
+      });
+      document.getElementById('bannerList').addEventListener('click', toggleSystemItem);
+      document.getElementById('adList').addEventListener('click', toggleSystemItem);
+    }
+
+    async function loadOperationsData() {
+      await Promise.all([loadReports(), loadNotifications(), loadAnalytics()]);
+      if (currentIdentity.role === 'superadmin') await Promise.all([loadFinance(), loadSystem()]);
+    }
+
+    async function loadReports() {
+      try {
+        const params = new URLSearchParams({
+          status: document.getElementById('reportStatusFilter').value,
+          q: document.getElementById('reportSearch').value.trim()
+        });
+        const result = await apiRequest(`/api/reports?${params}`);
+        document.getElementById('reportTotalStat').textContent = result.stats.total;
+        document.getElementById('reportPendingStat').textContent = result.stats.pending;
+        document.getElementById('reportResolvedStat').textContent = result.stats.resolved;
+        document.getElementById('reportList').innerHTML = result.data.length ? result.data.map(report => {
+          const typeNames = { image_error: 'Lỗi ảnh', lost_chapter: 'Mất chương', wrong_order: 'Sai thứ tự', typo: 'Lỗi chính tả', other: 'Khác' };
+          const statusNames = { pending: 'Chờ xử lý', processing: 'Đang xử lý', resolved: 'Đã xử lý' };
+          return `<article class="rounded-lg border border-slate-200 p-3">
+            <div class="flex flex-wrap justify-between gap-3"><div><span class="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold">${typeNames[report.type] || 'Khác'}</span><h3 class="mt-2 text-sm font-bold">${escapeHTML(report.storyTitle)}</h3><p class="text-xs text-slate-600">${escapeHTML(report.detail)}</p><p class="mt-1 text-xs text-slate-500">${escapeHTML(report.memberName)} · ${statusNames[report.status]}</p></div><div class="flex flex-wrap gap-2"><input data-report-note="${report.id}" value="${escapeHTML(report.note)}" placeholder="Ghi chú xử lý" class="rounded-lg border border-slate-200 px-2 py-1 text-xs" />${report.status !== 'processing' ? `<button type="button" data-report-action="${report.id}" data-report-status="processing" class="rounded-lg bg-amber-100 px-2 py-1 text-xs font-bold text-amber-800">Đang xử lý</button>` : ''}${report.status !== 'resolved' ? `<button type="button" data-report-action="${report.id}" data-report-status="resolved" class="rounded-lg bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-800">Đã xử lý</button>` : ''}</div></div>
+          </article>`;
+        }).join('') : '<p class="text-sm italic text-slate-500">Không có phản hồi phù hợp.</p>';
+      } catch (err) { showAlert(err.message, 'error'); }
+    }
+
+    async function loadNotifications() {
+      try {
+        const result = await apiRequest('/api/notifications');
+        document.getElementById('notificationRecipient').innerHTML = allMembers.map(member => `<option value="${member.id}">${escapeHTML(member.name)} (@${escapeHTML(member.username)})</option>`).join('');
+        document.getElementById('notificationList').innerHTML = result.data.length ? result.data.map(item => `
+          <article class="flex flex-wrap justify-between gap-3 rounded-lg border border-slate-200 p-3">
+            <div><strong class="text-sm">${escapeHTML(item.title)}</strong><span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px]">${item.scope === 'all' ? 'Toàn hệ thống' : `Riêng: ${escapeHTML(item.recipientName || 'Tài khoản')}`}</span><p class="mt-1 text-xs text-slate-600">${escapeHTML(item.message)}</p></div>
+            <button type="button" data-notification-status-id="${item.id}" data-notification-status="${item.status === 'active' ? 'inactive' : 'active'}" class="h-fit rounded-lg ${item.status === 'active' ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'} px-3 py-1.5 text-xs font-bold">${item.status === 'active' ? 'Tắt thông báo' : 'Kích hoạt'}</button>
+          </article>`).join('') : '<p class="text-sm italic text-slate-500">Chưa có thông báo.</p>';
+      } catch (err) { showAlert(err.message, 'error'); }
+    }
+
+    async function loadAnalytics() {
+      try {
+        const result = await apiRequest(`/api/analytics?period=${document.getElementById('analyticsPeriod').value}`);
+        const data = result.data;
+        document.getElementById('analyticsViews').textContent = data.totalViews.toLocaleString('vi-VN');
+        document.getElementById('analyticsMembers').textContent = data.newMembers;
+        document.getElementById('analyticsChapters').textContent = data.newChaptersToday;
+        const max = Math.max(...data.views, 1);
+        document.getElementById('analyticsChart').innerHTML = data.views.map((value, index) => `<div class="flex flex-1 flex-col justify-end text-center"><span class="mb-1 text-[9px] text-slate-500">${value.toLocaleString('vi-VN')}</span><div class="rounded-t bg-indigo-500" style="height:${Math.max(8, value / max * 160)}px"></div><span class="mt-1 text-[10px]">${data.labels[index] || ''}</span></div>`).join('');
+        document.getElementById('topStoryList').innerHTML = data.topViews.map((story, index) => `<article class="flex justify-between gap-3 rounded-lg border border-slate-100 p-2"><div><strong class="text-sm">#${index + 1} ${escapeHTML(story.title)}</strong><p class="text-xs text-slate-500">${story.views.toLocaleString('vi-VN')} lượt xem · ${story.followers} theo dõi · ${story.searches} tìm kiếm</p></div></article>`).join('');
+      } catch (err) { showAlert(err.message, 'error'); }
+    }
+
+    async function loadFinance() {
+      try {
+        const result = await apiRequest('/api/finance');
+        const data = result.data;
+        document.getElementById('financeRevenue').textContent = data.revenue.gross.toLocaleString('vi-VN') + ' VNĐ';
+        document.getElementById('authorShare').textContent = `${data.revenue.authorShare * 100}%`;
+        document.getElementById('teamShare').textContent = `${data.revenue.teamShare * 100}%`;
+        document.getElementById('coinMemberId').innerHTML = allMembers.map(member => `<option value="${member.id}">${escapeHTML(member.name)} (${member.coins} xu)</option>`).join('');
+        document.getElementById('vipEnabled').checked = data.vipSettings.enabled;
+        document.getElementById('vipAdFreeEnabled').checked = data.vipSettings.adFreeEnabled;
+        document.getElementById('vipAdFreePrice').value = data.vipSettings.adFreePrice;
+        document.getElementById('vipPackages').value = data.vipSettings.memberPackages.map(item => `${item.name}|${item.price}|${item.durationDays}|${item.coinBonus}`).join('\n');
+        document.getElementById('vipChapterPrices').value = Object.entries(data.vipChapterPrices).map(([id, price]) => `${id}:${price}`).join(', ');
+        document.getElementById('transactionList').innerHTML = data.transactions.map(item => `<article class="flex justify-between rounded-lg bg-slate-50 p-2 text-xs"><div><strong>${escapeHTML(item.memberName)}</strong> · ${escapeHTML(item.note)}<p class="text-slate-500">${escapeHTML(item.method)} · ${formatMemberDate(item.createdAt)}</p></div><strong class="${item.amount >= 0 ? 'text-emerald-700' : 'text-red-700'}">${item.amount >= 0 ? '+' : ''}${item.amount} xu</strong></article>`).join('');
+      } catch (err) { showAlert(err.message, 'error'); }
+    }
+
+    async function loadSystem() {
+      try {
+        const result = await apiRequest('/api/system');
+        const data = result.data;
+        document.getElementById('siteName').value = data.settings.siteName;
+        document.getElementById('siteLogo').value = data.settings.logoUrl;
+        document.getElementById('siteFavicon').value = data.settings.faviconUrl;
+        document.getElementById('contactEmail').value = data.settings.contactEmail;
+        document.getElementById('footerText').value = data.settings.footerText;
+        document.getElementById('maintenanceEnabled').checked = data.settings.maintenanceEnabled;
+        document.getElementById('maintenanceMessage').value = data.settings.maintenanceMessage;
+        document.getElementById('seoTitle').value = data.seo.title;
+        document.getElementById('seoDescription').value = data.seo.description;
+        document.getElementById('seoKeywords').value = data.seo.keywords;
+        document.getElementById('seoSitemap').value = data.seo.sitemapUrl;
+        document.getElementById('seoUrl').value = data.seo.defaultUrl;
+        document.getElementById('bannerList').innerHTML = data.banners.map(item => `<article class="flex items-center justify-between rounded-lg border border-slate-100 p-2 text-xs"><div><strong>${escapeHTML(item.title)}</strong><p class="text-slate-500">${item.active ? 'Đang bật' : 'Đã tắt'}</p></div><button type="button" data-system-kind="banner" data-system-id="${item.id}" data-system-active="${item.active ? 'false' : 'true'}" class="rounded-lg px-2 py-1 font-bold ${item.active ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}">${item.active ? 'Tắt' : 'Bật'}</button></article>`).join('');
+        document.getElementById('adList').innerHTML = data.ads.map(item => `<article class="flex items-center justify-between rounded-lg border border-slate-100 p-2 text-xs"><div><strong>${escapeHTML(item.name)}</strong><p class="text-slate-500">${escapeHTML(item.position)} · ${item.active ? 'Đang bật' : 'Đã tắt'}</p></div><button type="button" data-system-kind="ad" data-system-id="${item.id}" data-system-active="${item.active ? 'false' : 'true'}" class="rounded-lg px-2 py-1 font-bold ${item.active ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}">${item.active ? 'Tắt' : 'Bật'}</button></article>`).join('');
+      } catch (err) { showAlert(err.message, 'error'); }
+    }
+
+    async function toggleSystemItem(event) {
+      const button = event.target.closest('[data-system-kind]');
+      if (!button) return;
+      const kind = button.dataset.systemKind;
+      try {
+        await apiRequest(`/api/system/${kind === 'banner' ? 'banners' : 'ads'}/${button.dataset.systemId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ active: button.dataset.systemActive === 'true' })
+        });
+        await loadSystem();
+      } catch (err) { showAlert(err.message, 'error'); }
     }
 
     function bindMemberActions() {

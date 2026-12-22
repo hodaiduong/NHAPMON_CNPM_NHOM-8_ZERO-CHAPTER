@@ -471,6 +471,68 @@ let comments = [
 ];
 let nextCommentId = 6;
 
+let readerReports = [
+  { id: 1, memberId: 1, memberName: 'Nguyễn Minh Thư', type: 'lost_chapter', storyId: 1, storyTitle: 'Phàm Nhân Tu Tiên', chapterId: 102, detail: 'Chương 2 không mở được trên điện thoại.', status: 'pending', createdAt: '2026-12-21T09:20:00+07:00', handledAt: null, note: '' },
+  { id: 2, memberId: 2, memberName: 'Trần Quốc Bảo', type: 'image_error', storyId: 3, storyTitle: 'Lời Hẹn Dưới Trời Sao', chapterId: 104, detail: 'Một số ảnh minh họa bị hiển thị chấm than.', status: 'processing', createdAt: '2026-12-21T14:35:00+07:00', handledAt: null, note: 'Đã chuyển cho bộ phận nội dung.' },
+  { id: 3, memberId: 4, memberName: 'Phạm Linh Chi', type: 'typo', storyId: 4, storyTitle: 'Mật Mã Hòn Đảo', chapterId: 106, detail: 'Câu đầu chương có lỗi chính tả “thủy văn”.', status: 'resolved', createdAt: '2026-12-20T18:10:00+07:00', handledAt: '2026-12-21T08:30:00+07:00', note: 'Đã sửa chính tả.' },
+  { id: 4, memberId: 2, memberName: 'Trần Quốc Bảo', type: 'wrong_order', storyId: 2, storyTitle: 'Đấu Phá Thương Khung', chapterId: 103, detail: 'Thứ tự chương trên mục lục bị đảo.', status: 'pending', createdAt: '2026-12-22T07:45:00+07:00', handledAt: null, note: '' }
+];
+let nextReportId = 5;
+
+let notifications = [
+  { id: 1, title: 'Bảo trì hệ thống', message: 'Hệ thống sẽ bảo trì lúc 23:00 - 23:30 hôm nay.', scope: 'all', recipientId: null, priority: 'warning', status: 'active', createdAt: '2026-12-21T16:00:00+07:00' },
+  { id: 2, title: 'Sự kiện mùa lễ', message: 'Đăng nhập mỗi ngày nhận thêm xu VIP.', scope: 'member', recipientId: 1, priority: 'info', status: 'active', createdAt: '2026-12-21T17:20:00+07:00' }
+];
+let nextNotificationId = 3;
+
+let coinTransactions = [
+  { id: 1, memberId: 1, memberName: 'Nguyễn Minh Thư', type: 'deposit', method: 'Chuyển khoản', amount: 500, balanceAfter: 1250, note: 'Nạp gói 500 xu', status: 'completed', createdAt: '2026-12-20T10:10:00+07:00' },
+  { id: 2, memberId: 2, memberName: 'Trần Quốc Bảo', type: 'manual', method: 'Cộng xu thủ công', amount: 100, balanceAfter: 340, note: 'Bồi hoàn sự cố thanh toán', status: 'completed', createdAt: '2026-12-21T12:15:00+07:00' },
+  { id: 3, memberId: 3, memberName: 'Lê Văn Nam', type: 'purchase', method: 'Xu VIP', amount: -50, balanceAfter: 0, note: 'Mở khóa chương VIP', status: 'completed', createdAt: '2026-12-21T13:40:00+07:00' }
+];
+let nextCoinTransactionId = 4;
+
+let vipSettings = {
+  enabled: true,
+  adFreeEnabled: true,
+  adFreePrice: 299000,
+  memberPackages: [
+    { id: 1, name: 'VIP Tháng', price: 79000, durationDays: 30, coinBonus: 100 },
+    { id: 2, name: 'VIP 3 Tháng', price: 199000, durationDays: 90, coinBonus: 350 }
+  ]
+};
+let vipChapterPrices = {
+  102: 20, 105: 25, 106: 30
+};
+
+let banners = [
+  { id: 1, title: 'Tu Tiên Mùa Mới', imageUrl: 'https://www.gstatic.com/webp/gallery/1.jpg', linkUrl: '/story/1', position: 'hero', active: true },
+  { id: 2, title: 'Sự kiện Tháng 12', imageUrl: 'https://www.gstatic.com/webp/gallery/2.jpg', linkUrl: '/event', position: 'sidebar', active: true }
+];
+let nextBannerId = 3;
+let ads = [
+  { id: 1, name: 'Banner đầu trang', position: 'top', format: 'banner', code: '<div>Quảng cáo demo</div>', active: true },
+  { id: 2, name: 'Popup khuyến mãi', position: 'popup', format: 'popup', code: '<div>Ưu đãi VIP</div>', active: false }
+];
+let nextAdId = 3;
+
+let seoSettings = {
+  title: 'ZERO-CHAPTER - Đọc truyện trực tuyến',
+  description: 'Kho truyện chữ và truyện tranh miễn phí, cập nhật chương mới mỗi ngày.',
+  keywords: 'đọc truyện, truyện chữ, truyện tranh, truyện mới',
+  sitemapUrl: '/sitemap.xml',
+  defaultUrl: 'https://zero-chapter.example'
+};
+let systemSettings = {
+  siteName: 'ZERO-CHAPTER',
+  logoUrl: '',
+  faviconUrl: '',
+  footerText: '© 2026 ZERO-CHAPTER. Mọi quyền được bảo lưu.',
+  contactEmail: 'support@zero-chapter.example',
+  maintenanceEnabled: false,
+  maintenanceMessage: 'Hệ thống đang bảo trì, vui lòng quay lại sau.'
+};
+
 let members = [
   {
     id: 1,
@@ -571,6 +633,10 @@ function hasPermission(user, resource, action, entity) {
   }
   if (resource === 'members') {
     return user.role === 'moderator' && ['read', 'status'].includes(action);
+  }
+  if (['reports', 'notifications', 'analytics', 'finance', 'system'].includes(resource)) {
+    if (action === 'read' && ['reports', 'notifications', 'analytics'].includes(resource)) return user.role === 'moderator';
+    if (resource === 'reports' && action === 'status') return user.role === 'moderator';
   }
   if (resource === 'roles') return false;
   return false;
@@ -841,6 +907,217 @@ app.delete('/api/comments/:id', authorize('comments', 'delete', req =>
   const id = Number(req.params.id);
   comments = comments.filter(comment => comment.id !== id);
   res.json({ success: true, message: 'Đã xóa bình luận.' });
+});
+
+app.get('/api/reports', authorize('reports', 'read'), (req, res) => {
+  const status = String(req.query.status || 'all');
+  const type = String(req.query.type || 'all');
+  const query = String(req.query.q || '').trim().toLocaleLowerCase();
+  const data = readerReports
+    .filter(report => status === 'all' || report.status === status)
+    .filter(report => type === 'all' || report.type === type)
+    .filter(report => !query || `${report.memberName} ${report.storyTitle} ${report.detail}`.toLocaleLowerCase().includes(query));
+  res.json({
+    success: true,
+    data,
+    stats: {
+      total: readerReports.length,
+      pending: readerReports.filter(item => item.status === 'pending').length,
+      processing: readerReports.filter(item => item.status === 'processing').length,
+      resolved: readerReports.filter(item => item.status === 'resolved').length
+    }
+  });
+});
+
+app.patch('/api/reports/:id', authorize('reports', 'status', req =>
+  readerReports.find(report => report.id === Number(req.params.id))), (req, res) => {
+  const report = readerReports.find(item => item.id === Number(req.params.id));
+  if (!report) return res.status(404).json({ success: false, message: 'Không tìm thấy phản hồi.' });
+  const status = String(req.body.status || '').trim();
+  if (!['pending', 'processing', 'resolved'].includes(status)) {
+    return res.status(400).json({ success: false, message: 'Trạng thái xử lý không hợp lệ.' });
+  }
+  report.status = status;
+  report.note = String(req.body.note || report.note).trim();
+  report.handledAt = status === 'resolved' ? new Date().toISOString() : null;
+  res.json({ success: true, message: 'Đã cập nhật trạng thái phản hồi.', data: report });
+});
+
+app.get('/api/notifications', authorize('notifications', 'read'), (req, res) => res.json({ success: true, data: notifications }));
+
+app.post('/api/notifications', authorize('notifications', 'write'), (req, res) => {
+  const title = String(req.body.title || '').trim();
+  const message = String(req.body.message || '').trim();
+  const scope = req.body.scope === 'member' ? 'member' : 'all';
+  const recipientId = scope === 'member' ? Number(req.body.recipientId) : null;
+  if (!title || !message) return res.status(400).json({ success: false, message: 'Tiêu đề và nội dung thông báo là bắt buộc.' });
+  if (scope === 'member' && !members.some(member => member.id === recipientId)) {
+    return res.status(400).json({ success: false, message: 'Tài khoản nhận thông báo không tồn tại.' });
+  }
+  const notification = {
+    id: nextNotificationId++,
+    title,
+    message,
+    scope,
+    recipientId,
+    recipientName: scope === 'member' ? members.find(member => member.id === recipientId)?.name : null,
+    priority: ['info', 'warning', 'success'].includes(req.body.priority) ? req.body.priority : 'info',
+    status: 'active',
+    createdAt: new Date().toISOString()
+  };
+  notifications.unshift(notification);
+  res.status(201).json({ success: true, message: 'Đã gửi thông báo.', data: notification });
+});
+
+app.patch('/api/notifications/:id/status', authorize('notifications', 'write', req =>
+  notifications.find(item => item.id === Number(req.params.id))), (req, res) => {
+  const notification = notifications.find(item => item.id === Number(req.params.id));
+  if (!notification) return res.status(404).json({ success: false, message: 'Không tìm thấy thông báo.' });
+  const status = String(req.body.status || '').trim();
+  if (!['active', 'inactive'].includes(status)) return res.status(400).json({ success: false, message: 'Trạng thái thông báo không hợp lệ.' });
+  notification.status = status;
+  res.json({ success: true, message: 'Đã cập nhật thông báo.', data: notification });
+});
+
+app.get('/api/analytics', authorize('analytics', 'read'), (req, res) => {
+  const period = String(req.query.period || 'week');
+  const views = period === 'month'
+    ? [6200, 7350, 8120, 9050, 8840, 10240, 11580, 12010, 10890, 12440, 13120, 13750]
+    : period === 'day'
+      ? [820, 960, 1040, 980, 1180, 1320, 1450]
+      : [34200, 38600, 42100, 39800, 45100, 48200, 51200];
+  const topViews = [...stories]
+    .sort((a, b) => b.id - a.id)
+    .slice(0, 5)
+    .map((story, index) => ({ id: story.id, title: story.title, views: [18420, 15100, 12880, 10440, 8920][index] || 5000, followers: [980, 840, 720, 610, 530][index] || 300, searches: [1320, 1180, 950, 760, 640][index] || 200 }));
+  res.json({
+    success: true,
+    data: {
+      period,
+      views,
+      labels: period === 'month'
+        ? ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12']
+        : period === 'day'
+          ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+          : ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'CN'],
+      topViews,
+      newMembers: members.length,
+      newChaptersToday: chapters.filter(chapter => chapter.scheduledAt && new Date(chapter.scheduledAt).toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10)).length || 3,
+      totalViews: views.reduce((sum, value) => sum + value, 0)
+    }
+  });
+});
+
+app.get('/api/finance', authorize('finance', 'read'), (req, res) => {
+  res.json({
+    success: true,
+    data: {
+      transactions: coinTransactions,
+      vipSettings,
+      vipChapterPrices,
+      revenue: {
+        gross: coinTransactions.filter(item => item.amount > 0).reduce((sum, item) => sum + item.amount * 100, 0),
+        authorShare: 0.7,
+        teamShare: 0.3
+      }
+    }
+  });
+});
+
+app.post('/api/finance/coin-adjustment', authorize('finance', 'write'), (req, res) => {
+  const memberId = Number(req.body.memberId);
+  const amount = Number(req.body.amount);
+  const member = members.find(item => item.id === memberId);
+  if (!member) return res.status(404).json({ success: false, message: 'Không tìm thấy thành viên.' });
+  if (!Number.isInteger(amount) || amount === 0) return res.status(400).json({ success: false, message: 'Số xu điều chỉnh phải là số nguyên khác 0.' });
+  if (member.coins + amount < 0) return res.status(400).json({ success: false, message: 'Số xu không đủ để trừ.' });
+  member.coins += amount;
+  const transaction = {
+    id: nextCoinTransactionId++,
+    memberId,
+    memberName: member.name,
+    type: 'manual',
+    method: amount > 0 ? 'Cộng xu thủ công' : 'Trừ xu thủ công',
+    amount,
+    balanceAfter: member.coins,
+    note: String(req.body.note || 'Điều chỉnh thủ công').trim(),
+    status: 'completed',
+    createdAt: new Date().toISOString()
+  };
+  coinTransactions.unshift(transaction);
+  res.status(201).json({ success: true, message: 'Đã điều chỉnh số xu.', data: transaction });
+});
+
+app.put('/api/finance/settings', authorize('finance', 'write'), (req, res) => {
+  vipSettings = {
+    ...vipSettings,
+    enabled: req.body.enabled !== false,
+    adFreeEnabled: req.body.adFreeEnabled !== false,
+    adFreePrice: Math.max(0, Number(req.body.adFreePrice) || 0),
+    memberPackages: Array.isArray(req.body.memberPackages) ? req.body.memberPackages.map((item, index) => ({
+      id: Number(item.id) || index + 1,
+      name: String(item.name || '').trim(),
+      price: Math.max(0, Number(item.price) || 0),
+      durationDays: Math.max(1, Number(item.durationDays) || 30),
+      coinBonus: Math.max(0, Number(item.coinBonus) || 0)
+    })).filter(item => item.name) : vipSettings.memberPackages
+  };
+  res.json({ success: true, message: 'Đã lưu cấu hình VIP.', data: vipSettings });
+});
+
+app.put('/api/finance/vip-chapters', authorize('finance', 'write'), (req, res) => {
+  if (!req.body.prices || typeof req.body.prices !== 'object') {
+    return res.status(400).json({ success: false, message: 'Danh sách giá VIP không hợp lệ.' });
+  }
+  vipChapterPrices = Object.fromEntries(Object.entries(req.body.prices).map(([chapterId, price]) => [chapterId, Math.max(0, Number(price) || 0)]));
+  res.json({ success: true, message: 'Đã cập nhật giá chương VIP.', data: vipChapterPrices });
+});
+
+app.get('/api/system', authorize('system', 'read'), (req, res) => {
+  res.json({ success: true, data: { banners, ads, seo: seoSettings, settings: systemSettings } });
+});
+
+app.put('/api/system/settings', authorize('system', 'write'), (req, res) => {
+  systemSettings = { ...systemSettings, ...req.body, maintenanceEnabled: req.body.maintenanceEnabled === true };
+  res.json({ success: true, message: 'Đã lưu cài đặt chung.', data: systemSettings });
+});
+
+app.put('/api/system/seo', authorize('system', 'write'), (req, res) => {
+  seoSettings = { ...seoSettings, ...req.body };
+  res.json({ success: true, message: 'Đã lưu cấu hình SEO.', data: seoSettings });
+});
+
+app.post('/api/system/banners', authorize('system', 'write'), (req, res) => {
+  const title = String(req.body.title || '').trim();
+  const imageUrl = String(req.body.imageUrl || '').trim();
+  if (!title || !imageUrl) return res.status(400).json({ success: false, message: 'Tên banner và URL ảnh là bắt buộc.' });
+  const banner = { id: nextBannerId++, title, imageUrl, linkUrl: String(req.body.linkUrl || '').trim(), position: String(req.body.position || 'hero'), active: req.body.active !== false };
+  banners.push(banner);
+  res.status(201).json({ success: true, message: 'Đã thêm banner.', data: banner });
+});
+
+app.patch('/api/system/banners/:id', authorize('system', 'write'), (req, res) => {
+  const banner = banners.find(item => item.id === Number(req.params.id));
+  if (!banner) return res.status(404).json({ success: false, message: 'Không tìm thấy banner.' });
+  Object.assign(banner, req.body);
+  banner.active = req.body.active !== false;
+  res.json({ success: true, message: 'Đã cập nhật banner.', data: banner });
+});
+
+app.post('/api/system/ads', authorize('system', 'write'), (req, res) => {
+  const name = String(req.body.name || '').trim();
+  if (!name) return res.status(400).json({ success: false, message: 'Tên quảng cáo là bắt buộc.' });
+  const ad = { id: nextAdId++, name, position: String(req.body.position || 'top'), format: String(req.body.format || 'banner'), code: String(req.body.code || ''), active: req.body.active !== false };
+  ads.push(ad);
+  res.status(201).json({ success: true, message: 'Đã thêm quảng cáo.', data: ad });
+});
+
+app.patch('/api/system/ads/:id', authorize('system', 'write'), (req, res) => {
+  const ad = ads.find(item => item.id === Number(req.params.id));
+  if (!ad) return res.status(404).json({ success: false, message: 'Không tìm thấy quảng cáo.' });
+  Object.assign(ad, req.body);
+  ad.active = req.body.active !== false;
+  res.json({ success: true, message: 'Đã cập nhật quảng cáo.', data: ad });
 });
 
 app.get('/api/auth/demo-identities', (req, res) => {

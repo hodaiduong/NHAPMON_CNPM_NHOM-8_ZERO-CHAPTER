@@ -149,6 +149,26 @@ test('role permissions protect stories, chapters, comments, members, and role as
     body: { ids: [spamComment.data.data.id] }
   })).status, 200);
 
+  const reports = await request('/api/reports', { identity: 'moderator' });
+  assert.equal(reports.status, 200);
+  assert.equal(reports.data.stats.total >= 1, true);
+  assert.equal((await request('/api/reports/1', {
+    identity: 'moderator',
+    method: 'PATCH',
+    body: { status: 'resolved', note: 'Test đã xử lý' }
+  })).status, 200);
+
+  const notification = await request('/api/notifications', {
+    identity: 'superadmin',
+    method: 'POST',
+    body: { title: 'Thông báo test', message: 'Nội dung test', scope: 'all', priority: 'info' }
+  });
+  assert.equal(notification.status, 201);
+
+  assert.equal((await request('/api/analytics?period=week', { identity: 'moderator' })).status, 200);
+  assert.equal((await request('/api/finance', { identity: 'superadmin' })).status, 200);
+  assert.equal((await request('/api/system', { identity: 'superadmin' })).status, 200);
+
   const roleChange = await request('/api/auth/demo-identities/author/role', {
     identity: 'superadmin',
     method: 'PUT',
