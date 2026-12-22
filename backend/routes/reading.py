@@ -21,14 +21,6 @@ STATUS = {"ongoing": "DANG_TIEN_HANH", "completed": "HOAN_THANH", "paused": "TAM
 def unavailable(exc):
     return error("Chưa kết nối được thư viện.", 503)
 
-
-@reading.after_request
-def private_data(response):
-    if request.path.startswith(("/api/history", "/api/favorites")):
-        response.headers["Cache-Control"] = "no-store"
-    return response
-
-
 def asset(path):
     if not path or path.startswith("https://"):
         return path
