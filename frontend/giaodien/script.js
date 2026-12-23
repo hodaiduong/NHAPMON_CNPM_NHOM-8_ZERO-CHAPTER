@@ -350,7 +350,7 @@ function bindAccount(){
  $('#access .switch').onclick=()=>show(!$('#loginForm').hidden)
  $('#access .close').onclick=()=>dialog.close()
  dialog.onclose=()=>{
-  for(const field of dialog.querySelectorAll('input[type=password]'))field.value=''
+  for(const field of dialog.querySelectorAll('input[autocomplete$=password]'))field.value=''
  }
  if(!sessionKnown)return
  enableForms()
@@ -359,7 +359,7 @@ function bindAccount(){
   form.onsubmit=async e=>{
    e.preventDefault()
    const msg=$('#'+action+'Message')
-   const button=form.querySelector('button')
+   const button=form.querySelector('button[type=submit]')
    const payload={email:$('#'+action+'Email').value.trim(),password:$('#'+action+'Password').value}
    if(action==='register'){
     payload.name=$('#registerName').value.trim()

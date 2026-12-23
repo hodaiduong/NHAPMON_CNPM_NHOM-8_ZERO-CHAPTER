@@ -1,0 +1,45 @@
+.zc-field {
+  position: relative;
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+#access .zc-field { margin-top: 7px }
+.auth-box .zc-field { margin-bottom: 20px }
+form .zc-field input {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding-right: 46px;
+  box-sizing: border-box;
+}
+.zc-field input::-ms-reveal, .zc-field input::-ms-clear { display: none }
+form .zc-field button.field-action {
+  position: absolute;
+  inset: 0 2px 0 auto;
+  margin: auto 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 100%;
+  max-height: 42px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  color: inherit;
+  opacity: .72;
+  cursor: pointer;
+  transform: none;
+}
+form .zc-field button.field-action:hover,
+form .zc-field button.field-action:focus-visible {
+  opacity: 1;
+  color: var(--accent, currentColor);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.zc-field button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px }
+form .zc-field input:placeholder-shown + button.field-clear,
+form .zc-field input:disabled + button.field-action,
+form .zc-field input:read-only + button.field-clear { display: none }

@@ -85,16 +85,6 @@ function setupRecovery() {
     status.textContent = text
   }
 
-  for (const button of fields.querySelectorAll('[data-toggle]')) {
-    button.onclick = () => {
-      const input = byId(button.dataset.toggle)
-      const show = input.type === 'password'
-      input.type = show ? 'text' : 'password'
-      button.textContent = show ? 'Ẩn' : 'Hiện'
-      button.setAttribute('aria-pressed', String(show))
-    }
-  }
-
   function render() {
     const reset = Boolean(code)
     byId('emailFields').hidden = reset
