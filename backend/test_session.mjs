@@ -3,11 +3,17 @@ import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
 
-function browser(fetch, port = 5500, mode = 'flask') {
+function browser(fetch, href = 'http://localhost:5500/', mode = null) {
   const storage = new Map()
-  const window = {zcBackendMode: mode}
+  const window = {}
+  const document = {
+    querySelector(selector) {
+      assert.equal(selector, 'meta[name="zc-api"]')
+      return mode ? {content: mode} : null
+    }
+  }
   vm.runInNewContext(readFileSync(new URL('../frontend/login/session.js', import.meta.url), 'utf8'), {
-    window, URL, AbortSignal, fetch, location: new URL('http://localhost:' + port + '/'),
+    window, document, URL, AbortSignal, fetch, location: new URL(href),
     sessionStorage: {
       getItem: key => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
@@ -54,13 +60,47 @@ test('Rejected refresh clears credentials', async () => {
   assert.equal(calls, 3)
 })
 
-test('D1 continues to use same-origin cookies', async () => {
+test('Only a Flask proxy can receive credentials on the public site', async () => {
+  for (const mode of ['d1', null, 'unknown']) {
+    let calls = 0
+    const client = browser(async () => { calls++ }, 'https://iamduonq.id.vn/trang-chu', mode)
+    assert.equal(client.flaskReady, false)
+    for (const path of ['auth/login', 'auth/register', 'auth/forgot-password', 'auth/reset-password', 'auth/refresh', 'auth/logout', 'favorites']) {
+      await assert.rejects(client.api(path, 'POST', {}), /Flask/)
+    }
+    assert.equal(await client.me(), null)
+    assert.equal(calls, 0)
+  }
+})
+
+test('Flask proxy uses bearer tokens without cookies', async () => {
   const client = browser(async (url, options) => {
-    assert.equal(options.credentials, 'same-origin')
-    assert.equal(options.headers.Authorization, undefined)
-    return Response.json(user)
-  }, 8787, 'd1')
-  assert.equal((await client.me()).name, user.name)
+    assert.equal(url.origin, 'https://iamduonq.id.vn')
+    assert.equal(options.credentials, 'omit')
+    if (url.pathname === '/api/auth/login') {
+      assert.equal(options.headers.Authorization, undefined)
+      return Response.json(session)
+    }
+    assert.equal(options.headers.Authorization, 'Bearer old')
+    if (url.pathname === '/api/favorites') {
+      assert.deepEqual(JSON.parse(options.body), {story_id: 5})
+    }
+    return Response.json({user})
+  }, 'https://iamduonq.id.vn/trang-chu', 'flask')
+  await client.api('auth/login', 'POST', {})
+  assert.equal((await client.me()).id, user.id)
+  await client.api('favorites', 'POST', {storyId: 5})
+  await assert.rejects(client.api('https://other.example/api/profile'), /API URL/)
+})
+
+test('Local frontend uses Flask and rejects a login response without tokens', async () => {
+  const client = browser(async (url, options) => {
+    assert.equal(url.href, 'http://127.0.0.1:5000/api/auth/login')
+    assert.equal(options.credentials, 'omit')
+    return Response.json({user})
+  })
+  await assert.rejects(client.api('auth/login', 'POST', {}), /Phiên không hợp lệ/)
+  assert.equal(client.hasSession(), false)
 })
 
 test('Registration never saves a session, even if the server returns tokens', async () => {
