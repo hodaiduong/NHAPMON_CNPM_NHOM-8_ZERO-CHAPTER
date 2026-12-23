@@ -4,11 +4,11 @@ import os
 from routes.auth.auth import auth_bp
 from pathlib import Path
 from dotenv import load_dotenv
-from flask import Flask
+from flask import Flask, request
 from flask_cors import CORS
 from routes.favorites import favorites_bp
 from routes.history import history_bp
-from routes.reading import reading_bp
+from routes.admin import admin_bp
 
 # Đọc cấu hình từ file .env
 BASE_DIR = Path(__file__).resolve().parent
@@ -44,7 +44,16 @@ app.register_blueprint(auth_bp)
 app.register_blueprint(stories_bp)
 app.register_blueprint(favorites_bp)
 app.register_blueprint(history_bp)
-app.register_blueprint(reading_bp)
+app.register_blueprint(admin_bp)
+
+
+@app.after_request
+def private_library(response):
+    if request.blueprint in (favorites_bp.name, history_bp.name):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.route("/")
 def home():
     return {

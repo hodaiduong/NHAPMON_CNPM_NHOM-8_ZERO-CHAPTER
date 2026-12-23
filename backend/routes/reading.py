@@ -39,12 +39,18 @@ def genres():
 @reading.get("/stories")
 @reading.get("/stories/<int:story_id>")
 @reading.get("/stories/genre/<int:genre_id>")
-def stories(story_id=None, genre_id=None):
+@reading.get("/stories/search", defaults={"search": True})
+def stories(story_id=None, genre_id=None, search=False):
     relation = "story_genres!inner(genre_id)," if genre_id is not None else ""
     query = (get_supabase().table("stories")
              .select(relation + "id,title,description,cover_path,story_status,created_at,updated_at,"
                      "authors(pen_name),genres(name),chapters(count)")
              .eq("visibility", "published").eq("chapters.visibility", "published"))
+    if search:
+        keyword = request.args.get("keyword", "").strip()
+        if not keyword or len(keyword) > 255:
+            return error("Từ khóa cần từ 1 đến 255 ký tự.", 400)
+        query = query.ilike("title", f"%{keyword}%")
     if genre_id is not None:
         query = query.eq("story_genres.genre_id", genre_id)
     if story_id is not None:
@@ -75,9 +81,13 @@ def chapters(story_id):
 
 
 @reading.get("/chapters/<int:chapter_id>")
-def pages(chapter_id):
+@reading.get("/stories/<int:story_id>/chapters/<int:chapter_id>")
+def pages(chapter_id, story_id=None):
     client = get_supabase()
-    if not published_chapters(client).eq("id", chapter_id).execute().data:
+    query = published_chapters(client).eq("id", chapter_id)
+    if story_id is not None:
+        query = query.eq("story_id", story_id)
+    if not query.execute().data:
         return error("Không tìm thấy chương.", 404)
     # Chỉ lấy trang chữ, giữ số trang gốc để tiến độ đọc vẫn chính xác.
     rows = (client.table("chapter_pages").select("page_type,content,page_number")
