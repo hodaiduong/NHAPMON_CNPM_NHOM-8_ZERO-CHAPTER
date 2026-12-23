@@ -5,9 +5,8 @@ window.zcSession = (() => {
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
   const live = local && location.port === '5500' && configured === '/api/'
   const base = new URL(live ? 'http://127.0.0.1:5000/api/' : configured.replace(/\/?$/, '/'), location.href)
-  const worker = ['iamduonq.id.vn', 'www.iamduonq.id.vn', 'zerochapter.iamduonq.workers.dev'].includes(location.hostname)
-  const cookieMode = base.origin === location.origin && configured === '/api/' &&
-    (worker || (local && ['5050', '8787'].includes(location.port)))
+  // Flask dùng Bearer token. Chỉ bật cookie khi chủ động dùng Worker D1.
+  const cookieMode = window.zcBackendMode === 'd1' && base.origin === location.origin
   const key = 'zerochapter_session:' + base.href
   const sessionKey = 'zerochapter_current_user'
   let refreshing

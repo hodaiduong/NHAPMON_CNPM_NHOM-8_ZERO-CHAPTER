@@ -3,3 +3,4 @@ Flask-Cors
 supabase>=2.34.3,<3
 python-dotenv
 PyJWT
+gunicorn>=22; sys_platform != 'win32'
