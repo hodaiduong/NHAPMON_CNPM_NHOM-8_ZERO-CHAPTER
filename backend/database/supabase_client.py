@@ -24,7 +24,8 @@ if not SUPABASE_URL or not SUPABASE_KEY:
 # Khởi tạo một Supabase client duy nhất
 supabase: Client = create_client(
     SUPABASE_URL,
-    SUPABASE_KEY
+    SUPABASE_KEY,
+    options=ClientOptions(auto_refresh_token=False, persist_session=False)
 )
 
 

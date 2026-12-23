@@ -3,9 +3,9 @@ import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
 
-function browser(fetch, port = 5500) {
+function browser(fetch, port = 5500, mode = 'flask') {
   const storage = new Map()
-  const window = {}
+  const window = {zcBackendMode: mode}
   vm.runInNewContext(readFileSync(new URL('../frontend/login/session.js', import.meta.url), 'utf8'), {
     window, URL, AbortSignal, fetch, location: new URL('http://localhost:' + port + '/'),
     sessionStorage: {
@@ -59,7 +59,7 @@ test('D1 continues to use same-origin cookies', async () => {
     assert.equal(options.credentials, 'same-origin')
     assert.equal(options.headers.Authorization, undefined)
     return Response.json(user)
-  }, 8787)
+  }, 8787, 'd1')
   assert.equal((await client.me()).name, user.name)
 })
 
