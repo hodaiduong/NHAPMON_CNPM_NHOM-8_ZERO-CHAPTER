@@ -2,7 +2,21 @@ import { randomBytes, createHash, timingSafeEqual, scryptSync } from 'node:crypt
 import { Buffer } from 'node:buffer'
 
 const home = '/trang-chu'
-const profile = '/frontend/trang-ca-nhan/trangcanhan.html'
+const profile = '/trang-ca-nhan'
+const pages = new Map([
+  [home, '/giaodien/index.html'],
+  ['/doc-truyen', '/chitiettruyen/reader.html'],
+  [profile, '/trang-ca-nhan/trangcanhan.html'],
+  ['/quen-mat-khau', '/login/forgot-password.html']
+])
+const redirects = new Map([
+  ['/', home], ['/index.html', home], ['/frontend/index.html', home],
+  ['/frontend/giaodien/', home], ['/frontend/login/profile.html', profile]
+])
+for (const [route, file] of pages) {
+  redirects.set('/frontend' + file, route)
+  redirects.set(route + '/', route)
+}
 const ttl = 7 * 86400
 const digest = token => createHash('sha256').update(token).digest('hex')
 const derive = (password, salt) => scryptSync(password, salt, 32, { N:16384, r:8, p:5 })
@@ -170,11 +184,53 @@ async function api(req,db,url) {
   fail(404)
 }
 
+// Only opt into Flask when a trusted HTTPS origin is configured on the Worker.
+async function forwardApi(req, url, origin) {
+  try {
+    const upstream = new URL(origin)
+    if (upstream.protocol !== 'https:' || upstream.hostname === url.hostname ||
+        upstream.username || upstream.password || upstream.pathname !== '/' ||
+        upstream.search || upstream.hash) throw Error('Invalid Flask origin')
+    upstream.pathname = url.pathname
+    upstream.search = url.search
+    const headers = new Headers()
+    for (const name of ['Accept','Content-Type','Authorization']) {
+      if (req.headers.has(name)) headers.set(name,req.headers.get(name))
+    }
+    const result = await fetch(upstream, {
+      headers, method:req.method, body:req.body, redirect:'error', cache:'no-store'
+    })
+    const type = result.headers.get('Content-Type') || ''
+    if (result.status !== 204 && !type.includes('application/json')) {
+      return json({error:result.status === 404 ? 404 : 502, message:'API không khả dụng.'},
+        result.status === 404 ? 404 : 502)
+    }
+    return new Response(result.body, {status:result.status,
+      headers:{'Content-Type':'application/json','Cache-Control':'no-store'}})
+  } catch {
+    return json({error:502, message:'Không kết nối được máy chủ Flask.'},502)
+  }
+}
+
+function notFound(req) {
+  if (!req.headers.get('Accept')?.includes('text/html')) return new Response('Not found',{status:404})
+  return new Response(`<!doctype html><html lang="vi"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Không tìm thấy trang · ZeroChapter</title>
+    <link rel="stylesheet" href="/frontend/giaodien/fonts.css">
+    <link rel="stylesheet" href="/frontend/giaodien/style.css">
+    <main class="shell missing-page"><small>ZEROCHAPTER · 404</small>
+    <h1>Không tìm thấy trang</h1><p>Liên kết này có thể đã thay đổi hoặc không còn tồn tại.</p>
+    <a class="action" href="/trang-chu">Về kho truyện</a></main></html>`,
+    {status:404,headers:{'Content-Type':'text/html; charset=utf-8'}})
+}
+
 export default {
   async fetch(req,env) {
     const url = new URL(req.url)
     const path = url.pathname
     if (path === '/api' || path.startsWith('/api/')) {
+      if (env.FLASK_ORIGIN) return forwardApi(req, url, env.FLASK_ORIGIN)
       try { return await api(req,env.DB,url) }
       catch (error) {
         if (error instanceof Response) return error
@@ -182,17 +238,32 @@ export default {
         return json({error:500,status:'error',message:'Lỗi máy chủ.'},500)
       }
     }
-    if (['/', '/index.html', '/frontend/giaodien/index.html', '/frontend/giaodien/', '/trang-chu/'].includes(path)) {
-      return Response.redirect(url.origin+home+url.search,302)
+    const target = redirects.get(path)
+    if (target) return Response.redirect(url.origin + target + url.search, 302)
+    const file = pages.get(path)
+    if (file) {
+      url.pathname = file
+      const response = await env.ASSETS.fetch(new Request(url, req))
+      if (response.status !== 200 || req.method !== 'GET') return response
+      // Send the base before the browser preloads scripts and styles.
+      const mode = env.FLASK_ORIGIN ? 'flask' : 'd1'
+      const html = new HTMLRewriter().on('head', {
+        element(head) {
+          head.prepend(`<base href="/frontend${file}"><meta name="zc-api" content="${mode}">`, {html:true})
+        }
+      }).transform(response)
+      html.headers.set('Cache-Control','no-store')
+      return html
     }
-    if (path === home) {
-      url.pathname = '/giaodien/index.html'
+    // Let the original login page handle email confirmation query and fragment.
+    if (path === '/frontend/login/login.html') {
+      url.pathname = '/login/login.html'
       return env.ASSETS.fetch(new Request(url,req))
     }
-    const account = path.match(/^\/frontend\/login\/(login|register|profile)\.html$/)
-    if (account) return Response.redirect(url.origin+(account[1]==='profile'?profile:home+'?access='+account[1]),302)
-    if (!path.startsWith('/frontend/')) return new Response('Not found',{status:404})
+    if (path === '/frontend/login/register.html') return Response.redirect(url.origin + home + '?access=register', 302)
+    if (!path.startsWith('/frontend/')) return notFound(req)
     url.pathname = path.slice('/frontend'.length)
-    return env.ASSETS.fetch(new Request(url,req))
+    const asset = await env.ASSETS.fetch(new Request(url,req))
+    return asset.status === 404 ? notFound(req) : asset
   }
 }
