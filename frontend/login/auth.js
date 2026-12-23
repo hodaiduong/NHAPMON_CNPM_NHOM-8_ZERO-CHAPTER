@@ -2,7 +2,6 @@
 
 const byId = id => document.getElementById(id)
 const {api, clearSession, cookieMode} = zcSession
-const home = '../giaodien/index.html'
 
 function bind(formId, messageId, submit) {
   const form = byId(formId)
@@ -55,26 +54,6 @@ bind('registerForm', 'registerMessage', async form => {
   form.reset()
   return cookieMode ? 'Đã đăng ký. Bạn có thể đăng nhập.' :
     'Hãy mở thư xác nhận đăng ký, nhấn liên kết rồi quay lại đăng nhập. Kiểm tra cả thư rác.'
-})
-
-// Không giữ thông tin xác nhận Supabase trên thanh địa chỉ hoặc dùng
-// phiên trả về trong liên kết để tự đăng nhập.
-if (byId('loginForm') && location.hash) {
-  const params = new URLSearchParams(location.hash.slice(1))
-  if (params.get('type') === 'signup' || params.has('error_code')) {
-    history.replaceState(null, '', location.pathname + location.search)
-    byId('loginMessage').textContent = params.has('error_code')
-      ? 'Liên kết không hợp lệ hoặc đã hết hạn. Hãy kiểm tra thư mới nhất.'
-      : 'Hãy đăng nhập bằng email và mật khẩu đã đăng ký.'
-  }
-}
-
-bind('loginForm', 'loginMessage', async form => {
-  await api('auth/login', 'POST', {
-    email: byId('loginEmail').value.trim(), password: byId('loginPassword').value
-  })
-  form.reset()
-  location.replace(home)
 })
 
 if (byId('forgotPasswordForm')) setupRecovery()

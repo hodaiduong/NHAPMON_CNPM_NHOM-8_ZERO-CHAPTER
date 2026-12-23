@@ -6,8 +6,9 @@ from pathlib import Path
 from dotenv import load_dotenv
 from flask import Flask
 from flask_cors import CORS
-from routes.favorites import favorites_bp   
+from routes.favorites import favorites_bp
 from routes.history import history_bp
+from routes.reading import reading_bp
 
 # Đọc cấu hình từ file .env
 BASE_DIR = Path(__file__).resolve().parent
@@ -43,7 +44,7 @@ app.register_blueprint(auth_bp)
 app.register_blueprint(stories_bp)
 app.register_blueprint(favorites_bp)
 app.register_blueprint(history_bp)
-
+app.register_blueprint(reading_bp)
 @app.route("/")
 def home():
     return {
