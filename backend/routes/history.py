@@ -49,17 +49,20 @@ def save_history():
     page_number = data.get("pageNumber", 1)
 
     if (
-        isinstance(story_id, bool)
-        or not isinstance(story_id, int)
-        or story_id <= 0
-        or isinstance(chapter_id, bool)
-        or not isinstance(chapter_id, int)
-        or chapter_id <= 0
-        or isinstance(page_number, bool)
-        or not isinstance(page_number, int)
-        or page_number <= 0
-    ):
-        return error("storyId, chapterId và pageNumber không hợp lệ.", 400)
+            isinstance(story_id, bool)
+            or not isinstance(story_id, int)
+            or story_id <= 0
+            or isinstance(chapter_id, bool)
+            or not isinstance(chapter_id, int)
+            or chapter_id <= 0
+            or isinstance(page_number, bool)
+            or not isinstance(page_number, int)
+            or page_number <= 0
+        ):
+            return error(
+                "storyId, chapterId và pageNumber không hợp lệ.",
+                400
+            )
 
     try:
         # Kiểm tra truyện đã xuất bản.
