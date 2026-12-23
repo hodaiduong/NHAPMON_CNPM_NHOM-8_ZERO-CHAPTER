@@ -5,7 +5,7 @@ window.zcSession = (() => {
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
   const live = local && location.port === '5500' && configured === '/api/'
   const base = new URL(live ? 'http://127.0.0.1:5000/api/' : configured.replace(/\/?$/, '/'), location.href)
-  // Flask dùng Bearer token. Chỉ bật cookie khi chủ động dùng Worker D1.
+  // Flask mặc định dùng Bearer token.
   const cookieMode = window.zcBackendMode === 'd1' && base.origin === location.origin
   const key = 'zerochapter_session:' + base.href
   const sessionKey = 'zerochapter_current_user'
@@ -37,6 +37,10 @@ window.zcSession = (() => {
     const headers = {Accept: 'application/json'}
     if (token) headers.Authorization = 'Bearer ' + token
     if (body) headers['Content-Type'] = 'application/json'
+    // Flask accepts story_id while the D1 Worker uses storyId.
+    if (!cookieMode && path === 'favorites' && method === 'POST' && body?.storyId != null) {
+      body = {...body, story_id: body.storyId}
+    }
     const response = await fetch(url, {
       method, headers, body: JSON.stringify(body), cache: 'no-store', redirect: 'error',
       credentials: cookieMode ? 'same-origin' : 'omit', signal: AbortSignal.timeout(15000)
@@ -61,6 +65,14 @@ window.zcSession = (() => {
     }
     if (!response.ok) throw Object.assign(Error(path), {status: response.status})
     const data = response.status === 204 ? null : await response.json()
+    if (path === 'history' && method === 'GET' && Array.isArray(data)) {
+      return data.map(item => ({
+        ...item, storyId:item.storyId ?? item.story_id,
+        chapterId:item.chapterId ?? item.last_chapter_id,
+        pageNumber:item.pageNumber ?? item.last_page_number,
+        lastReadAt:item.lastReadAt ?? item.last_read_at
+      }))
+    }
     if (!cookieMode && path === 'auth/register' &&
         (data?.confirmation_required !== true || data.access_token || data.refresh_token)) {
       throw new Error('Máy chủ chưa yêu cầu xác nhận email.')

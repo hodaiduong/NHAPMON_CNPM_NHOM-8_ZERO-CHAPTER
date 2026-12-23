@@ -47,3 +47,15 @@ def require_auth(func):
         return func(*args, **kwargs)
 
     return wrapper
+
+
+def require_admin(view):
+    """require_auth verifies the JWT and loads the active profile under RLS."""
+    @wraps(view)
+    @require_auth
+    def wrapper(*args, **kwargs):
+        if g.account.get("role") != "admin":
+            return error("Bạn không có quyền Admin.", 403)
+        return view(*args, **kwargs)
+
+    return wrapper

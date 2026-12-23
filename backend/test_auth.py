@@ -45,7 +45,11 @@ class AuthTest(unittest.TestCase):
                 data = [{"id": 2, "name": "Kiếm hiệp"}]
             elif path == "/rest/v1/stories":
                 if req.url.params.get("select") == "id" and req.url.params.get("limit") == "1":
-                    return httpx.Response(200, json=[], request=req)
+                    if "id" not in req.url.params:  # Health probe, no story filter.
+                        return httpx.Response(200, json=[], request=req)
+                    self.assertEqual(req.url.params["visibility"], "eq.published")
+                    found = [{"id": 7}] if req.url.params["id"] == "eq.7" else []
+                    return httpx.Response(200, json=found, request=req)
                 self.assertEqual(req.url.params["visibility"], "eq.published")
                 if "story_genres.genre_id" in req.url.params:
                     self.assertEqual(req.url.params["story_genres.genre_id"], "eq.2")
@@ -53,14 +57,18 @@ class AuthTest(unittest.TestCase):
                          "story_status": "ongoing", "created_at": "2026-01-01T00:00:00Z",
                          "updated_at": "2026-01-02T00:00:00Z", "authors": [{"pen_name": "An"}],
                          "genres": [{"name": "Kiếm hiệp"}], "chapters": [{"count": 1}]}]
+            elif path == "/rest/v1/chapters" and req.url.params.get("select") == "id":
+                self.assertEqual(req.url.params["visibility"], "eq.published")
+                self.assertEqual(req.url.params["story_id"], "eq.7")
+                data = [{"id": 4}] if req.url.params["id"] == "eq.4" else []
             elif path == "/rest/v1/chapters":
                 self.assertEqual(req.url.params["stories.visibility"], "eq.published")
                 data = [{"id": 4, "title": "Mở đầu", "chapter_number": 1}]
-            elif path == "/rest/v1/chapter_pages" and "chapters.story_id" not in req.url.params:
-                data = [{"page_type": "text", "content": "Xin chào", "page_number": 1}]
+            elif path == "/rest/v1/chapter_pages" and req.url.params.get("select") == "id":
+                self.assertEqual(req.url.params["chapter_id"], "eq.4")
+                data = [{"id": 9}] if req.url.params["page_number"] == "eq.2" else []
             elif path == "/rest/v1/chapter_pages":
-                self.assertEqual(req.url.params["chapters.story_id"], "eq.7")
-                data = [{"id": 9}] if req.url.params["chapter_id"] == "eq.4" else []
+                data = [{"page_type": "text", "content": "Xin chào", "page_number": 1}]
             elif path == "/rest/v1/reading_history":
                 self.assertEqual(req.headers["Authorization"], "Bearer access")
                 if req.method == "POST":
@@ -70,6 +78,7 @@ class AuthTest(unittest.TestCase):
                 else:
                     self.assertEqual(req.url.params["user_id"], "eq." + USER["id"])
                     data = [{"story_id": 7, "last_chapter_id": 4, "last_page_number": 2,
+                             "last_read_at": "2026-01-02T00:00:00Z",
                              "stories": {"title": "Truyện"}, "chapters": {"chapter_number": 3}}]
             elif path == "/auth/v1/signup":
                 self.signup_redirect = req.url.params.get("redirect_to")
@@ -196,6 +205,7 @@ class AuthTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/history").status_code, 401)
         response = self.client.get("/api/history", headers=HEADERS)
         self.assertEqual(response.json, [{"storyId": 7, "chapterId": 4, "pageNumber": 2,
+                                         "lastReadAt": "2026-01-02T00:00:00Z",
                                          "title": "Truyện", "chapterNumber": 3}])
         self.assertEqual(response.headers["Cache-Control"], "no-store")
 

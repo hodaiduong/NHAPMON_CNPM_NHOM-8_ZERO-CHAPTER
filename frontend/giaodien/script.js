@@ -81,7 +81,7 @@ function card(book){
  const last=progress.get(book.id)
  if(last){
   const resume=document.createElement('a')
-  resume.href=storyUrl(book)+'&chapter='+last.chapterId+'&page='+last.pageNumber
+  resume.href=resumeUrl(book,last)
   resume.textContent='Đọc tiếp'
   resume.setAttribute('aria-label','Đọc tiếp '+book.title)
   li.querySelector('span').after(' · ',resume)
@@ -94,6 +94,35 @@ function card(book){
  button.textContent=favorites.has(book.id)?'♥':'♡'
  button.disabled=!favoritesReady||pending.has(book.id)
  return li
+}
+function resumeUrl(book,last){
+ return storyUrl(book)+'&chapter='+last.chapterId+'&page='+last.pageNumber
+}
+function renderShelf(){
+ const list=$('#resumeList')
+ list.replaceChildren()
+ const byId=new Map(books.map(book=>[book.id,book]))
+ for(const item of progress.values()){
+  const book=byId.get(item.storyId)
+  if(!book)continue
+  const link=document.createElement('a')
+  link.href=resumeUrl(book,item)
+  const title=document.createElement('strong')
+  title.textContent=book.title
+  const detail=document.createElement('span')
+  detail.textContent=(item.chapterNumber!=null?'Chương '+Number(item.chapterNumber)+' · ':'')+'Trang '+item.pageNumber+' →'
+  link.append(title,detail)
+  list.append(link)
+  if(list.childElementCount===3)break
+ }
+ $('#resumeShelf').hidden=!list.childElementCount
+}
+let toastTimeout
+function favoriteToast(liked){
+ const toast=$('#favoriteToast')
+ toast.textContent=liked?'Đã bỏ khỏi mục yêu thích':'Đã thêm vào mục yêu thích'
+ clearTimeout(toastTimeout)
+ toastTimeout=setTimeout(()=>{toast.textContent=''},2400)
 }
 function draw(){
  $('.heart').classList.toggle('active',mode===2)
@@ -123,7 +152,7 @@ $('#books').onclick=async e=>{
   if(liked)next.delete(id);else next.add(id)
   if(!account||preview)localStorage.setItem(storageKey(),JSON.stringify([...next]))
   favorites=next
-  if(!preview)notice('')
+  favoriteToast(liked)
   const heart=$('.heart svg')
   heart.classList.remove('pulse')
   requestAnimationFrame(()=>requestAnimationFrame(()=>heart.classList.add('pulse')))
@@ -203,11 +232,18 @@ if(location.pathname==='/trang-chu'){
  // Giữ điều hướng trong trang khi có thẻ base.
  document.querySelectorAll('a[href^="#"]').forEach(a=>a.href='/trang-chu'+a.hash)
  $('#searchForm').action='/trang-chu#results'
+ $('#clear').href='/trang-chu#library'
 }
 document.querySelectorAll('a[href^="#"],a[href^="/trang-chu#"]').forEach(a=>a.onclick=e=>{if(location.hash===a.hash){e.preventDefault();route()}})
 
 // Thanh đầu trang: bỏ qua rung nhẹ và độ nảy ở hai đầu trang.
 const header=$('.site-header')
+const backTop=$('#backTop')
+backTop.onclick=()=>{
+ window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+ showHeader()
+}
+backTop.hidden=scrollY<400
 let lastY=Math.max(0,scrollY)
 function showHeader(){header.classList.remove('is-hidden')}
 function measureHeader(){
@@ -221,6 +257,7 @@ window.addEventListener('pointermove',e=>{
 },{passive:true})
 window.addEventListener('scroll',()=>{
  const y=Math.max(0,Math.min(scrollY,document.documentElement.scrollHeight-innerHeight))
+ backTop.hidden=y<400
  const delta=y-lastY
  if(y<=12 || !$("#user-menu").hidden || !form.hidden || header.querySelector(':focus-visible')){
   showHeader()
@@ -313,7 +350,7 @@ function bindAccount(){
  $('#access .switch').onclick=()=>show(!$('#loginForm').hidden)
  $('#access .close').onclick=()=>dialog.close()
  dialog.onclose=()=>{
-  for(const field of dialog.querySelectorAll('input[type=password]'))field.value=''
+  for(const field of dialog.querySelectorAll('input[autocomplete$=password]'))field.value=''
  }
  if(!sessionKnown)return
  enableForms()
@@ -322,7 +359,7 @@ function bindAccount(){
   form.onsubmit=async e=>{
    e.preventDefault()
    const msg=$('#'+action+'Message')
-   const button=form.querySelector('button')
+   const button=form.querySelector('button[type=submit]')
    const payload={email:$('#'+action+'Email').value.trim(),password:$('#'+action+'Password').value}
    if(action==='register'){
     payload.name=$('#registerName').value.trim()
@@ -410,6 +447,7 @@ async function start(){
   for(const g of genres.value)if(typeof g?.name==='string')names.add(g.name)
  }
  for(const name of names)genre.add(new Option(name,name))
+ renderShelf()
  route()
 }
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})

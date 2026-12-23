@@ -33,10 +33,10 @@ Flask dùng Supabase Bearer token. Worker dùng cookie HttpOnly cùng origin. Đ
 | GET | /favorites | Mảng ID truyện |
 | POST | /favorites | storyId → 204 |
 | DELETE | /favorites/:storyId | 204 |
-| GET | /history | Mảng gồm storyId, chapterId, pageNumber, title, chapterNumber |
+| GET | /history | Mảng gồm storyId, chapterId, pageNumber, lastReadAt, title, chapterNumber |
 | PUT | /history | storyId, chapterId, pageNumber → 204. Một vị trí gần nhất cho mỗi truyện và tài khoản |
-|DELETE| /api/history /:storyId|ID Truyện -> 204|
-|DELETE| /api/history |Xóa toàn bộ lịch sử|
+| DELETE | /history/:storyId | Xóa lịch sử của một truyện → 204 |
+| DELETE | /history | Xóa toàn bộ lịch sử của tài khoản → 204 |
 
 
 Flask lưu tới trang. D1 lưu tới chương, trả pageNumber bằng 1. Riêng Flask hỗ trợ POST /auth/refresh (refresh_token), /auth/forgot-password (email, trả 202 kèm verifier PKCE) và /auth/reset-password (code từ liên kết email, verifier của trình duyệt yêu cầu, password mới). Worker trả 501 cho ba đường dẫn này. Xem [cấu hình Supabase](backend/TV3.md).
@@ -60,3 +60,10 @@ Express trong web-doc-truyen chạy độc lập với phiên demo và kho dữ 
 - Trong backend chạy `python -m unittest test_auth` (giả lập Supabase) và `node --test test_session.mjs`.
 - Trong cloudflare chạy `npm ci`, `npm run db:local` và `npm run dev`. Mở terminal thứ hai cùng thư mục chạy `npm test`. Chỉ dùng D1 cục bộ.
 - Trong web-doc-truyen chạy `npm ci` rồi `npm test`.
+
+## Flask – Tìm kiếm và quản trị
+
+- GET `/stories/search?keyword=...` trả về mảng truyện đã xuất bản theo tên, cùng định dạng với GET `/stories`.
+- GET `/stories/:storyId/chapters/:chapterId` trả nội dung như GET `/chapters/:chapterId`, kèm kiểm tra chương thuộc truyện.
+- GET `/auth/admin-check` yêu cầu Bearer token của Admin đang hoạt động. Trả 401 nếu thiếu phiên, 403 nếu bị khóa hoặc thiếu quyền.
+- POST `/admin/stories` và POST `/stories` cùng yêu cầu quyền Admin. Gửi `title` và `slug`, có thể thêm `description`, `cover_path`, `visibility` (draft, published, hidden) và `story_status` (ongoing, completed, paused). Mặc định là draft và ongoing. Máy chủ tự gán người tạo. Thành công trả 201 với `data` chứa mảng truyện vừa tạo, sai dữ liệu trả 400, trùng slug trả 409.

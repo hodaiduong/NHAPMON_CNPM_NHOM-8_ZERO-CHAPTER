@@ -33,55 +33,52 @@ def get_favorites():
 @favorites_bp.post("/favorites")
 @require_auth
 def add_favorite():
-
-    from flask import request
-    data = request.get_json(silent=True)
-
-    if not isinstance(data, dict):
-        return error("Dữ liệu gửi lên không hợp lệ.", 400)
-
-    story_id = data.get("storyId")
-
-    if isinstance(story_id, bool) or not isinstance(story_id, int) or story_id <= 0:
-        return error("storyId phải là số nguyên dương.", 400)
-
     try:
-        # Kiểm tra truyện có tồn tại và được xuất bản.
+        data = request.get_json(silent=True) or {}
+        story_id = data.get("story_id")
+
+        if story_id is None:
+            return jsonify({
+                "error": "Thiếu story_id"
+            }), 400
+
         story = (
             g.client.table("stories")
-            .select("id")
+            .select("id, visibility")
             .eq("id", story_id)
             .eq("visibility", "published")
-            .limit(1)
+            .maybe_single()
             .execute()
-            .data
         )
 
-        if not story:
-            return error("Truyện không tồn tại hoặc chưa được xuất bản.", 404)
+        if not story.data:
+            return jsonify({
+                "error": "Truyện không tồn tại hoặc chưa xuất bản"
+            }), 404
 
-        # Tránh tạo bản ghi trùng khi nhấn yêu thích nhiều lần.
-        existing = (
+        result = (
             g.client.table("favorites")
-            .select("story_id")
-            .eq("user_id", g.current_user.id)
-            .eq("story_id", story_id)
-            .limit(1)
+            .upsert(
+                {
+                    "user_id": g.current_user.id,
+                    "story_id": story_id
+                },
+                on_conflict="user_id,story_id",
+                ignore_duplicates=True
+            )
             .execute()
-            .data
         )
 
-        if not existing:
-            g.client.table("favorites").insert({
-                "user_id": g.current_user.id,
-                "story_id": story_id
-            }).execute()
+        return jsonify({
+            "message": "Đã thêm truyện vào yêu thích",
+            "story_id": story_id
+        }), 200
 
-        return "", 204
-
-    except Exception:
-        return error("Không thể lưu truyện yêu thích.", 500)
-
+    except Exception as e:
+        print("Lỗi add_favorite:", str(e))
+        return jsonify({
+            "error": "Không thể thêm truyện yêu thích"
+        }), 500
 
 # DELETE /api/favorites/<story_id>
 # Xóa truyện khỏi danh sách yêu thích.
