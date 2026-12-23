@@ -1,13 +1,19 @@
 'use strict'
 
 const byId = id => document.getElementById(id)
-const {api, clearSession, cookieMode} = zcSession
+const {api, clearSession, flaskReady, unavailable} = zcSession
 
 function bind(formId, messageId, submit) {
   const form = byId(formId)
   if (!form) return
   const button = form.querySelector('button[type="submit"]')
   const message = byId(messageId)
+  if (!flaskReady) {
+    message.textContent = unavailable
+    button.disabled = true
+    form.onsubmit = event => event.preventDefault()
+    return
+  }
   form.addEventListener('submit', async event => {
     event.preventDefault()
     if (button.disabled) return
@@ -52,8 +58,7 @@ bind('registerForm', 'registerMessage', async form => {
   checkPassword(password)
   await api('auth/register', 'POST', {email, password, name})
   form.reset()
-  return cookieMode ? 'Đã đăng ký. Bạn có thể đăng nhập.' :
-    'Hãy mở thư xác nhận đăng ký, nhấn liên kết rồi quay lại đăng nhập. Kiểm tra cả thư rác.'
+  return 'Hãy mở thư xác nhận đăng ký, nhấn liên kết rồi quay lại đăng nhập. Kiểm tra cả thư rác.'
 })
 
 if (byId('forgotPasswordForm')) setupRecovery()
@@ -69,6 +74,12 @@ function setupRecovery() {
   let code = query.get('code')
   const failed = query.has('error') || Boolean(location.hash)
   if (location.search || location.hash) history.replaceState(null, '', location.pathname)
+  if (!flaskReady) {
+    status.textContent = unavailable
+    submit.disabled = true
+    form.onsubmit = event => event.preventDefault()
+    return
+  }
   let pending
   try {
     pending = JSON.parse(localStorage.getItem(key))
@@ -112,7 +123,6 @@ function setupRecovery() {
   form.onsubmit = async event => {
     event.preventDefault()
     if (busy || submit.disabled) return
-    if (cookieMode) return message('Máy chủ này chưa hỗ trợ khôi phục tài khoản Supabase.', true)
     const password = byId('newPassword').value
     if (code && password !== byId('confirmPassword').value) {
       return message('Hai mật khẩu không khớp.', true)

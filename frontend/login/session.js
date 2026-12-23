@@ -5,8 +5,11 @@ window.zcSession = (() => {
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
   const live = local && location.port === '5500' && configured === '/api/'
   const base = new URL(live ? 'http://127.0.0.1:5000/api/' : configured.replace(/\/?$/, '/'), location.href)
-  // Flask mặc định dùng Bearer token.
-  const cookieMode = window.zcBackendMode === 'd1' && base.origin === location.origin
+  // Chỉ dùng API Flask được cấu hình trực tiếp hoặc được Worker xác nhận.
+  const mode = document.querySelector('meta[name="zc-api"]')?.content
+  const direct = configured !== '/api/' && base.protocol === 'https:'
+  const flaskReady = direct || live || (local && location.port === '5000') || mode === 'flask'
+  const unavailable = 'Website chưa kết nối với máy chủ Flask. Đăng nhập, đăng ký và khôi phục mật khẩu đang tạm dừng.'
   const key = 'zerochapter_session:' + base.href
   const sessionKey = 'zerochapter_current_user'
   let refreshing
@@ -30,20 +33,21 @@ window.zcSession = (() => {
   }
 
   async function api(path, method = 'GET', body, retry = true) {
+    if (!flaskReady) throw Object.assign(Error(unavailable), {validation: unavailable})
     const url = new URL(path, base)
     if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) throw Error('API URL')
     const privateRoute = /^(auth\/(me|logout)|profile|favorites|history)(\/|$)/.test(path)
-    const token = privateRoute && !cookieMode ? read()?.access : null
+    const token = privateRoute ? read()?.access : null
     const headers = {Accept: 'application/json'}
     if (token) headers.Authorization = 'Bearer ' + token
     if (body) headers['Content-Type'] = 'application/json'
-    // Flask accepts story_id while the D1 Worker uses storyId.
-    if (!cookieMode && path === 'favorites' && method === 'POST' && body?.storyId != null) {
-      body = {...body, story_id: body.storyId}
+    if (path === 'favorites' && method === 'POST' && body?.storyId != null) {
+      const {storyId, ...rest} = body
+      body = {...rest, story_id: storyId}
     }
     const response = await fetch(url, {
       method, headers, body: JSON.stringify(body), cache: 'no-store', redirect: 'error',
-      credentials: cookieMode ? 'same-origin' : 'omit', signal: AbortSignal.timeout(15000)
+      credentials: 'omit', signal: AbortSignal.timeout(15000)
     })
     if (response.status === 401 && privateRoute) {
       const current = read()
@@ -61,7 +65,7 @@ window.zcSession = (() => {
         }
         if (read()?.access) return api(path, method, body, false)
       }
-      if (cookieMode || current?.access === token) clearSession()
+      if (current?.access === token) clearSession()
     }
     if (!response.ok) throw Object.assign(Error(path), {status: response.status})
     const data = response.status === 204 ? null : await response.json()
@@ -73,20 +77,19 @@ window.zcSession = (() => {
         lastReadAt:item.lastReadAt ?? item.last_read_at
       }))
     }
-    if (!cookieMode && path === 'auth/register' &&
+    if (path === 'auth/register' &&
         (data?.confirmation_required !== true || data.access_token || data.refresh_token)) {
       throw new Error('Máy chủ chưa yêu cầu xác nhận email.')
     }
-    if (!cookieMode && path === 'auth/login') save(data)
+    if (path === 'auth/login') save(data)
     return data
   }
 
   async function me() {
-    if (!cookieMode && !read()?.access) return null
+    if (!flaskReady || !read()?.access) return null
     try {
       const data = await api('auth/me')
-      const user = data?.user ?? (cookieMode ? data : null)
-      if (!user && cookieMode) return null
+      const user = data?.user
       if (!user?.id || !user.email) throw Error('auth/me')
       return {...user, name: user.name?.trim() || user.email.split('@')[0]}
     } catch (error) {
@@ -97,8 +100,8 @@ window.zcSession = (() => {
   }
 
   function hasSession() {
-    return cookieMode || Boolean(read()?.access)
+    return flaskReady && Boolean(read()?.access)
   }
 
-  return {api, me, clearSession, base, cookieMode, configured, sessionKey, hasSession}
+  return {api, me, clearSession, base, flaskReady, unavailable, configured, sessionKey, hasSession}
 })()
