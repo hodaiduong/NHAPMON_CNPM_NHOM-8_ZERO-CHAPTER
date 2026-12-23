@@ -16,35 +16,22 @@ def get_history():
     try:
         rows = (
             g.client.table("reading_history")
-            .select(
-                "story_id,last_chapter_id,last_page_number,"
-                "last_read_at,stories(title),chapters(chapter_number)"
-            )
+            .select("*")
             .eq("user_id", g.current_user.id)
             .order("last_read_at", desc=True)
             .execute()
             .data
         )
 
-        result = []
+        # Luôn trả về danh sách, kể cả khi chưa có lịch sử
+        return jsonify(rows or []), 200
 
-        for row in rows:
-            story = row.get("stories") or {}
-            chapter = row.get("chapters") or {}
+    except Exception as e:
+        print("Lỗi get_history:", str(e))
 
-            result.append({
-                "storyId": row["story_id"],
-                "chapterId": row["last_chapter_id"],
-                "pageNumber": row["last_page_number"],
-                "lastReadAt": row["last_read_at"],
-                "title": story.get("title"),
-                "chapterNumber": chapter.get("chapter_number")
-            })
-
-        return jsonify(result), 200
-
-    except Exception:
-        return error("Không thể lấy lịch sử đọc.", 500)
+        return jsonify({
+            "error": "Không thể lấy lịch sử đọc"
+        }), 500
 
 
 # PUT /api/history
@@ -175,3 +162,4 @@ def delete_all_history():
 
     except Exception:
         return error("Không thể xóa toàn bộ lịch sử đọc.", 500)
+
