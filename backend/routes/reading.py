@@ -87,16 +87,12 @@ def pages(chapter_id):
     client = get_supabase()
     if not published_chapters(client).eq("id", chapter_id).execute().data:
         return error("Không tìm thấy chương.", 404)
+    # Chỉ lấy trang chữ, giữ số trang gốc để tiến độ đọc vẫn chính xác.
     rows = (client.table("chapter_pages").select("page_type,content,page_number")
-            .eq("chapter_id", chapter_id).order("page_number").execute().data)
-    for row in rows:
-        if row["page_type"] == "image":
-            row["content"] = asset(row["content"])
-            if not row["content"]:
-                return error("Chưa cấu hình kho ảnh.", 503)
-    return jsonify(items=rows, text="\n".join(r["content"] for r in rows if r["page_type"] == "text"),
-                   pages=[r["content"] for r in rows if r["page_type"] == "image"])
-
+            .eq("chapter_id", chapter_id).eq("page_type", "text")
+            .order("page_number").execute().data)
+    items = [row for row in rows if row["page_type"] == "text"]
+    return jsonify(items=items, text="\n".join(row["content"] for row in items), pages=[])
 
 def valid_id(value):
     return type(value) is int and 0 < value <= 9007199254740991

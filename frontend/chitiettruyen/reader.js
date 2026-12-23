@@ -210,7 +210,7 @@ async function showReader(comicId, chapterIdx, initialPage = 1) {
     return;
   }
 
-  if (comic.remote && !chapter.pages) {
+  if (comic.remote) {
     try {
       const content=await zcSession.api('chapters/'+chapter.id)
       if(request!==readerRequest)return
