@@ -20,13 +20,11 @@ $('#theme').onclick=()=>{
 }
 window.addEventListener('storage',refreshAppearance)
 const fold=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d')
-const {configured,base,cookieMode,sessionKey,clearSession,api}=zcSession
+const {base,flaskReady,unavailable,sessionKey,clearSession,api}=zcSession
 const progress=new Map()
 const pageSize=24
 let books=[], favorites=new Set(), mode=0, term='', limit=pageSize
-// Bản Pages tĩnh chỉ dùng mẫu cho đến khi nhóm cấu hình URL Flask.
-const staticPages=location.hostname==='hodaiduong.github.io'&&configured==='/api/'
-const preview=location.protocol==='file:'||staticPages
+const preview=!flaskReady && (location.protocol==='file:' || location.hostname==='hodaiduong.github.io')
 let account=null, sessionKnown=false, favoritesReady=false
 const pending=new Set()
 const isId=id=>Number.isSafeInteger(id)&&id>0
@@ -333,7 +331,7 @@ function bindAccount(){
  }
  function show(register){
   if(!ready){
-   notice('Chưa kết nối được chức năng tài khoản.',true)
+   notice(flaskReady?'Chưa kết nối được chức năng tài khoản.':unavailable,true)
    return
   }
   $('#loginMessage').textContent=''
@@ -378,8 +376,8 @@ function bindAccount(){
     show(false)
     $('#loginEmail').value=payload.email
     $('#loginPassword').value=''
-    $('#loginMessage').textContent=!cookieMode?
-     'Hãy mở thư xác nhận đăng ký, nhấn liên kết rồi quay lại đăng nhập. Kiểm tra cả thư rác.':'Đã đăng ký. Bạn có thể đăng nhập.'
+    $('#loginMessage').textContent=
+     'Hãy mở thư xác nhận đăng ký, nhấn liên kết rồi quay lại đăng nhập. Kiểm tra cả thư rác.'
    }catch(err){
     msg.textContent=err.status===409?'Email đã được dùng.':err.status===403?'Tài khoản không được phép truy cập.':err.status===401?'Kiểm tra email và mật khẩu. Nếu mới đăng ký, hãy xác nhận email trước.':err.status===429?'Quá nhiều yêu cầu. Hãy thử lại sau.':'Không thể xử lý. Kiểm tra lại dữ liệu và máy chủ.'
    }finally{button.disabled=false}
@@ -392,6 +390,13 @@ async function start(){
  if(params.get('logout')==='local'){
   notice('Đã xóa phiên trên tab này. Máy chủ chưa xác nhận đăng xuất.')
   history.replaceState(null,'',location.pathname)
+ }
+ if(!flaskReady&&!preview){
+  sessionStorage.removeItem(sessionKey)
+  bindAccount()
+  $('#result-count').textContent=''
+  notice(unavailable,true)
+  return
  }
  const catalogRequest=preview?null:Promise.allSettled([api('stories'),api('genres')])
  if(!preview){
@@ -407,7 +412,7 @@ async function start(){
  const library=account&&!preview?Promise.allSettled([api('favorites'),api('history')]):null
  const [catalog,genres]=await catalogRequest||[]
  if(preview){
-  if(staticPages)notice("Kho truyện mẫu · Cần kết nối máy chủ để đăng nhập.")
+  notice('Kho truyện mẫu · '+unavailable,true)
   books=sample
   favorites=guestFavorites()
   favoritesReady=true
