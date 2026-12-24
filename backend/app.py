@@ -6,8 +6,12 @@ load_dotenv(Path(__file__).resolve().parent / ".env")
 
 from flask import Flask, request
 from flask_cors import CORS
+from httpx import HTTPError
+from postgrest.exceptions import APIError
+from supabase_auth.errors import AuthError
 from database.supabase_client import get_supabase
 from routes.auth.auth import auth_bp
+from routes.auth.middleware import error
 from routes.admin import admin_bp
 from routes.favorites import favorites_bp
 from routes.history import history_bp
@@ -24,6 +28,13 @@ CORS(app, resources={r"/api/*": {"origins": origins}})
 
 for blueprint in (health_bp, auth_bp, reading, favorites_bp, history_bp, admin_bp):
     app.register_blueprint(blueprint)
+
+
+@app.errorhandler(HTTPError)
+@app.errorhandler(APIError)
+@app.errorhandler(AuthError)
+def upstream_error(_exc):
+    return error("Không thể kết nối dịch vụ cơ sở dữ liệu.", 503)
 
 
 @app.after_request

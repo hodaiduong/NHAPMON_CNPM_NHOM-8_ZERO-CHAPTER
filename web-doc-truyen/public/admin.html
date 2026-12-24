@@ -1121,7 +1121,7 @@
       renderGenreCheckboxes();
       const teamSelect = document.getElementById('storyTeam');
       teamSelect.innerHTML = '<option value="">Chưa gán</option>' + catalogData.teams.map(team =>
-        `<option value="${team.id}">${team.name}</option>`
+        `<option value="${escapeHTML(team.id)}">${escapeHTML(team.name)}</option>`
       ).join('');
       document.getElementById('catalogSummary').innerHTML =
         `<span class="mini-label">${catalogData.genres.length} thể loại</span>` +
@@ -1186,6 +1186,16 @@
           button.disabled = false;
         }
       });
+    }
+
+    function safeImageUrl(raw) {
+      if (!raw) return '';
+      try {
+        const parsed = new URL(String(raw), location.href);
+        return ['http:', 'https:'].includes(parsed.protocol) ? parsed.href : '';
+      } catch {
+        return '';
+      }
     }
 
     function escapeHTML(value) {
@@ -1319,8 +1329,8 @@
       const container = document.getElementById('genreCheckboxes');
       container.innerHTML = allGenres.map(g => `
         <label class="flex items-center gap-2 text-xs font-medium cursor-pointer">
-          <input type="checkbox" name="genres" value="${g.id}" class="rounded text-indigo-600 focus:ring-indigo-500" />
-          <span>${g.name}</span>
+          <input type="checkbox" name="genres" value="${escapeHTML(g.id)}" class="rounded text-indigo-600 focus:ring-indigo-500" />
+          <span>${escapeHTML(g.name)}</span>
         </label>
       `).join('');
     }
@@ -1332,7 +1342,7 @@
       document.getElementById('ongoingStat').textContent = allStories.filter(story => story.status === 'DANG_TIEN_HANH').length;
       document.getElementById('chapterStat').textContent = allStories.reduce((sum, story) => sum + (story.totalChapters || 0), 0);
       document.getElementById('crawlStory').innerHTML = '<option value="">Chọn truyện đích</option>' +
-        allStories.map(story => `<option value="${story.id}">${story.title}</option>`).join('');
+        allStories.map(story => `<option value="${escapeHTML(story.id)}">${escapeHTML(story.title)}</option>`).join('');
       renderStoryList();
     }
 
@@ -1346,18 +1356,19 @@
       list.innerHTML = allStories.map(story => {
         const isSelected = story.id === selectedStoryId;
         const genreTags = (story.genres || []).map(name =>
-          `<span class="px-2 py-0.5 text-[11px] bg-indigo-50 text-indigo-700 rounded border border-indigo-200">${name}</span>`
+          `<span class="px-2 py-0.5 text-[11px] bg-indigo-50 text-indigo-700 rounded border border-indigo-200">${escapeHTML(name)}</span>`
         ).join(' ');
         const statusText = story.status === 'HOAN_THANH' ? 'Hoàn thành' : story.status === 'TAM_NGUNG' ? 'Tạm ngừng' : 'Đang ra';
-        const labelTags = (story.labels || []).map(label => `<span class="mini-label">${label}</span>`).join('');
-        const cover = story.cover ? `<img src="${story.cover}" alt="" class="w-12 h-16 object-cover rounded-lg border" onerror="this.style.display='none'" />` : `<div class="w-12 h-16 rounded-lg bg-slate-100 grid place-items-center text-slate-400 text-xs">ZC</div>`;
+        const labelTags = (story.labels || []).map(label => `<span class="mini-label">${escapeHTML(label)}</span>`).join('');
+        const coverSrc = safeImageUrl(story.cover);
+        const cover = coverSrc ? `<img src="${escapeHTML(coverSrc)}" alt="" class="w-12 h-16 object-cover rounded-lg border" onerror="this.style.display='none'" />` : `<div class="w-12 h-16 rounded-lg bg-slate-100 grid place-items-center text-slate-400 text-xs">ZC</div>`;
         const author = (story.authors || []).join(', ') || 'Chưa rõ';
         const canManage = canManageStory(story);
         const canDelete = canManage || ['superadmin', 'moderator'].includes(currentIdentity.role);
         const storyActions = `
-          <button onclick="selectStoryForChapters(${story.id})" class="px-2.5 py-1 text-xs font-semibold bg-slate-800 text-white rounded hover:bg-slate-700">Chương</button>
-          ${canManage ? `<button onclick="editStory(${story.id})" class="px-2.5 py-1 text-xs font-semibold bg-amber-100 text-amber-800 rounded hover:bg-amber-200">Sửa</button>` : ''}
-          ${canDelete ? `<button onclick="deleteStory(${story.id}, '${story.title.replace(/'/g, "\\'")}')" class="px-2.5 py-1 text-xs font-semibold bg-red-100 text-red-700 rounded hover:bg-red-200">Xóa</button>` : ''}
+          <button type="button" data-story-action="chapters" data-story-id="${escapeHTML(story.id)}" class="px-2.5 py-1 text-xs font-semibold bg-slate-800 text-white rounded hover:bg-slate-700">Chương</button>
+          ${canManage ? `<button type="button" data-story-action="edit" data-story-id="${escapeHTML(story.id)}" class="px-2.5 py-1 text-xs font-semibold bg-amber-100 text-amber-800 rounded hover:bg-amber-200">Sửa</button>` : ''}
+          ${canDelete ? `<button type="button" data-story-action="delete" data-story-id="${escapeHTML(story.id)}" class="px-2.5 py-1 text-xs font-semibold bg-red-100 text-red-700 rounded hover:bg-red-200">Xóa</button>` : ''}
         `;
 
         return `
@@ -1366,8 +1377,8 @@
               <div class="flex gap-3">
                 ${cover}
                 <div>
-                  <h3 class="font-bold text-slate-900">${story.title}</h3>
-                  <p class="text-xs text-slate-500">Tác giả: <span class="font-medium text-slate-700">${author}</span> • ${story.totalChapters || 0} chương • ${statusText}</p>
+                  <h3 class="font-bold text-slate-900">${escapeHTML(story.title)}</h3>
+                  <p class="text-xs text-slate-500">Tác giả: <span class="font-medium text-slate-700">${escapeHTML(author)}</span> • ${Number(story.totalChapters || 0)} chương • ${escapeHTML(statusText)}</p>
                   <div class="mt-1 flex gap-1">${labelTags}</div>
                 </div>
               </div>
@@ -1380,6 +1391,19 @@
         `;
       }).join('');
     }
+
+    document.getElementById('storyList').addEventListener('click', event => {
+      const btn = event.target.closest('[data-story-action]');
+      if (!btn) return;
+      const id = Number(btn.dataset.storyId);
+      const action = btn.dataset.storyAction;
+      if (action === 'chapters') selectStoryForChapters(id);
+      else if (action === 'edit') editStory(id);
+      else if (action === 'delete') {
+        const story = allStories.find(item => item.id === id);
+        if (story) deleteStory(id, story.title);
+      }
+    });
 
     // Xử lý Submit Form Truyện (Thêm / Sửa)
     document.getElementById('storyForm').addEventListener('submit', async (e) => {
@@ -1514,15 +1538,23 @@
       list.innerHTML = currentChapters.map(ch => `
         <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 flex justify-between items-center gap-2">
           <div>
-            <p class="text-sm font-bold text-slate-800">Chương ${ch.number}: ${ch.title}</p>
+            <p class="text-sm font-bold text-slate-800">Chương ${escapeHTML(ch.number)}: ${escapeHTML(ch.title)}</p>
           </div>
           <div class="flex gap-1.5 shrink-0">
-            ${canManageStory(allStories.find(story => story.id === ch.storyId)) ? `<button onclick="editChapter(${ch.id})" class="px-2 py-1 text-xs font-semibold bg-amber-100 text-amber-800 rounded hover:bg-amber-200">Sửa</button>` : ''}
-            ${canManageStory(allStories.find(story => story.id === ch.storyId)) || ['superadmin', 'moderator'].includes(currentIdentity.role) ? `<button onclick="deleteChapter(${ch.id}, ${ch.number})" class="px-2 py-1 text-xs font-semibold bg-red-100 text-red-700 rounded hover:bg-red-200">Xóa</button>` : ''}
+            ${canManageStory(allStories.find(story => story.id === ch.storyId)) ? `<button type="button" data-chapter-action="edit" data-chapter-id="${escapeHTML(ch.id)}" class="px-2 py-1 text-xs font-semibold bg-amber-100 text-amber-800 rounded hover:bg-amber-200">Sửa</button>` : ''}
+            ${canManageStory(allStories.find(story => story.id === ch.storyId)) || ['superadmin', 'moderator'].includes(currentIdentity.role) ? `<button type="button" data-chapter-action="delete" data-chapter-id="${escapeHTML(ch.id)}" data-chapter-number="${escapeHTML(ch.number)}" class="px-2 py-1 text-xs font-semibold bg-red-100 text-red-700 rounded hover:bg-red-200">Xóa</button>` : ''}
           </div>
         </div>
       `).join('');
     }
+
+    document.getElementById('chapterList').addEventListener('click', event => {
+      const btn = event.target.closest('[data-chapter-action]');
+      if (!btn) return;
+      const id = Number(btn.dataset.chapterId);
+      if (btn.dataset.chapterAction === 'edit') editChapter(id);
+      else if (btn.dataset.chapterAction === 'delete') deleteChapter(id, Number(btn.dataset.chapterNumber));
+    });
 
     document.getElementById('chapterForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1585,7 +1617,7 @@
       document.getElementById('chapterTitle').value = detail.title;
       document.getElementById('chapterContent').value = detail.text || '';
       document.getElementById('chapterImages').value = (detail.pages || []).join(', ');
-      document.getElementById('chapterSchedule').value = '';
+      document.getElementById('chapterSchedule').value = detail.scheduledAt || '';
       document.getElementById('chapterFormTitle').textContent = `✎ Sửa Chương ${detail.number}`;
       document.getElementById('cancelEditChapterBtn').classList.remove('hidden');
     }

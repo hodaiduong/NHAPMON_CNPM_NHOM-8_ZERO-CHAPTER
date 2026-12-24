@@ -600,23 +600,76 @@ app.get('/api/catalog', authorize('catalog', 'read'), (req, res) => {
   res.json({ success: true, data: { genres: GENRES, authors: AUTHORS, teams: TRANSLATION_TEAMS } });
 });
 
+function validateExternalUrl(rawUrl) {
+  let url;
+  try {
+    url = new URL(String(rawUrl || '').trim());
+  } catch {
+    return { error: 'URL nguồn không hợp lệ!' };
+  }
+  if (!['http:', 'https:'].includes(url.protocol)) {
+    return { error: 'URL nguồn phải sử dụng giao thức HTTP hoặc HTTPS!' };
+  }
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const blocked =
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host === '::1' ||
+    host === '::' ||
+    host === '0.0.0.0' ||
+    host.startsWith('::ffff:') ||
+    host.startsWith('fe80:') ||
+    host.startsWith('fc') ||
+    host.startsWith('fd') ||
+    /^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
+  if (blocked) {
+    return { error: 'Không cho phép truy cập địa chỉ nội bộ.' };
+  }
+  return { url };
+}
+
+function safeCoverUrl(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  try {
+    const parsed = new URL(value);
+    return ['http:', 'https:'].includes(parsed.protocol) ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function isValidChapterNumber(value) {
+  const num = Number(value);
+  return Number.isFinite(num) && num > 0;
+}
+
 app.post('/api/catalog/:type', authorize('catalog', 'write'), (req, res) => {
   const { type } = req.params;
   const name = String(req.body.name || '').trim();
   if (!name) return res.status(400).json({ success: false, message: 'Tên danh mục không được để trống!' });
 
+  const normalized = name.toLocaleLowerCase('vi-VN');
   if (type === 'genres') {
+    if (GENRES.some(g => g.name.toLocaleLowerCase('vi-VN') === normalized)) {
+      return res.status(409).json({ success: false, message: 'Thể loại đã tồn tại!' });
+    }
     const id = nextGenreId++;
-    if (GENRES.some(g => g.id === id)) return res.status(409).json({ success: false, message: 'Thể loại đã tồn tại!' });
     GENRES.push({ id, name });
     return res.status(201).json({ success: true, message: 'Thêm thể loại thành công!', data: GENRES });
   }
   if (type === 'authors') {
+    if (AUTHORS.some(a => a.name.toLocaleLowerCase('vi-VN') === normalized)) {
+      return res.status(409).json({ success: false, message: 'Tác giả đã tồn tại!' });
+    }
     const item = { id: nextAuthorId++, name };
     AUTHORS.push(item);
     return res.status(201).json({ success: true, message: 'Thêm tác giả thành công!', data: AUTHORS });
   }
   if (type === 'teams') {
+    if (TRANSLATION_TEAMS.some(t => t.name.toLocaleLowerCase('vi-VN') === normalized)) {
+      return res.status(409).json({ success: false, message: 'Nhóm dịch đã tồn tại!' });
+    }
     const item = { id: nextTeamId++, name };
     TRANSLATION_TEAMS.push(item);
     return res.status(201).json({ success: true, message: 'Thêm nhóm dịch thành công!', data: TRANSLATION_TEAMS });
@@ -625,8 +678,10 @@ app.post('/api/catalog/:type', authorize('catalog', 'write'), (req, res) => {
 });
 
 app.get(['/api/stories','/api/stories/genre/:genreId'], (req, res) => {
-  const selected = req.params.genreId === undefined ? stories :
-    stories.filter(story => story.genres.some(id => String(id) === req.params.genreId));
+  const includeHidden = Boolean(currentIdentity(req));
+  const selected = (req.params.genreId === undefined ? stories :
+    stories.filter(story => story.genres.some(id => String(id) === req.params.genreId)))
+    .filter(story => includeHidden || !story.hidden);
   const catalogStories = selected.map(story => ({
     id: story.id,
     title: story.title,
@@ -706,6 +761,10 @@ app.patch('/api/members/:id/status', authorize('members', 'status', req =>
 
 app.get('/api/stories/:storyId/chapters', (req, res) => {
   const storyId = Number(req.params.storyId);
+  const story = stories.find(item => item.id === storyId);
+  if (story && story.hidden && !currentIdentity(req)) {
+    return res.status(404).json({ message: 'Không tìm thấy truyện.' });
+  }
   const storyChapters = chapters
     .filter(c => c.storyId === storyId)
     .sort((a, b) => a.chapterNumber - b.chapterNumber)
@@ -721,7 +780,9 @@ app.get('/api/stories/:storyId/chapters', (req, res) => {
 app.get('/api/stories/:storyId', (req, res) => {
   const storyId = Number(req.params.storyId);
   const story = stories.find(item => item.id === storyId);
-  if (!story) return res.status(404).json({ message: 'Không tìm thấy truyện.' });
+  if (!story || (story.hidden && !currentIdentity(req))) {
+    return res.status(404).json({ message: 'Không tìm thấy truyện.' });
+  }
 
   res.json({
     id: story.id,
@@ -748,6 +809,7 @@ app.get('/api/chapters/:chapterId', (req, res) => {
     storyId: chapter.storyId,
     number: chapter.chapterNumber,
     title: chapter.title || `Chương ${chapter.chapterNumber}`,
+    scheduledAt: chapter.scheduledAt || null,
     text: chapter.content || '',
     pages: Array.isArray(chapter.images) ? chapter.images : [],
     items: [
@@ -886,27 +948,15 @@ app.put('/api/auth/demo-identities/:id/role', authorize('roles', 'assign'), (req
 
 app.post('/api/import-stories', authorize('roles', 'assign'), async (req, res) => {
   const { sourceUrl } = req.body;
-
-  let url;
-  try {
-    url = new URL(sourceUrl);
-  } catch {
-    return res.status(400).json({ success: false, message: 'URL nguồn truyện không hợp lệ!' });
-  }
-
-  if (!['http:', 'https:'].includes(url.protocol)) {
-    return res.status(400).json({ success: false, message: 'Nguồn truyện phải sử dụng giao thức HTTP hoặc HTTPS!' });
-  }
-
-  const hostname = url.hostname.toLowerCase();
-  if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '::1' ||
-      /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname)) {
-    return res.status(400).json({ success: false, message: 'Không cho phép nhập truyện từ địa chỉ nội bộ.' });
+  const checked = validateExternalUrl(sourceUrl);
+  if (checked.error) {
+    return res.status(400).json({ success: false, message: checked.error });
   }
 
   try {
-    const response = await fetch(url.toString(), {
+    const response = await fetch(checked.url.toString(), {
       headers: { 'Accept': 'application/json,text/plain,*/*', 'User-Agent': 'ZERO-CHAPTER-Admin/1.0' },
+      redirect: 'error',
       signal: AbortSignal.timeout(10000)
     });
 
@@ -931,6 +981,7 @@ app.post('/api/import-stories', authorize('roles', 'assign'), async (req, res) =
     }
 
     let importedCount = 0;
+    const now = new Date().toISOString();
     for (const item of sourceItems) {
       const title = String(item.title || item.name || '').trim();
       const author = String(item.author || item.writer || 'Chưa rõ').trim();
@@ -942,16 +993,21 @@ app.post('/api/import-stories', authorize('roles', 'assign'), async (req, res) =
 
       genreIds = genreIds
         .map(value => String(value).trim())
+        .filter(Boolean)
         .map(value => {
+          const lower = value.toLocaleLowerCase('vi-VN');
           const genre = GENRES.find(g =>
-            g.id === value.toLowerCase().replace(/\s+/g, '-') ||
-            g.name.toLowerCase() === value.toLowerCase()
+            String(g.id) === value ||
+            g.name.toLocaleLowerCase('vi-VN') === lower
           );
           return genre ? genre.id : null;
         })
-        .filter(Boolean);
+        .filter(id => id !== null);
 
-      if (genreIds.length === 0) genreIds = ['do-thi'];
+      if (genreIds.length === 0) {
+        const fallback = GENRES.find(g => g.name.toLocaleLowerCase('vi-VN') === 'đô thị') || GENRES[0];
+        if (fallback) genreIds = [fallback.id];
+      }
 
       stories.push({
         id: nextStoryId++,
@@ -959,8 +1015,11 @@ app.post('/api/import-stories', authorize('roles', 'assign'), async (req, res) =
         author,
         ownerId: req.user.id,
         description: String(item.description || item.summary || '').trim(),
+        cover: safeCoverUrl(item.cover),
         genres: [...new Set(genreIds)],
-        updatedAt: new Date().toISOString()
+        status: ['DANG_TIEN_HANH', 'HOAN_THANH', 'TAM_NGUNG'].includes(item.status) ? item.status : 'DANG_TIEN_HANH',
+        createdAt: now,
+        updatedAt: now
       });
       importedCount++;
     }
@@ -1008,7 +1067,7 @@ app.post('/api/stories', authorize('stories', 'create'), (req, res) => {
     author: author.trim(),
     description: (description || '').trim(),
     genres,
-    cover: String(cover || '').trim(),
+    cover: safeCoverUrl(cover),
     status: ['DANG_TIEN_HANH', 'HOAN_THANH', 'TAM_NGUNG'].includes(status) ? status : 'DANG_TIEN_HANH',
     labels: Array.isArray(labels) ? labels : [],
     ownerId: req.user.id,
@@ -1053,7 +1112,7 @@ app.put('/api/stories/:id', authorize('stories', 'update', req =>
     author: author.trim(),
     description: (description || '').trim(),
     genres,
-    cover: String(cover || '').trim(),
+    cover: safeCoverUrl(cover),
     status: ['DANG_TIEN_HANH', 'HOAN_THANH', 'TAM_NGUNG'].includes(status) ? status : 'DANG_TIEN_HANH',
     labels: Array.isArray(labels) ? labels : [],
     authorId: authorId ? Number(authorId) : null,
@@ -1094,17 +1153,24 @@ app.post('/api/stories/:storyId/chapters', authorize('chapters', 'create', req =
   }
 
   const { chapterNumber, title, content, images, scheduledAt } = req.body;
-  if (!chapterNumber || Number(chapterNumber) <= 0 || !title || !title.trim() || !content || !content.trim()) {
+  if (!isValidChapterNumber(chapterNumber) || !title || !title.trim() || !content || !content.trim()) {
     return res.status(400).json({
       success: false,
       message: 'Số chương (> 0), tiêu đề chương và nội dung là bắt buộc!'
+    });
+  }
+  const num = Number(chapterNumber);
+  if (chapters.some(c => c.storyId === storyId && c.chapterNumber === num)) {
+    return res.status(409).json({
+      success: false,
+      message: `Chương ${num} đã tồn tại trong truyện này!`
     });
   }
 
   const newChapter = {
     id: nextChapterId++,
     storyId,
-    chapterNumber: Number(chapterNumber),
+    chapterNumber: num,
     title: title.trim(),
     content: content.trim(),
     images: Array.isArray(images) ? images : [],
@@ -1125,16 +1191,23 @@ app.put('/api/chapters/:id', authorize('chapters', 'update', req =>
   }
 
   const { chapterNumber, title, content, images, scheduledAt } = req.body;
-  if (!chapterNumber || Number(chapterNumber) <= 0 || !title || !title.trim() || !content || !content.trim()) {
+  if (!isValidChapterNumber(chapterNumber) || !title || !title.trim() || !content || !content.trim()) {
     return res.status(400).json({
       success: false,
       message: 'Vui lòng nhập đầy đủ số chương, tiêu đề và nội dung!'
     });
   }
+  const num = Number(chapterNumber);
+  if (chapters.some(c => c.storyId === chapters[idx].storyId && c.id !== id && c.chapterNumber === num)) {
+    return res.status(409).json({
+      success: false,
+      message: `Chương ${num} đã tồn tại trong truyện này!`
+    });
+  }
 
   chapters[idx] = {
     ...chapters[idx],
-    chapterNumber: Number(chapterNumber),
+    chapterNumber: num,
     title: title.trim(),
     content: content.trim(),
     images: Array.isArray(images) ? images : [],
@@ -1169,7 +1242,8 @@ app.post('/api/stories/:storyId/chapters/bulk', authorize('chapters', 'create', 
     const chapterNumber = Number(item.chapterNumber);
     const title = String(item.title || '').trim();
     const content = String(item.content || '').trim();
-    if (chapterNumber <= 0 || !title || !content) continue;
+    if (!Number.isFinite(chapterNumber) || chapterNumber <= 0 || !title || !content) continue;
+    if (chapters.some(c => c.storyId === storyId && c.chapterNumber === chapterNumber)) continue;
     chapters.push({
       id: nextChapterId++,
       storyId,
@@ -1189,10 +1263,23 @@ app.post('/api/stories/:storyId/chapters/reorder', authorize('chapters', 'update
   stories.find(story => story.id === Number(req.params.storyId))), (req, res) => {
   const storyId = Number(req.params.storyId);
   const order = req.body.order;
-  if (!Array.isArray(order)) return res.status(400).json({ success: false, message: 'Thứ tự chương không hợp lệ!' });
+  if (!Array.isArray(order) || order.length === 0) {
+    return res.status(400).json({ success: false, message: 'Thứ tự chương không hợp lệ!' });
+  }
+  const normalizedIds = order.map(Number);
+  const storyChapters = chapters.filter(c => c.storyId === storyId);
+  const uniqueIds = new Set(normalizedIds);
+  if (
+    uniqueIds.size !== normalizedIds.length ||
+    normalizedIds.some(id => !Number.isInteger(id)) ||
+    uniqueIds.size !== storyChapters.length ||
+    storyChapters.some(ch => !uniqueIds.has(ch.id))
+  ) {
+    return res.status(400).json({ success: false, message: 'Danh sách sắp xếp phải chứa đúng và đủ tất cả chương của truyện.' });
+  }
 
-  order.forEach((chapterId, index) => {
-    const chapter = chapters.find(c => c.id === Number(chapterId) && c.storyId === storyId);
+  normalizedIds.forEach((chapterId, index) => {
+    const chapter = storyChapters.find(c => c.id === chapterId);
     if (chapter) chapter.chapterNumber = index + 1;
   });
   res.json({ success: true, message: 'Đã sắp xếp lại thứ tự chương!' });
@@ -1204,17 +1291,15 @@ app.post('/api/crawl', authorize('roles', 'assign'), async (req, res) => {
   if (!sourceUrl || !storyId) return res.status(400).json({ success: false, message: 'Thiếu nguồn crawl hoặc truyện đích!' });
   if (!stories.some(s => s.id === storyId)) return res.status(404).json({ success: false, message: 'Truyện không tồn tại!' });
 
-  let url;
-  try { url = new URL(sourceUrl); } catch { return res.status(400).json({ success: false, message: 'URL crawl không hợp lệ!' }); }
-  if (!['http:', 'https:'].includes(url.protocol)) return res.status(400).json({ success: false, message: 'URL crawl không hợp lệ!' });
-
-  const hostname = url.hostname.toLowerCase();
-  if (hostname === 'localhost' || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname)) {
-    return res.status(400).json({ success: false, message: 'Không cho phép crawl địa chỉ nội bộ.' });
-  }
+  const checked = validateExternalUrl(sourceUrl);
+  if (checked.error) return res.status(400).json({ success: false, message: checked.error });
 
   try {
-    const response = await fetch(url.toString(), { headers: { 'User-Agent': 'ZERO-CHAPTER-Crawler/1.0' }, signal: AbortSignal.timeout(10000) });
+    const response = await fetch(checked.url.toString(), {
+      headers: { 'User-Agent': 'ZERO-CHAPTER-Crawler/1.0' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000)
+    });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     await response.text();
     res.json({ success: true, message: `Đã kiểm tra nguồn crawl thành công. Chương mới sẽ được đồng bộ khi API nguồn cung cấp dữ liệu chương.`, data: { sourceUrl } });
