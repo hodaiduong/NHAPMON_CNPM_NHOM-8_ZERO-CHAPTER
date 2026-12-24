@@ -198,8 +198,11 @@ async function forwardApi(req, url, origin) {
       if (req.headers.has(name)) headers.set(name,req.headers.get(name))
     }
     const result = await fetch(upstream, {
-      headers, method:req.method, body:req.body, redirect:'error', cache:'no-store'
+      headers, method:req.method, body:req.body, redirect:'manual', cache:'no-store'
     })
+    if (result.status >= 300 && result.status < 400) {
+      return json({error:502, message:'Flask trả chuyển hướng ngoài dự kiến.'},502)
+    }
     const type = result.headers.get('Content-Type') || ''
     if (result.status !== 204 && !type.includes('application/json')) {
       return json({error:result.status === 404 ? 404 : 502, message:'API không khả dụng.'},
