@@ -190,8 +190,16 @@ function applyFilters(i,nextTerm=q.value.trim(),nextGenre=genre.value){
  if(nextTerm)url.searchParams.set('q',nextTerm)
  if(i)url.searchParams.set('tab',filterTabs[i])
  if(nextGenre)url.searchParams.set('genre',nextGenre)
- if(url.href!==location.href)history.pushState(null,'',url)
- route()
+ if(url.href!==location.href)history.replaceState(null,'',url)
+ mode=i
+ term=nextTerm
+ genre.value=nextGenre
+ q.value=term
+ limit=pageSize
+ $('#clear').hidden=!term&&!genre.value&&mode===0
+ $('#clear').textContent='Xóa bộ lọc'
+ $('.section-title').textContent=term?'Kết quả cho “'+term+'”':'Kho truyện'
+ suggest();draw()
 }
 tabs.forEach((t,i)=>t.onclick=()=>applyFilters(i))
 genre.onchange=()=>applyFilters(mode)

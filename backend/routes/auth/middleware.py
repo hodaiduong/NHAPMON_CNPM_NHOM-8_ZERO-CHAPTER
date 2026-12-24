@@ -16,6 +16,29 @@ def account_with_reason(client, user, token):
     rows = (client.table("profiles").select("display_name,role,account_status")
             .eq("id", user.id).execute().data)
     if not rows:
+        # Tự động fallback tạo hồ sơ reader nếu RLS cho phép (tài khoản cũ trước khi có trigger).
+        display_name = (
+            (getattr(user, "user_metadata", None) or {}).get("display_name")
+            or (user.email.split("@")[0] if user.email else "Độc giả")
+        )[:100]
+        try:
+            inserted = (
+                client.table("profiles")
+                .insert({
+                    "id": user.id,
+                    "display_name": display_name,
+                    "role": "reader",
+                    "account_status": "active",
+                })
+                .execute()
+                .data
+            )
+            if inserted:
+                return {"id": user.id, "email": user.email,
+                        "name": inserted[0].get("display_name") or display_name,
+                        "role": inserted[0].get("role") or "reader"}, None
+        except Exception:
+            pass
         return None, "missing_profile"
     if rows[0]["account_status"] != "active":
         return None, "locked"
