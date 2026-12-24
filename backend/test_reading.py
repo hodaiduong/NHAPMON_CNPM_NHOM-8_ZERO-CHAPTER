@@ -52,13 +52,16 @@ class ReaderTest(unittest.TestCase):
         pages.eq.return_value = pages
         pages.order.return_value = pages
         pages.execute.return_value = SimpleNamespace(data=[
-            {"page_type": "text", "content": "Xin chào", "page_number": 1}
+            {"page_type": "text", "content": "Xin chào", "page_number": 1},
+            {"page_type": "image", "content": "https://cdn.example.com/p2.jpg", "page_number": 2},
         ])
         response = self.client.get("/api/chapters/8")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json["text"], "Xin chào")
+        self.assertEqual(response.json["pages"], ["https://cdn.example.com/p2.jpg"])
+        self.assertEqual(len(response.json["items"]), 2)
+        self.assertEqual(response.json["items"][1]["page_type"], "image")
         pages.eq.assert_any_call("chapter_id", 8)
-        pages.eq.assert_any_call("page_type", "text")
 
 
 if __name__ == "__main__":

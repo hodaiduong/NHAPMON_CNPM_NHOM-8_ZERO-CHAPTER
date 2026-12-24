@@ -180,4 +180,10 @@ def update_password():
     if not result.session or result.user.id != g.current_user.id:
         return error("Không xác minh được tài khoản.", 403)
     change_password(auth, password)
+    # change_password() signs out the newly created session; also revoke the caller's old token after success.
+    if result.session.access_token != g.token:
+        try:
+            auth.admin.sign_out(g.token, scope="local")
+        except AuthError:
+            pass
     return "", 204

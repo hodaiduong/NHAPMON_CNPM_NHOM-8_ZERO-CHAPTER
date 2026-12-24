@@ -263,7 +263,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       return showToast(error.status === 403 ? "Mật khẩu hiện tại chưa đúng." : "Không đổi được mật khẩu. Kiểm tra mật khẩu mới và phiên đăng nhập.");
     }
     e.target.reset();
-    showToast("Cập nhật mật khẩu thành công!");
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    clearSession();
+    showToast("Cập nhật mật khẩu thành công! Vui lòng đăng nhập lại.");
+    setTimeout(() => location.replace(home + "?access=login"), 900);
   });
 
   // 8. Gia hạn VIP & Kiểm tra quyền đổi Avatar
@@ -330,13 +334,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         const cover = document.createElement("span");
         cover.className = "story-cover";
         cover.setAttribute("aria-hidden", "true");
-        cover.textContent = Array.from(item.title.trim())[0] || "📖";
+        const storyTitle = String(item.title || "Truyện").trim() || "Truyện";
+        cover.textContent = Array.from(storyTitle)[0] || "📖";
         const info = document.createElement("div");
         const title = document.createElement("strong");
-        title.textContent = item.title;
+        title.textContent = storyTitle;
         const detail = document.createElement("p");
         detail.className = "muted-text";
-        detail.textContent = "Chương " + item.chapterNumber +
+        const chapterLabel = item.chapterNumber != null ? "Chương " + item.chapterNumber : "Đọc tiếp";
+        detail.textContent = chapterLabel +
           (item.pageNumber > 1 ? " · Trang " + item.pageNumber : "");
         const resume = document.createElement("small");
         resume.textContent = "Đọc tiếp →";
@@ -358,44 +364,63 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  // 9. Render dữ liệu các tab phụ
+  // 9. Render dữ liệu các tab phụ (dùng DOM API để tránh XSS)
   function renderSubTabs() {
     // Bình luận yêu thích
-    document.getElementById("likedCommentsList").innerHTML = state.likedComments
-      .map(
-        (c) => `
-      <div class="comment-item">
-        <div style="font-size:12.5px; color:var(--accent); font-weight:700;">${c.user} • ${c.story}</div>
-        <div style="font-size:13.5px; margin-top:4px;">"${c.content}"</div>
-      </div>`
-      )
-      .join("");
+    const likedList = document.getElementById("likedCommentsList");
+    likedList.replaceChildren();
+    state.likedComments.forEach((c) => {
+      const box = document.createElement("div");
+      box.className = "comment-item";
+      const meta = document.createElement("div");
+      meta.style.cssText = "font-size:12.5px; color:var(--accent); font-weight:700;";
+      meta.textContent = `${c.user} • ${c.story}`;
+      const body = document.createElement("div");
+      body.style.cssText = "font-size:13.5px; margin-top:4px;";
+      body.textContent = `"${c.content}"`;
+      box.append(meta, body);
+      likedList.append(box);
+    });
 
     // Lịch sử bình luận
-    document.getElementById("commentHistoryList").innerHTML = state.commentHistory
-      .map(
-        (c) => `
-      <div class="comment-item">
-        <div class="row-between" style="font-size:12.5px;">
-          <strong style="color:var(--accent);">${c.story}</strong>
-          <span class="muted-text">${c.time}</span>
-        </div>
-        <div style="font-size:13.5px; margin-top:4px;">${c.content}</div>
-      </div>`
-      )
-      .join("");
+    const historyList = document.getElementById("commentHistoryList");
+    historyList.replaceChildren();
+    state.commentHistory.forEach((c) => {
+      const box = document.createElement("div");
+      box.className = "comment-item";
+      const row = document.createElement("div");
+      row.className = "row-between";
+      row.style.fontSize = "12.5px";
+      const story = document.createElement("strong");
+      story.style.color = "var(--accent)";
+      story.textContent = c.story;
+      const time = document.createElement("span");
+      time.className = "muted-text";
+      time.textContent = c.time;
+      row.append(story, time);
+      const body = document.createElement("div");
+      body.style.cssText = "font-size:13.5px; margin-top:4px;";
+      body.textContent = c.content;
+      box.append(row, body);
+      historyList.append(box);
+    });
 
     // Danh sách truyện của tôi
-    document.getElementById("customListsContainer").innerHTML = state.customLists
-      .map(
-        (list) => `
-      <div class="comment-item">
-        <div style="font-weight:700; font-size:14.5px;">${list.name}</div>
-        <div class="muted-text" style="font-size:12.5px; margin-top:4px;">${list.count} truyện • ${list.visibility}</div>
-      </div>`
-      )
-      .join("");
-
+    const customContainer = document.getElementById("customListsContainer");
+    customContainer.replaceChildren();
+    state.customLists.forEach((list) => {
+      const box = document.createElement("div");
+      box.className = "comment-item";
+      const name = document.createElement("div");
+      name.style.cssText = "font-weight:700; font-size:14.5px;";
+      name.textContent = list.name;
+      const meta = document.createElement("div");
+      meta.className = "muted-text";
+      meta.style.cssText = "font-size:12.5px; margin-top:4px;";
+      meta.textContent = `${list.count} truyện • ${list.visibility}`;
+      box.append(name, meta);
+      customContainer.append(box);
+    });
   }
 
   renderSubTabs();

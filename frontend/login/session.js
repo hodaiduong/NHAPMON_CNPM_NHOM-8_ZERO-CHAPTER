@@ -7,8 +7,13 @@ window.zcSession = (() => {
     : '/api/'
   const base = new URL(configured, location.href)
 
-  // Flask dùng Bearer token. Chỉ bật cookie nếu chủ động dùng D1.
-  const cookieMode = window.zcBackendMode === 'd1' && base.origin === location.origin
+  // Ưu tiên biến toàn cục nếu có, sau đó đọc thẻ <meta name="zc-api"> do Worker chèn.
+  const metaMode = typeof document !== 'undefined'
+    ? document.querySelector('meta[name="zc-api"]')?.getAttribute('content')
+    : null
+  const mode = window.zcBackendMode || metaMode || 'flask'
+  // Flask dùng Bearer token. Chỉ bật cookie nếu chủ động dùng chế độ cookie cùng origin.
+  const cookieMode = mode === 'd1' && base.origin === location.origin
   const key = 'zerochapter_session:' + base.href
   const sessionKey = 'zerochapter_current_user'
   let refreshing
@@ -39,13 +44,9 @@ window.zcSession = (() => {
     const headers = {Accept: 'application/json'}
     if (token) headers.Authorization = 'Bearer ' + token
     if (body) headers['Content-Type'] = 'application/json'
-    // Flask accepts story_id while the D1 Worker uses storyId.
-    if (!cookieMode && path === 'favorites' && method === 'POST' && body?.storyId != null) {
-      body = {...body, story_id: body.storyId}
-    }
     const response = await fetch(url, {
       method, headers, body: JSON.stringify(body), cache: 'no-store', redirect: 'error',
-      credentials: cookieMode ? 'same-origin' : 'omit', signal: AbortSignal.timeout(15000)
+      credentials: cookieMode ? 'same-origin' : 'omit', signal: AbortSignal.timeout(25000)
     })
     if (response.status === 401 && privateRoute) {
       const current = read()
