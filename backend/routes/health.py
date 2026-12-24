@@ -19,8 +19,9 @@ def health_check():
 
     except Exception as exc:
         current_app.logger.error(
-            "Health check failed: %s",
-            type(exc).__name__
+            "Health check failed: %s (%.2fs)",
+            type(exc).__name__,
+            perf_counter() - start
         )
 
         return jsonify({
