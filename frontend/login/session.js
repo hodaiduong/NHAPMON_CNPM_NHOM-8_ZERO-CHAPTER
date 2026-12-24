@@ -1,17 +1,16 @@
 // Cấu hình chung cho trang chủ, tài khoản và trang cá nhân.
 window.zcSession = (() => {
-  // Dùng Flask cục bộ khi chạy frontend trên localhost.
-  const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
-  const configured = isLocal
-    ? 'http://127.0.0.1:5000/api/'
-    : '/api/'
-  const base = new URL(configured, location.href)
-
   // Ưu tiên biến toàn cục nếu có, sau đó đọc thẻ <meta name="zc-api"> do Worker chèn.
   const metaMode = typeof document !== 'undefined'
     ? document.querySelector('meta[name="zc-api"]')?.getAttribute('content')
     : null
   const mode = window.zcBackendMode || metaMode || 'flask'
+  // Dùng Flask cục bộ khi chạy frontend trên localhost (trừ khi chủ động dùng D1 cùng origin).
+  const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+  const configured = isLocal && mode !== 'd1'
+    ? 'http://127.0.0.1:5000/api/'
+    : '/api/'
+  const base = new URL(configured, location.href)
   // Flask dùng Bearer token. Chỉ bật cookie nếu chủ động dùng chế độ cookie cùng origin.
   const cookieMode = mode === 'd1' && base.origin === location.origin
   const key = 'zerochapter_session:' + base.href
@@ -39,7 +38,7 @@ window.zcSession = (() => {
   async function api(path, method = 'GET', body, retry = true) {
     const url = new URL(path, base)
     if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) throw Error('API URL')
-    const privateRoute = /^(auth\/(me|logout)|profile|favorites|history)(\/|$)/.test(path)
+    const privateRoute = /^(auth\/(me|logout|admin-check)|profile|favorites|history|admin)(\/|$)/.test(path)
     const token = privateRoute && !cookieMode ? read()?.access : null
     const headers = {Accept: 'application/json'}
     if (token) headers.Authorization = 'Bearer ' + token
