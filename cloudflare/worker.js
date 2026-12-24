@@ -61,22 +61,40 @@ async function forwardApi(req, url, origin) {
       body: hasBody ? req.body : undefined,
       redirect: 'manual',
       cache: 'no-store',
-      signal: AbortSignal.timeout(25000)
+      signal: AbortSignal.timeout(45000)
     })
 
     if (result.status >= 300 && result.status < 400) {
       return json(
-        { error: 502, status: 'error', message: 'Flask trả chuyển hướng ngoài dự kiến.' },
+        { error: 502, status: 'error', upstreamStatus: result.status, message: 'Flask trả chuyển hướng ngoài dự kiến.' },
         502
       )
     }
 
     const type = result.headers.get('Content-Type') || ''
     if (result.status !== 204 && !type.toLowerCase().includes('application/json')) {
-      const code = result.status === 404 ? 404 : 502
+      if (result.status === 404) {
+        return json({ error: 404, status: 'error', message: 'Không tìm thấy API.' }, 404)
+      }
+      if (result.status === 503) {
+        return json(
+          {
+            error: 503,
+            status: 'error',
+            upstreamStatus: 503,
+            message: 'Máy chủ Flask trên Render đang khởi động lại. Vui lòng thử lại sau vài giây.'
+          },
+          503
+        )
+      }
       return json(
-        { error: code, status: 'error', message: code === 404 ? 'Không tìm thấy API.' : 'API không khả dụng.' },
-        code
+        {
+          error: 502,
+          status: 'error',
+          upstreamStatus: result.status,
+          message: 'Máy chủ API tạm thời chưa sẵn sàng.'
+        },
+        502
       )
     }
 

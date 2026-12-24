@@ -10,16 +10,23 @@ def error(message, status):
     return jsonify(status="error", error=status, message=message), status
 
 
-def account(client, user, token):
+def account_with_reason(client, user, token):
     # Dùng JWT của chính người dùng để áp dụng RLS trên profiles.
     client.postgrest.auth(token)
     rows = (client.table("profiles").select("display_name,role,account_status")
             .eq("id", user.id).execute().data)
-    if not rows or rows[0]["account_status"] != "active":
-        return None
+    if not rows:
+        return None, "missing_profile"
+    if rows[0]["account_status"] != "active":
+        return None, "locked"
     return {"id": user.id, "email": user.email,
             "name": rows[0]["display_name"] or user.email.split("@")[0],
-            "role": rows[0]["role"]}
+            "role": rows[0]["role"]}, None
+
+
+def account(client, user, token):
+    profile, _reason = account_with_reason(client, user, token)
+    return profile
 
 
 def require_auth(func):
@@ -41,9 +48,12 @@ def require_auth(func):
         g.current_user = result.user
         g.client = client
         g.token = token
-        g.account = account(client, result.user, token)
-        if not g.account:
-            return error("Tài khoản không khả dụng.", 403)
+        profile, reason = account_with_reason(client, result.user, token)
+        if not profile:
+            if reason == "missing_profile":
+                return error("Tài khoản chưa có hồ sơ trên hệ thống. Hãy liên hệ quản trị viên.", 403)
+            return error("Tài khoản đã bị khóa.", 403)
+        g.account = profile
         return func(*args, **kwargs)
 
     return wrapper

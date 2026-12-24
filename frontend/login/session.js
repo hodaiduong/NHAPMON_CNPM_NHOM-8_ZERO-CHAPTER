@@ -46,7 +46,7 @@ window.zcSession = (() => {
     if (body) headers['Content-Type'] = 'application/json'
     const response = await fetch(url, {
       method, headers, body: JSON.stringify(body), cache: 'no-store', redirect: 'error',
-      credentials: cookieMode ? 'same-origin' : 'omit', signal: AbortSignal.timeout(25000)
+      credentials: cookieMode ? 'same-origin' : 'omit', signal: AbortSignal.timeout(45000)
     })
     if (response.status === 401 && privateRoute) {
       const current = read()
@@ -66,7 +66,14 @@ window.zcSession = (() => {
       }
       if (cookieMode || current?.access === token) clearSession()
     }
-    if (!response.ok) throw Object.assign(Error(path), {status: response.status})
+    if (!response.ok) {
+      let serverMessage = ''
+      try {
+        const errBody = await response.json()
+        if (typeof errBody?.message === 'string') serverMessage = errBody.message.trim()
+      } catch { /* Non-JSON error body */ }
+      throw Object.assign(Error(serverMessage || path), {status: response.status, serverMessage})
+    }
     const data = response.status === 204 ? null : await response.json()
     if (path === 'history' && method === 'GET' && Array.isArray(data)) {
       return data.map(item => ({
