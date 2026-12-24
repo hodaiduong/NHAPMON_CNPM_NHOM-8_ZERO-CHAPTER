@@ -1,14 +1,15 @@
 from flask import Blueprint, jsonify, current_app
+from time import perf_counter
 
 health_bp = Blueprint("health", __name__)
 
+
 @health_bp.route("/api/health", methods=["GET"])
 def health_check():
-    try:
-        # Lấy Supabase client đã khởi tạo trong app.py
-        supabase = current_app.extensions["supabase"]
+    start = perf_counter()
 
-        # Thử truy vấn bảng stories
+    try:
+        supabase = current_app.extensions["supabase"]
         supabase.table("stories").select("id").limit(1).execute()
 
         return jsonify({
@@ -16,8 +17,19 @@ def health_check():
             "message": "Backend và Supabase hoạt động bình thường"
         }), 200
 
-    except Exception:
+    except Exception as exc:
+        current_app.logger.error(
+            "Health check failed: %s",
+            type(exc).__name__
+        )
+
         return jsonify({
             "status": "error",
-            "message": "Backend chạy nhưng không thể kết nối Supabase"
+            "message": "Backend chạy nhưng kiểm tra Supabase thất bại"
         }), 503
+
+    finally:
+        elapsed = perf_counter() - start
+        current_app.logger.info(
+            "Health check duration: %.2fs", elapsed
+        )
