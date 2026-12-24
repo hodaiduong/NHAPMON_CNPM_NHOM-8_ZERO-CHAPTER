@@ -229,11 +229,36 @@ function notFound(req) {
 }
 
 export default {
-  async fetch(req,env) {
+  async fetch(req,env,ctx) {
     const url = new URL(req.url)
     const path = url.pathname
     if (path === '/api' || path.startsWith('/api/')) {
-      if (env.FLASK_ORIGIN) return forwardApi(req, url, env.FLASK_ORIGIN)
+      if (env.FLASK_ORIGIN) {
+        const publicList = req.method === 'GET' && !url.search &&
+          (path === '/api/stories' || path === '/api/genres') &&
+          !req.headers.has('Authorization')
+        if (!publicList) return forwardApi(req,url,env.FLASK_ORIGIN)
+        // forwardApi never forwards cookies. Only cache anonymous catalog arrays.
+        const key = new Request(url.origin + path + '?catalog=' + encodeURIComponent(env.FLASK_ORIGIN))
+        let hit
+        try { hit = await caches.default.match(key) } catch { /* Cache optional */ }
+        if (hit) return new Response(hit.body,{headers:{
+          'Content-Type':'application/json','Cache-Control':'no-store','X-Catalog-Cache':'HIT'
+        }})
+        const result = await forwardApi(req,url,env.FLASK_ORIGIN)
+        if (result.status === 200 && ctx?.waitUntil) {
+          result.headers.set('X-Catalog-Cache','MISS')
+          const copy = result.clone()
+          ctx.waitUntil((async()=>{
+            const data = await copy.json()
+            if (!Array.isArray(data)) return
+            await caches.default.put(key,new Response(JSON.stringify(data),{headers:{
+              'Content-Type':'application/json','Cache-Control':'public, max-age=120'
+            }}))
+          })().catch(()=>{}))
+        }
+        return result
+      }
       try { return await api(req,env.DB,url) }
       catch (error) {
         if (error instanceof Response) return error

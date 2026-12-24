@@ -144,27 +144,34 @@ $('#books').onclick=async e=>{
  const id=Number(button.dataset.id)
  if(pending.has(id))return
  pending.add(id)
- button.disabled=true
  const liked=favorites.has(id)
+ function paint(active){
+  if(active)favorites.add(id)
+  else favorites.delete(id)
+  const current=$('#books button[data-id="'+id+'"]')
+  if(!current)return
+  current.textContent=active?'♥':'♡'
+  current.setAttribute('aria-pressed',active)
+  current.disabled=pending.has(id)||!favoritesReady
+ }
+ paint(!liked)
  try{
   if(account&&!preview)await (liked?api('favorites/'+id,'DELETE'):api('favorites','POST',{storyId:id}))
-  const next=new Set(favorites)
-  if(liked)next.delete(id);else next.add(id)
-  if(!account||preview)localStorage.setItem(storageKey(),JSON.stringify([...next]))
-  favorites=next
-  favoriteToast(liked)
-  const heart=$('.heart svg')
-  heart.classList.remove('pulse')
-  requestAnimationFrame(()=>requestAnimationFrame(()=>heart.classList.add('pulse')))
+  else localStorage.setItem(storageKey(),JSON.stringify([...favorites]))
  }catch(err){
-  if(err.status===401){location.reload();return}
-  notice('Không lưu được yêu thích. Hãy tải lại để kiểm tra.',true)
- }finally{
   pending.delete(id)
-  draw()
-  const current=$('[data-id="'+id+'"]')
-  if(current){current.focus({preventScroll:true});current.classList.add('pulse')}
+  paint(liked)
+  if(mode===2)draw()
+  notice(err.status===401?'Phiên đã hết hạn. Vui lòng đăng nhập lại.':'Không lưu được yêu thích. Hãy thử lại.')
+  return
  }
+ pending.delete(id)
+ paint(!liked)
+ if(mode===2)draw()
+ favoriteToast(liked)
+ const heart=$('.heart svg')
+ heart?.classList.remove('pulse')
+ requestAnimationFrame(()=>requestAnimationFrame(()=>heart?.classList.add('pulse')))
 }
 const filterTabs=['updated','new','fav','full']
 function applyFilters(i){
@@ -203,11 +210,41 @@ trigger.onclick=()=>{openSearch(true);q.focus()}
 box.onkeydown=e=>{if(e.key==='Escape'){trigger.focus();openSearch(false)}}
 box.onfocusout=e=>{if(!box.contains(e.relatedTarget))openSearch(false)}
 document.addEventListener('pointerdown',e=>{if(!box.contains(e.target))openSearch(false)})
+// Keep navigation local to this tab. Never restore tokens or account data.
+const viewKey='zc.library.v1:'+base.href
+let viewReady=false
+history.scrollRestoration='manual'
+function rememberView(){
+ if(!viewReady)return
+ try{
+  sessionStorage.setItem(viewKey,JSON.stringify({
+   url:location.search+location.hash,limit,y:scrollY,mode,term,genre:genre.value
+  }))
+ }catch{/* Private browsing may block storage. */}
+}
+window.addEventListener('pagehide',rememberView)
+function restoreView(){
+ let view
+ try{view=JSON.parse(sessionStorage.getItem(viewKey))}catch{}
+ const library=location.hash==='#library'&&!location.search
+ if(view && (library||view.url===location.search+location.hash)){
+  const url=new URL(location.href)
+  if(library){
+   url.hash='results'
+   if(view.term)url.searchParams.set('q',view.term)
+   if(view.genre)url.searchParams.set('genre',view.genre)
+   if(view.mode)url.searchParams.set('tab',filterTabs[view.mode])
+   history.replaceState(null,'',url)
+  }
+  route(view)
+ }else route()
+ viewReady=true
+}
 const homeTitle=document.title
-function route(){
+function route(view){
  document.title=homeTitle
  const id=new URLSearchParams(location.search).get('story')
- limit=pageSize
+ limit=Number.isSafeInteger(view?.limit)?Math.max(pageSize,view.limit):pageSize
  if(!location.hash&&books.some(b=>b.id===Number(id))){
   location.replace(storyUrl(books.find(b=>b.id===Number(id))))
   return
@@ -224,7 +261,16 @@ function route(){
  $('#clear').textContent='Xóa bộ lọc'
  $('.section-title').textContent=term?'Kết quả cho “'+term+'”':'Kho truyện'
  suggest();draw()
- if(location.hash)$('#filters').scrollIntoView()
+ if(Number.isFinite(view?.y)){
+  const target=location.href
+  const restore=()=>window.scrollTo({top:view.y,behavior:'instant'})
+  restore()
+  const initial=scrollY
+  document.fonts.ready.then(()=>{
+   if(Math.abs(scrollY-initial)<60 && location.href===target)restore()
+  })
+  showHeader()
+ }else if(location.hash)$('#filters').scrollIntoView()
 }
 window.onhashchange=route
 window.addEventListener('popstate',route)
@@ -448,9 +494,16 @@ async function start(){
  }
  for(const name of names)genre.add(new Option(name,name))
  renderShelf()
- route()
+ restoreView()
 }
-window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+window.addEventListener('pageshow',e=>{
+ if(!e.persisted)return
+ viewReady=false
+ progress.clear()
+ favoritesReady=false
+ genre.options.length=1
+ start().catch(()=>notice('Không cập nhật được thư viện.',true))
+})
 for(const link of document.querySelectorAll('#account-link,#register-link,[data-profile]')){
  link.addEventListener('click',e=>{
   if(!link.onclick&&!account){
