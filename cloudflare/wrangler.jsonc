@@ -6,6 +6,9 @@
     { "pattern": "www.iamduonq.id.vn/*", "zone_name": "iamduonq.id.vn" }
   ],
   "main": "worker.js",
+  "vars": {
+    "FLASK_ORIGIN": "https://zero-chapter-flask.onrender.com"
+  },
   "compatibility_date": "2026-01-15",
   "compatibility_flags": [
     "nodejs_compat"

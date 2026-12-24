@@ -67,17 +67,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       "Ngôn tình",
       "Kinh dị"
     ],
-    likedComments: [
-      { user: "MinhAnh_Reader", story: "Truyện mẫu 01", content: "Cốt truyện cuốn từ chương đầu tiên, dịch mượt!" },
-      { user: "TuanKiet99", story: "Truyện mẫu 03", content: "Plot twist ở chương 42 thực sự không ngờ tới." }
-    ],
     commentHistory: [
       { story: "Truyện mẫu 01 - Chương 15", time: "2 giờ trước", content: "Hóng chương tiếp theo quá ad ơi!" },
       { story: "Truyện mẫu 02 - Chương 8", time: "Hôm qua", content: "Bản audio đọc truyền cảm thật sự." }
-    ],
-    customLists: [
-      { name: "Top truyện trinh thám hay nhất 2026", count: 6, visibility: "Công khai" },
-      { name: "Truyện nghe audio trước khi ngủ", count: 4, visibility: "Riêng tư" }
     ],
   };
 
@@ -93,20 +85,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       title: "Truyện đang đọc",
       desc: "Chọn truyện để đọc tiếp từ chương gần nhất."
     },
-    "liked-comments": {
-      eyebrow: "TƯƠNG TÁC",
-      title: "Bình luận yêu thích",
-      desc: "Các bình luận hay từ cộng đồng mà bạn đã nhấn yêu thích."
-    },
     "comment-history": {
       eyebrow: "HOẠT ĐỘNG",
       title: "Lịch sử bình luận",
       desc: "Toàn bộ bình luận bạn đã đăng dưới các chương truyện."
-    },
-    "my-lists": {
-      eyebrow: "BỘ SƯU TẬP",
-      title: "Danh sách truyện của tôi",
-      desc: "Quản lý các danh sách đề cử truyện do chính bạn tổng hợp."
     },
   };
 
@@ -364,26 +346,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  // 9. Render dữ liệu các tab phụ (dùng DOM API để tránh XSS)
-  function renderSubTabs() {
-    // Bình luận yêu thích
-    const likedList = document.getElementById("likedCommentsList");
-    likedList.replaceChildren();
-    state.likedComments.forEach((c) => {
-      const box = document.createElement("div");
-      box.className = "comment-item";
-      const meta = document.createElement("div");
-      meta.style.cssText = "font-size:12.5px; color:var(--accent); font-weight:700;";
-      meta.textContent = `${c.user} • ${c.story}`;
-      const body = document.createElement("div");
-      body.style.cssText = "font-size:13.5px; margin-top:4px;";
-      body.textContent = `"${c.content}"`;
-      box.append(meta, body);
-      likedList.append(box);
-    });
-
-    // Lịch sử bình luận
-    const historyList = document.getElementById("commentHistoryList");
+  // 9. Lịch sử bình luận (dùng DOM API để tránh XSS)
+  const historyList = document.getElementById("commentHistoryList");
+  if (historyList) {
     historyList.replaceChildren();
     state.commentHistory.forEach((c) => {
       const box = document.createElement("div");
@@ -404,38 +369,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       box.append(row, body);
       historyList.append(box);
     });
-
-    // Danh sách truyện của tôi
-    const customContainer = document.getElementById("customListsContainer");
-    customContainer.replaceChildren();
-    state.customLists.forEach((list) => {
-      const box = document.createElement("div");
-      box.className = "comment-item";
-      const name = document.createElement("div");
-      name.style.cssText = "font-weight:700; font-size:14.5px;";
-      name.textContent = list.name;
-      const meta = document.createElement("div");
-      meta.className = "muted-text";
-      meta.style.cssText = "font-size:12.5px; margin-top:4px;";
-      meta.textContent = `${list.count} truyện • ${list.visibility}`;
-      box.append(name, meta);
-      customContainer.append(box);
-    });
   }
-
-  renderSubTabs();
-
-  // Thêm danh sách truyện mới
-  document.getElementById("addCustomListBtn").addEventListener("click", () => {
-    const newIndex = state.customLists.length + 1;
-    state.customLists.unshift({
-      name: `Danh sách tuyển chọn #${newIndex}`,
-      count: 0,
-      visibility: "Công khai"
-    });
-    renderSubTabs();
-    showToast("Đã tạo danh sách truyện mới!");
-  });
 
   // Thông báo & Tìm kiếm nhanh trên Header
   document.getElementById("notifBtn").addEventListener("click", () => {
