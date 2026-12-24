@@ -582,11 +582,13 @@ async function start(){
   favorites=guestFavorites()
   favoritesReady=true
  }else if(!Array.isArray(catalog?.value)){
-  $('#result-count').textContent=''
   const err=catalog?.reason
-  const detail=err?.serverMessage||(err?.status===503?'Máy chủ Flask trên Render đang khởi động lại. Vui lòng thử lại sau vài giây.':'Không tải được kho truyện. Kiểm tra /api/stories và định dạng JSON.')
+  const detail=err?.serverMessage||(err?.status===503?'Máy chủ Flask trên Render đang khởi động lại (503). Đang hiển thị truyện mẫu tạm thời.':'Không tải được kho truyện từ máy chủ. Đang hiển thị truyện mẫu tạm thời.')
+  books=Array.isArray(sample)?sample.map(normalizeBook).filter(Boolean):[]
+  catalogLoaded=true
+  favorites=guestFavorites()
+  favoritesReady=true
   notice(detail,true)
-  return
  }else{
   books=catalog.value.map(normalizeBook).filter(Boolean)
   catalogLoaded=true
