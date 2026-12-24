@@ -1,11 +1,13 @@
 // Cấu hình chung cho trang chủ, tài khoản và trang cá nhân.
 window.zcSession = (() => {
-  // Nếu Flask chạy khác tên miền, đặt URL HTTPS chung tại đây.
-  const configured = '/api/'
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
-  const live = local && location.port === '5500' && configured === '/api/'
-  const base = new URL(live ? 'http://127.0.0.1:5000/api/' : configured.replace(/\/?$/, '/'), location.href)
-  // Flask mặc định dùng Bearer token.
+  // Dùng Flask cục bộ khi chạy frontend trên localhost.
+  const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+  const configured = isLocal
+    ? 'http://127.0.0.1:5000/api/'
+    : 'https://zero-chapter-flask.onrender.com/api/'
+  const base = new URL(configured, location.href)
+
+  // Flask dùng Bearer token. Chỉ bật cookie nếu chủ động dùng D1.
   const cookieMode = window.zcBackendMode === 'd1' && base.origin === location.origin
   const key = 'zerochapter_session:' + base.href
   const sessionKey = 'zerochapter_current_user'
