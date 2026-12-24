@@ -67,17 +67,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       "Ngôn tình",
       "Kinh dị"
     ],
-    likedComments: [
-      { user: "MinhAnh_Reader", story: "Truyện mẫu 01", content: "Cốt truyện cuốn từ chương đầu tiên, dịch mượt!" },
-      { user: "TuanKiet99", story: "Truyện mẫu 03", content: "Plot twist ở chương 42 thực sự không ngờ tới." }
-    ],
     commentHistory: [
       { story: "Truyện mẫu 01 - Chương 15", time: "2 giờ trước", content: "Hóng chương tiếp theo quá ad ơi!" },
       { story: "Truyện mẫu 02 - Chương 8", time: "Hôm qua", content: "Bản audio đọc truyền cảm thật sự." }
-    ],
-    customLists: [
-      { name: "Top truyện trinh thám hay nhất 2026", count: 6, visibility: "Công khai" },
-      { name: "Truyện nghe audio trước khi ngủ", count: 4, visibility: "Riêng tư" }
     ],
   };
 
@@ -93,20 +85,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       title: "Truyện đang đọc",
       desc: "Chọn truyện để đọc tiếp từ chương gần nhất."
     },
-    "liked-comments": {
-      eyebrow: "TƯƠNG TÁC",
-      title: "Bình luận yêu thích",
-      desc: "Các bình luận hay từ cộng đồng mà bạn đã nhấn yêu thích."
-    },
     "comment-history": {
       eyebrow: "HOẠT ĐỘNG",
       title: "Lịch sử bình luận",
       desc: "Toàn bộ bình luận bạn đã đăng dưới các chương truyện."
-    },
-    "my-lists": {
-      eyebrow: "BỘ SƯU TẬP",
-      title: "Danh sách truyện của tôi",
-      desc: "Quản lý các danh sách đề cử truyện do chính bạn tổng hợp."
     },
   };
 
@@ -358,59 +340,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  // 9. Render dữ liệu các tab phụ
-  function renderSubTabs() {
-    // Bình luận yêu thích
-    document.getElementById("likedCommentsList").innerHTML = state.likedComments
-      .map(
-        (c) => `
-      <div class="comment-item">
-        <div style="font-size:12.5px; color:var(--accent); font-weight:700;">${c.user} • ${c.story}</div>
-        <div style="font-size:13.5px; margin-top:4px;">"${c.content}"</div>
-      </div>`
-      )
-      .join("");
-
-    // Lịch sử bình luận
-    document.getElementById("commentHistoryList").innerHTML = state.commentHistory
-      .map(
-        (c) => `
-      <div class="comment-item">
-        <div class="row-between" style="font-size:12.5px;">
-          <strong style="color:var(--accent);">${c.story}</strong>
-          <span class="muted-text">${c.time}</span>
-        </div>
-        <div style="font-size:13.5px; margin-top:4px;">${c.content}</div>
-      </div>`
-      )
-      .join("");
-
-    // Danh sách truyện của tôi
-    document.getElementById("customListsContainer").innerHTML = state.customLists
-      .map(
-        (list) => `
-      <div class="comment-item">
-        <div style="font-weight:700; font-size:14.5px;">${list.name}</div>
-        <div class="muted-text" style="font-size:12.5px; margin-top:4px;">${list.count} truyện • ${list.visibility}</div>
-      </div>`
-      )
-      .join("");
-
-  }
-
-  renderSubTabs();
-
-  // Thêm danh sách truyện mới
-  document.getElementById("addCustomListBtn").addEventListener("click", () => {
-    const newIndex = state.customLists.length + 1;
-    state.customLists.unshift({
-      name: `Danh sách tuyển chọn #${newIndex}`,
-      count: 0,
-      visibility: "Công khai"
-    });
-    renderSubTabs();
-    showToast("Đã tạo danh sách truyện mới!");
-  });
+  // 9. Lịch sử bình luận
+  document.getElementById("commentHistoryList").innerHTML = state.commentHistory
+    .map(
+      (c) => `
+    <div class="comment-item">
+      <div class="row-between" style="font-size:12.5px;">
+        <strong style="color:var(--accent);">${c.story}</strong>
+        <span class="muted-text">${c.time}</span>
+      </div>
+      <div style="font-size:13.5px; margin-top:4px;">${c.content}</div>
+    </div>`
+    )
+    .join("");
 
   // Thông báo & Tìm kiếm nhanh trên Header
   document.getElementById("notifBtn").addEventListener("click", () => {
