@@ -9,7 +9,7 @@ from supabase_auth.constants import STORAGE_KEY
 from supabase_auth.errors import AuthApiError, AuthError
 
 from database.supabase_client import create_supabase_client
-from routes.auth.middleware import account, error, require_auth
+from routes.auth.middleware import account_with_reason, error, require_auth
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api")
 
@@ -25,12 +25,27 @@ def no_cache(response):
 @auth_bp.errorhandler(AuthError)
 def auth_failure(exc):
     if isinstance(exc, AuthApiError) and exc.status < 500:
-        if exc.status == 429:
-            return error("Vui lòng thử lại sau.", 429)
+        detail = str(exc).lower()
+        code = str(getattr(exc, "code", "") or "").lower()
+        if exc.status == 429 or "rate" in detail or "over_email_send_rate_limit" in code:
+            return error("Quá nhiều yêu cầu. Vui lòng thử lại sau.", 429)
         if request.endpoint == "auth.reset_password":
             return error("Liên kết không hợp lệ hoặc mật khẩu bị từ chối. Hãy yêu cầu liên kết mới.", 400)
-        if request.endpoint in ("auth.login", "auth.refresh"):
+        if request.endpoint == "auth.login":
+            if "email not confirmed" in detail or code == "email_not_confirmed":
+                return error("Email chưa được xác nhận. Hãy mở hộp thư (cả thư rác) và nhấn liên kết xác nhận.", 401)
+            if "invalid login credentials" in detail or code == "invalid_credentials":
+                return error("Email hoặc mật khẩu chưa đúng.", 401)
+            if "banned" in detail or code == "user_banned":
+                return error("Tài khoản đã bị khóa.", 403)
             return error("Thông tin đăng nhập hoặc phiên không hợp lệ.", 401)
+        if request.endpoint == "auth.refresh":
+            return error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", 401)
+        if request.endpoint == "auth.register":
+            if "already registered" in detail or "already exists" in detail or code == "user_already_exists":
+                return error("Email này đã được đăng ký.", 409)
+            if "password" in detail or "weak" in detail or "pwned" in detail:
+                return error("Mật khẩu chưa đạt yêu cầu bảo mật (tối thiểu 8 ký tự).", 400)
         return error("Thông tin không hợp lệ hoặc mã đã hết hạn.", 400)
     return error("Không thể kết nối dịch vụ tài khoản.", 503)
 
@@ -50,10 +65,15 @@ def session_response(client, result, status=200):
     session = result.session
     if not session or not result.user:
         return error("Phiên không hợp lệ.", 401)
-    user = account(client, result.user, session.access_token)
+    user, reason = account_with_reason(client, result.user, session.access_token)
     if not user:
-        client.auth.admin.sign_out(session.access_token, scope="local")
-        return error("Tài khoản không khả dụng.", 403)
+        try:
+            client.auth.admin.sign_out(session.access_token, scope="local")
+        except AuthError:
+            pass
+        if reason == "missing_profile":
+            return error("Tài khoản chưa có hồ sơ trên hệ thống. Hãy chạy script backfill profiles trên Supabase.", 403)
+        return error("Tài khoản đã bị khóa.", 403)
     return jsonify(status="success", user=user, access_token=session.access_token,
                    refresh_token=session.refresh_token, expires_at=session.expires_at), status
 
