@@ -72,3 +72,19 @@ test('Registration never saves a session, even if the server returns tokens', as
     assert.equal(client.hasSession(), false)
   }
 })
+
+test('Admin routes send Bearer token in Flask mode', async () => {
+  const seen = []
+  const client = browser(async (url, options) => {
+    seen.push({path: url.pathname + url.search, auth: options.headers.Authorization})
+    if (url.pathname === '/api/auth/login') return Response.json(session)
+    return Response.json({status: 'success'})
+  })
+  await client.api('auth/login', 'POST', {})
+  await client.api('auth/admin-check')
+  await client.api('admin/stories?visibility=draft')
+  await client.api('admin/overview')
+  assert.equal(seen[1].auth, 'Bearer old')
+  assert.equal(seen[2].auth, 'Bearer old')
+  assert.equal(seen[3].auth, 'Bearer old')
+})

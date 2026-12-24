@@ -4,11 +4,13 @@ const pages = new Map([
   [home, '/giaodien/index.html'],
   ['/doc-truyen', '/chitiettruyen/reader.html'],
   [profile, '/trang-ca-nhan/trangcanhan.html'],
-  ['/quen-mat-khau', '/login/forgot-password.html']
+  ['/quen-mat-khau', '/login/forgot-password.html'],
+  ['/admin', '/admin/admin.html']
 ])
 const redirects = new Map([
   ['/', home], ['/index.html', home], ['/frontend/index.html', home],
-  ['/frontend/giaodien/', home], ['/frontend/login/profile.html', profile]
+  ['/frontend/giaodien/', home], ['/frontend/login/profile.html', profile],
+  ['/frontend/admin', '/admin'], ['/frontend/admin/', '/admin']
 ])
 for (const [route, file] of pages) {
   redirects.set('/frontend' + file, route)

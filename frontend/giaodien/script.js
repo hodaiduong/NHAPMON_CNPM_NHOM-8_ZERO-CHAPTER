@@ -302,6 +302,8 @@ if(location.pathname==='/trang-chu'){
  document.querySelectorAll('a[href^="#"]').forEach(a=>a.href='/trang-chu'+a.hash)
  $('#searchForm').action='/trang-chu#results'
  $('#clear').href='/trang-chu#library'
+ const adminLink=$('#admin-link')
+ if(adminLink)adminLink.href='/admin'
 }
 document.querySelectorAll('a[href^="#"],a[href^="/trang-chu#"]').forEach(a=>a.onclick=e=>{
  const hash=a.hash
@@ -419,6 +421,8 @@ function bindAccount(){
  renderHomeAccount(logged?{displayName:account.name}:null)
  $('#register-link').hidden=logged
  $('#logout').hidden=!logged
+ const adminLink=$('#admin-link')
+ if(adminLink)adminLink.hidden=!(logged&&account?.role==='admin')
  if(sessionKnown){
   // Chỉ chia sẻ thông tin hiển thị, không chép token vào hồ sơ.
   if(account){

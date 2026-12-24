@@ -25,6 +25,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   for (const id of ["sidebarRoleBadge", "cardRoleBadge"]) {
     document.getElementById(id).textContent = role;
   }
+  if (currentUser.role === "admin") {
+    const adminHref = location.pathname === "/trang-ca-nhan" ? "/admin" : "../admin/admin.html";
+    const menuAdminLink = document.getElementById("menuAdminLink");
+    const sidebarAdminItem = document.getElementById("sidebarAdminItem");
+    const sidebarAdminLink = document.getElementById("sidebarAdminLink");
+    if (menuAdminLink) {
+      menuAdminLink.href = adminHref;
+      menuAdminLink.hidden = false;
+    }
+    if (sidebarAdminLink) sidebarAdminLink.href = adminHref;
+    if (sidebarAdminItem) sidebarAdminItem.hidden = false;
+  }
   const accountEmail = document.getElementById("accountEmail");
 
   if (accountEmail) {
