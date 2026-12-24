@@ -4,7 +4,7 @@ window.zcSession = (() => {
   const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
   const configured = isLocal
     ? 'http://127.0.0.1:5000/api/'
-    : 'https://zero-chapter-flask.onrender.com/api/'
+    : '/api/'
   const base = new URL(configured, location.href)
 
   // Flask dùng Bearer token. Chỉ bật cookie nếu chủ động dùng D1.
