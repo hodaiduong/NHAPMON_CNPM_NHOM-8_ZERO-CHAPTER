@@ -1,10 +1,12 @@
 """Bình luận công khai theo truyện/chương — lưu trên Supabase (RLS via user JWT)."""
+from datetime import datetime, timezone
+
 from flask import Blueprint, g, jsonify, request
 from httpx import HTTPError
 from postgrest.exceptions import APIError
 from supabase_auth.errors import AuthError
 
-from database.supabase_client import get_supabase
+from database.supabase_client import create_supabase_client, get_supabase
 from routes.auth.middleware import error, require_auth
 
 comments_bp = Blueprint("comments", __name__, url_prefix="/api")
@@ -27,7 +29,7 @@ def unavailable(_exc):
 
 
 def _valid_id(value):
-    return isinstance(value, int) and value > 0
+    return not isinstance(value, bool) and isinstance(value, int) and value > 0
 
 
 def _parse_paging():
@@ -42,8 +44,27 @@ def _parse_paging():
 
 
 def _public_client():
-    """Client dùng chung cho endpoint công khai (g.client chỉ có sau require_auth)."""
+    """Client dùng chung cho endpoint công khai (g.client chỉ có sau xác thực)."""
     return g.get("client") or get_supabase()
+
+
+def _try_optional_auth():
+    """Xác thực tùy chọn cho endpoint công khai để nhận diện chủ bình luận và tên hiển thị."""
+    if g.get("current_user"):
+        return
+    scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+    token = token.strip()
+    if scheme.lower() != "bearer" or not token:
+        return
+    try:
+        client = create_supabase_client()
+        result = client.auth.get_user(token)
+        if result and result.user:
+            client.postgrest.auth(token)
+            g.current_user = result.user
+            g.client = client
+    except Exception:
+        pass
 
 
 def _published_story(client, story_id):
@@ -82,20 +103,29 @@ def _with_profiles(rows):
     ids = list({r.get("user_id") for r in rows if r.get("user_id")})
     if not ids:
         return rows
+    by_id = {}
     try:
-        profiles = (get_supabase().table("profiles")
+        profiles = (_public_client().table("profiles")
                     .select("id,display_name,avatar_url")
                     .in_("id", ids).execute().data) or []
+        by_id = {p["id"]: p for p in profiles if p.get("id")}
     except Exception:
-        return rows
-    by_id = {p["id"]: p for p in profiles}
+        by_id = {}
+    current_user = g.get("current_user")
+    account = g.get("account") or {}
     for r in rows:
-        r["profiles"] = by_id.get(r.get("user_id")) or {}
+        uid = r.get("user_id")
+        prof = dict(by_id.get(uid) or {})
+        if current_user and uid == current_user.id and not prof.get("display_name"):
+            if account.get("name"):
+                prof["display_name"] = account["name"]
+        r["profiles"] = prof
     return rows
 
 
 @comments_bp.get("/stories/<int:story_id>/comments")
 def list_comments(story_id):
+    _try_optional_auth()
     client = _public_client()
     limit, offset = _parse_paging()
     if limit is None:
@@ -194,7 +224,8 @@ def update_comment(comment_id):
     if not content or len(content) > MAX_CONTENT:
         return error(f"Nội dung bình luận cần từ 1 đến {MAX_CONTENT} ký tự.", 400)
 
-    rows = (g.client.table("comments").update({"content": content})
+    rows = (g.client.table("comments")
+            .update({"content": content, "updated_at": datetime.now(timezone.utc).isoformat()})
             .eq("id", comment_id).execute().data or [])
     if not rows:
         return error("Không cập nhật được bình luận.", 503)

@@ -294,8 +294,8 @@
 
         refreshCommentUser();
 
-        if (typeof updateCommentForm === "function" && state.story) {
-            updateCommentForm();
+        if (typeof renderNotes === "function" && state.story) {
+            renderNotes();
         }
     }
 
@@ -2033,6 +2033,17 @@
 
             card.className = "note-card";
 
+            const isOwn = Boolean(
+                note.own ||
+                (state.user?.id &&
+                    note.userId &&
+                    String(note.userId) === String(state.user.id))
+            );
+
+            const canDelete = Boolean(
+                isOwn || state.user?.role === "admin"
+            );
+
             // THÔNG TIN TÁC GIẢ
 
             const author =
@@ -2041,8 +2052,12 @@
             author.className =
                 "comment-author";
 
+            const rawAuthor = String(note.author || "").trim();
+
             const username =
-                String(note.author || "Độc giả");
+                isOwn && (!rawAuthor || rawAuthor === "Độc giả") && state.user
+                    ? currentUsername()
+                    : rawAuthor || "Độc giả";
 
             const avatar =
                 document.createElement("div");
@@ -2113,9 +2128,9 @@
             content.textContent =
                 note.content;
 
-            // NÚT THAO TÁC — chỉ chủ sở hữu (API kiểm tra lại bằng token).
+            // NÚT THAO TÁC — chủ sở hữu được sửa/xóa, admin được xóa (API kiểm tra lại bằng token).
 
-            if (note.own) {
+            if (isOwn || canDelete) {
 
                 const actions =
                     document.createElement("div");
@@ -2123,42 +2138,47 @@
                 actions.className =
                     "note-actions";
 
-                const edit =
-                    document.createElement("button");
+                if (isOwn) {
 
-                edit.type = "button";
+                    const edit =
+                        document.createElement("button");
 
-                edit.className =
-                    "btn btn-outline";
+                    edit.type = "button";
 
-                edit.textContent =
-                    "Chỉnh sửa";
+                    edit.className =
+                        "btn btn-outline";
 
-                edit.onclick = () => {
+                    edit.textContent =
+                        "Chỉnh sửa";
 
-                    state.editingNote =
-                        note.id;
+                    edit.onclick = () => {
 
-                    $("noteInput").value =
-                        note.content;
+                        state.editingNote =
+                            note.id;
 
-                    $("saveNoteBtn").textContent =
-                        "Cập nhật bình luận";
+                        $("noteInput").value =
+                            note.content;
 
-                    $("cancelNoteBtn").hidden =
-                        false;
+                        $("saveNoteBtn").textContent =
+                            "Cập nhật bình luận";
 
-                    updateCharacterCount();
+                        $("cancelNoteBtn").hidden =
+                            false;
 
-                    $("noteInput").focus();
+                        updateCharacterCount();
 
-                    $("noteInput").scrollIntoView({
+                        $("noteInput").focus();
 
-                        behavior: "smooth",
+                        $("noteInput").scrollIntoView({
 
-                        block: "center"
-                    });
-                };
+                            behavior: "smooth",
+
+                            block: "center"
+                        });
+                    };
+
+                    actions.append(edit);
+                }
 
                 const remove =
                     document.createElement("button");
@@ -2220,7 +2240,7 @@
                     }
                 };
 
-                actions.append(edit, remove);
+                actions.append(remove);
 
                 card.append(
 

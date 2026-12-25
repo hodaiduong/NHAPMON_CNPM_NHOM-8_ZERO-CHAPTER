@@ -41,9 +41,11 @@ window.zcSession = (() => {
   async function api(path, method = 'GET', body, retry = true) {
     const url = new URL(path, base)
     if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) throw Error('API URL')
-    const privateRoute = /^(auth\/(me|logout|admin-check)|profile|favorites|history|admin)(\/|$)/.test(path)
+    const privateRoute = /^(auth\/(me|logout|admin-check)|profile|favorites|history|admin|comments|my\/comments)(\/|\?|$)/.test(path) ||
+      (method !== 'GET' && /^stories\/\d+\/comments(\/|\?|$)/.test(path))
+    const optionalAuth = !privateRoute && method === 'GET' && /^stories\/\d+\/comments(\/|\?|$)/.test(path)
     const started = generation
-    const token = privateRoute && !cookieMode ? read()?.access : null
+    const token = (privateRoute || optionalAuth) && !cookieMode ? read()?.access : null
     const headers = {Accept: 'application/json'}
     if (token) headers.Authorization = 'Bearer ' + token
     if (body) headers['Content-Type'] = 'application/json'
