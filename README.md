@@ -23,7 +23,7 @@
 | **STT** | **Họ và Tên** | **Mã số Sinh viên** | **Vai trò** | **Tài khoản GitHub** |
 | ------- | ------------- | ------------------- | ----------- | -------------------- |
 | 1 | Nguyễn Đăng Khánh | 25S1020053 | Scrum Master / Developer | NguyenDangKhanh |
-| 2 | Hồ Sỹ Hiếu |  | 25S1020036  / Developer | hosyhieu |
+| 2 | Hồ Sỹ Hiếu |  | 25S1020036  | Developer | hosyhieu |
 | 3 | Đào Hoàng Hải | 25S1020028 | Developer | hai20007 |
 | 4 | Nguyễn Phương Nam| 25S1020072 | Developer | dpnam432007 |
 | 5 | Lê Thị Nhi | 25S1020075 | Developer | nhile08 |
