@@ -26,6 +26,16 @@ def health_check():
 
         return jsonify({
             "status": "error",
+
+            "message": "Backend chạy nhưng không thể kết nối Supabase"
+        }), 503
+@health_bp.route("/api/live", methods=["GET"])
+def liveness_check():
+    return jsonify({
+        "status": "success",
+        "service": "ZeroChapter Backend"
+    }), 200
+
             "message": "Backend chạy nhưng kiểm tra Supabase thất bại"
         }), 503
 
@@ -34,3 +44,4 @@ def health_check():
         current_app.logger.info(
             "Health check duration: %.2fs", elapsed
         )
+

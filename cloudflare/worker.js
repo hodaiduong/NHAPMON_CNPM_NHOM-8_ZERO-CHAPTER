@@ -1,3 +1,9 @@
+
+import {robots,sitemap,catalog as loadCatalog,decorate} from './seo.js'
+import { randomBytes, createHash, timingSafeEqual, scryptSync } from 'node:crypto'
+import { Buffer } from 'node:buffer'
+
+
 const home = '/trang-chu'
 const profile = '/trang-ca-nhan'
 const pages = new Map([
@@ -137,7 +143,23 @@ function notFound(req) {
 }
 
 export default {
+
+  async fetch(req,env,ctx) {
+    const response = await handle(req,env,ctx)
+    const path = new URL(req.url).pathname
+    if (path.startsWith('/api/') || path === '/frontend/login/login.html') {
+      const copy = new Response(response.body,response)
+      copy.headers.set('X-Robots-Tag','noindex')
+      return copy
+    }
+    return response
+  }
+}
+
+async function handle(req,env,ctx) {
+
   async fetch(req, env, ctx) {
+
     const url = new URL(req.url)
     const path = url.pathname
 
@@ -183,21 +205,45 @@ export default {
       return result
     }
 
+    const load = () => handle(new Request(new URL('/api/stories',req.url)),env,ctx)
+    if (path === '/robots.txt') return robots()
+    if (path === '/sitemap.xml') return sitemap(await loadCatalog(load,ctx,10000))
+    const target = redirects.get(path)
+    if (target) return Response.redirect(url.origin + target + url.search, path === "/" ? 301 : 302)
+
+
     const target = redirects.get(path)
     if (target) return Response.redirect(url.origin + target + url.search, 302)
 
+
     const file = pages.get(path)
     if (file) {
+      const page = new URL(req.url)
+      const publicPage = path === home || path === '/doc-truyen'
+      const books = publicPage && req.method === 'GET' ? loadCatalog(load,ctx) : null
       url.pathname = file
       const response = await env.ASSETS.fetch(new Request(url, req))
       if (response.status !== 200 || req.method !== 'GET') return response
       // Send the base before the browser preloads scripts and styles.
+
+      const mode = env.FLASK_ORIGIN ? 'flask' : 'd1'
+      const rewriter = new HTMLRewriter().on('head', {
+
       const html = new HTMLRewriter().on('head', {
+
         element(head) {
           head.prepend(`<base href="/frontend${file}"><meta name="zc-api" content="flask">`, { html: true })
         }
+
+      })
+      const noindex = decorate(rewriter,page,await books)
+      const html = rewriter.transform(response)
+      if (noindex) html.headers.set('X-Robots-Tag','noindex')
+      html.headers.set('Cache-Control','no-store')
+
       }).transform(response)
       html.headers.set('Cache-Control', 'no-store')
+
       return html
     }
 
@@ -217,4 +263,3 @@ export default {
     const asset = await env.ASSETS.fetch(new Request(url, req))
     return asset.status === 404 ? notFound(req) : asset
   }
-}
