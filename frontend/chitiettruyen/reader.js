@@ -1210,6 +1210,10 @@
             $("readerChapterHeading").textContent =
                 chapterTitle(chapter);
 
+            // SEO/UX: tiêu đề tab theo chương đang đọc.
+            document.title =
+                `${chapterTitle(chapter)} — ${story.title} | ZeroChapter`;
+
             $("chapterSelect").value =
                 String(index);
 

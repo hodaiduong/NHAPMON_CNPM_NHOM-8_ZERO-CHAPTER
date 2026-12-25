@@ -206,6 +206,10 @@ export default {
       url.pathname = '/login/login.html'
       return env.ASSETS.fetch(new Request(url, req))
     }
+    // SEO: bots đọc /robots.txt và /sitemap.xml ở gốc domain.
+    if (path === '/robots.txt' || path === '/sitemap.xml') {
+      return env.ASSETS.fetch(new Request(new URL(path, url.origin), req))
+    }
     if (path === '/frontend/login/register.html') {
       const next = new URL(home, url.origin)
       next.search = url.search
