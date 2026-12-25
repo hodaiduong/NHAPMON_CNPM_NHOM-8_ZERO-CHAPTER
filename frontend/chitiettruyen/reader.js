@@ -676,7 +676,12 @@
         fallback.hidden = false;
 
         cover.hidden = true;
+        cover.onload = null;
+        cover.onerror = null;
         cover.removeAttribute("src");
+        cover.alt = story.title
+            ? `Ảnh bìa ${story.title}`
+            : "Ảnh bìa truyện";
 
         const source = safeImage(
             story.cover ??
@@ -686,11 +691,13 @@
 
         if (source) {
 
-            cover.onload = () => {
+            const showCover = () => {
 
                 cover.hidden = false;
                 fallback.hidden = true;
             };
+
+            cover.onload = showCover;
 
             cover.onerror = () => {
 
@@ -699,6 +706,10 @@
             };
 
             cover.src = source;
+
+            if (cover.complete && cover.naturalWidth > 0) {
+                showCover();
+            }
         }
 
         renderFavorite();

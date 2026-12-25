@@ -6,6 +6,7 @@ from postgrest.exceptions import APIError
 from supabase_auth.errors import AuthError
 
 from routes.auth.middleware import error, require_auth
+from routes.reading import asset
 
 history_bp = Blueprint("history", __name__, url_prefix="/api")
 MAX_SAFE_INT = 9007199254740991
@@ -29,7 +30,7 @@ def history_unavailable(_exc):
 def get_history():
     rows = (
         g.client.table("reading_history")
-        .select("story_id,last_chapter_id,last_page_number,last_read_at,stories(title),chapters(chapter_number)")
+        .select("story_id,last_chapter_id,last_page_number,last_read_at,stories(title,cover_path),chapters(chapter_number)")
         .eq("user_id", g.current_user.id)
         .order("last_read_at", desc=True)
         .execute()
@@ -48,6 +49,7 @@ def get_history():
             "pageNumber": row["last_page_number"],
             "lastReadAt": row["last_read_at"],
             "title": story.get("title") or "",
+            "cover": asset(story.get("cover_path")),
             "chapterNumber": chapter.get("chapter_number"),
         })
     return jsonify(items), 200

@@ -54,7 +54,7 @@ export function decorate(rewriter,url,books) {
   const title = isHome ? 'ZeroChapter – Đọc truyện chữ online theo thể loại' : book.title+' — ZeroChapter'
   const description = isHome ? 'Khám phá kho truyện chữ ZeroChapter theo thể loại, tác giả và tình trạng hoàn thành. Đọc truyện mới và lưu tiến độ đọc.' :
     summary(book.description) || 'Đọc '+book.title+' trên ZeroChapter.'
-  const image = site+'/frontend/giaodien/logo.png'
+  const image = (!isHome && typeof book?.cover === 'string' && /^https?:\/\//.test(book.cover)) ? book.cover : site+'/frontend/giaodien/logo.png'
   const schema = isHome ? {
     '@type':'CollectionPage',name:title,url:canonical,inLanguage:'vi',
     isPartOf:{'@type':'WebSite',name:'ZeroChapter',url:site+'/'},

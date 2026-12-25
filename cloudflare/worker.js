@@ -167,7 +167,7 @@ async function handle(req,env,ctx) {
         !req.headers.has('Authorization')
       if (!publicList) return forwardApi(req, url, env.FLASK_ORIGIN)
       // forwardApi never forwards cookies. Only cache anonymous catalog arrays.
-      const key = new Request(url.origin + path + '?catalog=' + encodeURIComponent(env.FLASK_ORIGIN))
+      const key = new Request(url.origin + path + '?catalog=v2:' + encodeURIComponent(env.FLASK_ORIGIN))
       let hit
       try { hit = await caches.default.match(key) } catch { /* Cache optional */ }
       if (hit) {
@@ -186,6 +186,7 @@ async function handle(req,env,ctx) {
         ctx.waitUntil((async () => {
           const data = await copy.json()
           if (!Array.isArray(data)) return
+          if (path === '/api/stories' && data.length > 1 && data.filter(b => b?.cover).length <= 1) return
           await caches.default.put(key, new Response(JSON.stringify(data), {
             headers: {
               'Content-Type': 'application/json',

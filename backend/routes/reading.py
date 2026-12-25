@@ -20,6 +20,12 @@ def unavailable(_exc):
     return error("Chưa kết nối được thư viện.", 503)
 
 
+DEFAULT_PUBLIC_BUCKET = "story-covers"
+COVER_ALIASES = {
+    "tayduki.png": "tayduki.jpg",
+}
+
+
 def asset(path):
     if not path or not isinstance(path, str):
         return None
@@ -28,10 +34,18 @@ def asset(path):
         return None
     if path.startswith(("https://", "http://")):
         return path
-    bucket = os.getenv("SUPABASE_PUBLIC_BUCKET", "").strip()
-    if not bucket:
+    bucket = os.getenv("SUPABASE_PUBLIC_BUCKET", "").strip() or DEFAULT_PUBLIC_BUCKET
+    clean = path.lstrip("/")
+    public_prefix = f"storage/v1/object/public/{bucket}/"
+    if clean.startswith(public_prefix):
+        clean = clean[len(public_prefix):]
+    elif clean.startswith(f"{bucket}/"):
+        clean = clean[len(bucket) + 1:]
+    clean = COVER_ALIASES.get(clean, clean)
+    if not clean:
         return None
-    return f"{SUPABASE_URL}/storage/v1/object/public/{quote(bucket)}/{quote(path.lstrip('/'), safe='/')}"
+    base_url = (SUPABASE_URL or "").rstrip("/")
+    return f"{base_url}/storage/v1/object/public/{quote(bucket)}/{quote(clean, safe='/')}"
 
 
 @reading.get("/stories/genres")
