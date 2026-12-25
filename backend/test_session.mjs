@@ -89,6 +89,35 @@ test('Admin routes send Bearer token in Flask mode', async () => {
   assert.equal(seen[3].auth, 'Bearer old')
 })
 
+test('Comment write and personal comment routes send Bearer token while public GET works for guests', async () => {
+  const guestCalls = []
+  const guestClient = browser(async (url, options) => {
+    guestCalls.push({path: url.pathname + url.search, auth: options.headers.Authorization})
+    return Response.json([])
+  })
+  assert.deepEqual(await guestClient.api('stories/2/comments?chapter_id=3'), [])
+  assert.equal(guestCalls[0].auth, undefined)
+
+  const seen = []
+  const client = browser(async (url, options) => {
+    seen.push({method: options.method, path: url.pathname + url.search, auth: options.headers.Authorization})
+    if (url.pathname === '/api/auth/login') return Response.json(session)
+    if (options.method === 'DELETE') return new Response(null, {status: 204})
+    return Response.json({id: 1, content: 'truyện hay'})
+  })
+  await client.api('auth/login', 'POST', {})
+  await client.api('stories/2/comments', 'POST', {content: 'truyện hay', chapterId: 3})
+  await client.api('comments/1', 'PUT', {content: 'đã sửa'})
+  await client.api('comments/1', 'DELETE')
+  await client.api('my/comments?limit=20')
+  await client.api('stories/2/comments?chapter_id=3')
+  assert.equal(seen[1].auth, 'Bearer old')
+  assert.equal(seen[2].auth, 'Bearer old')
+  assert.equal(seen[3].auth, 'Bearer old')
+  assert.equal(seen[4].auth, 'Bearer old')
+  assert.equal(seen[5].auth, 'Bearer old')
+})
+
 test('A delayed 401 cannot replay a profile write under a new account', async () => {
   let finish
   let writes = 0
