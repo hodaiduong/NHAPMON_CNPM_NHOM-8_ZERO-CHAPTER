@@ -1,6 +1,7 @@
 Flask
 Flask-Cors
-supabase>=2.34.3,<3
+# 2.34+ yêu cầu Python >=3.11; 2.33.0 là phiên bản cuối hỗ trợ Python 3.9
+supabase>=2.33.0,<2.34
 python-dotenv
 PyJWT
 gunicorn>=22; sys_platform != 'win32'

@@ -13,7 +13,7 @@ def error(message, status):
 def account_with_reason(client, user, token):
     # Dùng JWT của chính người dùng để áp dụng RLS trên profiles.
     client.postgrest.auth(token)
-    rows = (client.table("profiles").select("display_name,role,account_status")
+    rows = (client.table("profiles").select("display_name,role,account_status,reading_taste")
             .eq("id", user.id).execute().data)
     if not rows:
         # Tự động fallback tạo hồ sơ reader nếu RLS cho phép (tài khoản cũ trước khi có trigger).
@@ -42,9 +42,11 @@ def account_with_reason(client, user, token):
         return None, "missing_profile"
     if rows[0]["account_status"] != "active":
         return None, "locked"
+    taste = rows[0].get("reading_taste")
     return {"id": user.id, "email": user.email,
             "name": rows[0]["display_name"] or user.email.split("@")[0],
-            "role": rows[0]["role"]}, None
+            "role": rows[0]["role"],
+            **({"reading_taste": taste} if isinstance(taste, list) else {})}, None
 
 
 def account(client, user, token):

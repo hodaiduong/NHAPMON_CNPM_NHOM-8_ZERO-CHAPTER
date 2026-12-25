@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="../giaodien/logo.svg">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../fonts/be-vietnam-pro-vietnamese-400-normal.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../fonts/be-vietnam-pro-vietnamese-600-normal.woff2">
   <link rel="stylesheet" href="../giaodien/fonts.css">
   <title>ZeroChapter — Thông tin tài khoản</title>
   <style>
@@ -731,7 +733,7 @@
 <body>
   <!-- HEADER -->
   <header class="topbar">
-    <a class="brand zc-logo" href="../giaodien/index.html" aria-label="Trang chủ ZeroChapter"><img src="../giaodien/logo.png" alt="ZeroChapter"></a>
+    <a class="brand zc-logo" href="../giaodien/index.html" aria-label="Trang chủ ZeroChapter"><img src="../giaodien/logo.svg" alt="ZeroChapter"></a>
 
     <div class="search-box">
       <input aria-label="Tìm truyện hoặc tác giả" type="search" id="globalSearchInput" placeholder="Tìm theo tên truyện, tác giả..." />
@@ -740,10 +742,12 @@
 
     <div class="header-actions">
       <button class="icon-btn" id="cycleThemeBtn" aria-label="Chế độ tối">☾</button>
+      <!-- TODO: hệ thống thông báo chưa có backend — ẩn chuông cho đến khi làm thật
       <button class="icon-btn" id="notifBtn" title="Thông báo">
         🔔
         <span class="notif-badge" id="notifCount">1</span>
       </button>
+      -->
       <div class="zc-account">
         <button type="button" class="user-pill" id="headerUserPill" aria-label="Menu tài khoản">
           <span class="avatar-circle" id="headerAvatar">Z</span>
@@ -832,7 +836,7 @@
           </div>
         </div>
 
-        <!-- Avatar Card -->
+        <!-- TODO: đổi ảnh đại diện chưa có backend upload — ẩn cho đến khi làm thật
         <div class="card row-between">
           <div style="display: flex; align-items: center; gap: 16px;">
             <div class="avatar-lg" id="mainAvatar">H</div>
@@ -843,6 +847,7 @@
           </div>
           <button class="btn btn-outline" id="changeAvatarBtn">Đổi ảnh</button>
         </div>
+        -->
 
         <!-- Account Info & VIP Card -->
         <div class="card">
@@ -857,12 +862,14 @@
                 <div style="font-size: 13.5px; color: var(--text-secondary); margin-top: 4px;">
                   ✉️ <span id="accountEmail">Chưa có thông tin email</span>
                 </div>
+                <!-- TODO: VIP chưa có backend thanh toán — ẩn dòng hết hạn và modal gia hạn
                 <div style="font-size: 13.5px; margin-top: 4px;">
                   👑 VIP (mô phỏng): <strong id="vipExpireText">Chưa kích hoạt</strong>
                   <button type="button" id="openVipModalBtn" style="background:none; border:none; color:var(--accent); font-weight:700; cursor:pointer; text-decoration:underline; margin-left:6px;">
                     Gia hạn VIP
                   </button>
                 </div>
+                -->
               </div>
             </div>
           </div>

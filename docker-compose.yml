@@ -1,0 +1,51 @@
+# docker-compose.yml — Khởi chạy toàn bộ ZeroChapter bằng một lệnh:
+#   docker compose up --build
+#
+# Kiến trúc:
+#   backend  : Flask + Gunicorn (image tự build từ backend/Dockerfile), port 5000
+#   frontend : Nginx phục vụ frontend tĩnh + proxy /api/* về backend, port 8080
+# Database vẫn là Supabase (cloud) — KHÔNG có PostgreSQL nào chạy trong Docker.
+
+services:
+  backend:
+    build: ./backend
+    container_name: zerochapter-backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      # Giá trị mặc định cho môi trường Docker cục bộ.
+      # Lưu ý: giá trị trong `environment` luôn ĐÈ lên giá trị trong `env_file`.
+      # Cụ thể: SUPABASE_URL / SUPABASE_KEY chỉ lấy từ backend/.env (env_file bên dưới),
+      # nên nếu bạn đổi .env thì compose không cần sửa gì thêm.
+      PORT: "5000"
+      FLASK_DEBUG: "false"
+      SIGNUP_REDIRECT_URL: "http://localhost:8080/login/login.html"
+      # CORS: cho phép frontend mở từ Nginx (8080) và từ http.server (5500)
+      FRONTEND_URL: "http://localhost:8080,http://127.0.0.1:8080,http://localhost:5500,http://127.0.0.1:5500"
+    env_file:
+      # Đọc SUPABASE_URL / SUPABASE_KEY từ backend/.env (không commit file này).
+      # Nếu chưa có, sao chép: cp backend/.env.example backend/.env
+      - path: ./backend/.env
+        required: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys;r=urllib.request.urlopen('http://127.0.0.1:5000/api/health',timeout=8);sys.exit(0 if r.status==200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+
+  frontend:
+    image: nginx:alpine
+    container_name: zerochapter-frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      # Phục vụ thư mục frontend tĩnh (không cần rebuild khi sửa HTML/CSS/JS)
+      - ./frontend:/usr/share/nginx/html:ro
+      # Cấu hình Nginx: static + proxy /api/* về backend
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      backend:
+        condition: service_healthy

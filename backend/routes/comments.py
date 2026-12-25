@@ -1,0 +1,198 @@
+"""Bình luận công khai theo truyện/chương — lưu trên Supabase (RLS via user JWT)."""
+from flask import Blueprint, g, jsonify, request
+from httpx import HTTPError
+from postgrest.exceptions import APIError
+from supabase_auth.errors import AuthError
+
+from database.supabase_client import get_supabase
+from routes.auth.middleware import error, require_auth
+
+comments_bp = Blueprint("comments", __name__, url_prefix="/api")
+
+MAX_CONTENT = 5000
+MAX_PAGE = 50
+
+
+@comments_bp.after_request
+def no_cache(response):
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@comments_bp.errorhandler(HTTPError)
+@comments_bp.errorhandler(APIError)
+@comments_bp.errorhandler(AuthError)
+def unavailable(_exc):
+    return error("Không thể kết nối dịch vụ bình luận.", 503)
+
+
+def _valid_id(value):
+    return isinstance(value, int) and value > 0
+
+
+def _parse_paging():
+    try:
+        limit = int(request.args.get("limit", "20"))
+        offset = int(request.args.get("offset", "0"))
+    except ValueError:
+        return None, None
+    if not (1 <= limit <= MAX_PAGE) or offset < 0 or offset > 1000000:
+        return None, None
+    return limit, offset
+
+
+def _public_client():
+    """Client dùng chung cho endpoint công khai (g.client chỉ có sau require_auth)."""
+    return g.get("client") or get_supabase()
+
+
+def _published_story(client, story_id):
+    rows = (client.table("stories").select("id")
+            .eq("id", story_id).eq("visibility", "published")
+            .limit(1).execute().data)
+    return bool(rows)
+
+
+def _serialize(row):
+    profile = row.get("profiles") or {}
+    author = (profile.get("display_name")
+              or (row.get("user_email") or "").split("@")[0]
+              or "Độc giả")
+    return {
+        "id": row["id"],
+        "storyId": row["story_id"],
+        "chapterId": row.get("chapter_id"),
+        "content": row.get("content") or "",
+        "createdAt": row.get("created_at"),
+        "updatedAt": row.get("updated_at"),
+        "userId": row.get("user_id"),
+        "author": author,
+        "avatarUrl": profile.get("avatar_url"),
+        "own": bool(g.get("current_user") and row.get("user_id") == g.current_user.id),
+    }
+
+
+def _comment_select():
+    return "id,story_id,chapter_id,content,created_at,updated_at,user_id,profiles(display_name,avatar_url)"
+
+
+@comments_bp.get("/stories/<int:story_id>/comments")
+def list_comments(story_id):
+    client = _public_client()
+    limit, offset = _parse_paging()
+    if limit is None:
+        return error("limit phải trong 1..50 và offset không âm.", 400)
+    if not _published_story(client, story_id):
+        return error("Truyện không tồn tại hoặc chưa xuất bản.", 404)
+
+    chapter_id = request.args.get("chapter_id", "").strip()
+    query = (client.table("comments").select(_comment_select())
+             .eq("story_id", story_id))
+    if chapter_id:
+        if not chapter_id.isdigit():
+            return error("chapter_id không hợp lệ.", 400)
+        query = query.eq("chapter_id", int(chapter_id))
+
+    rows = (query.order("created_at", desc=True)
+            .range(offset, offset + limit - 1).execute().data) or []
+    return jsonify([_serialize(r) for r in rows])
+
+
+@comments_bp.get("/my/comments")
+@require_auth
+def my_comments():
+    limit, offset = _parse_paging()
+    if limit is None:
+        return error("limit phải trong 1..50 và offset không âm.", 400)
+    rows = (g.client.table("comments").select(_comment_select() + ",stories(title)")
+            .eq("user_id", g.current_user.id)
+            .order("created_at", desc=True)
+            .range(offset, offset + limit - 1).execute().data) or []
+    items = []
+    for r in rows:
+        item = _serialize(r)
+        item["storyTitle"] = (r.get("stories") or {}).get("title") or ""
+        items.append(item)
+    return jsonify(items)
+
+
+@comments_bp.post("/stories/<int:story_id>/comments")
+@require_auth
+def create_comment(story_id):
+    client = g.client
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return error("Dữ liệu gửi lên không hợp lệ.", 400)
+
+    content = (data.get("content") or "").strip()
+    if not content or len(content) > MAX_CONTENT:
+        return error(f"Nội dung bình luận cần từ 1 đến {MAX_CONTENT} ký tự.", 400)
+
+    if not _published_story(client, story_id):
+        return error("Truyện không tồn tại hoặc chưa xuất bản.", 404)
+
+    chapter_id = data.get("chapterId")
+    if chapter_id is not None:
+        if not _valid_id(chapter_id):
+            return error("chapterId không hợp lệ.", 400)
+        chapters = (client.table("chapters").select("id")
+                    .eq("id", chapter_id).eq("story_id", story_id)
+                    .eq("visibility", "published").limit(1).execute().data)
+        if not chapters:
+            return error("Chương không thuộc truyện hoặc chưa xuất bản.", 404)
+
+    payload = {
+        "user_id": g.current_user.id,
+        "story_id": story_id,
+        "chapter_id": chapter_id,
+        "content": content,
+    }
+    rows = client.table("comments").insert(payload).execute().data or []
+    if not rows:
+        return error("Không gửi được bình luận.", 503)
+    # Lấy lại kèm profile để trả tên người dùng.
+    saved = (client.table("comments").select(_comment_select())
+             .eq("id", rows[0]["id"]).limit(1).execute().data) or rows
+    return jsonify(_serialize(saved[0])), 201
+
+
+def _get_comment(comment_id):
+    rows = (g.client.table("comments").select(_comment_select())
+            .eq("id", comment_id).limit(1).execute().data)
+    return rows[0] if rows else None
+
+
+@comments_bp.put("/comments/<int:comment_id>")
+@require_auth
+def update_comment(comment_id):
+    comment = _get_comment(comment_id)
+    if not comment:
+        return error("Không tìm thấy bình luận.", 404)
+    if comment.get("user_id") != g.current_user.id:
+        return error("Bạn chỉ có thể sửa bình luận của chính mình.", 403)
+
+    data = request.get_json(silent=True)
+    content = (data.get("content") or "").strip() if isinstance(data, dict) else ""
+    if not content or len(content) > MAX_CONTENT:
+        return error(f"Nội dung bình luận cần từ 1 đến {MAX_CONTENT} ký tự.", 400)
+
+    rows = (g.client.table("comments").update({"content": content})
+            .eq("id", comment_id).execute().data or [])
+    if not rows:
+        return error("Không cập nhật được bình luận.", 503)
+    saved = _get_comment(comment_id) or rows[0]
+    return jsonify(_serialize(saved))
+
+
+@comments_bp.delete("/comments/<int:comment_id>")
+@require_auth
+def delete_comment(comment_id):
+    comment = _get_comment(comment_id)
+    if not comment:
+        return error("Không tìm thấy bình luận.", 404)
+    is_admin = g.account.get("role") == "admin"
+    if comment.get("user_id") != g.current_user.id and not is_admin:
+        return error("Bạn chỉ có thể xóa bình luận của chính mình.", 403)
+
+    g.client.table("comments").delete().eq("id", comment_id).execute()
+    return "", 204

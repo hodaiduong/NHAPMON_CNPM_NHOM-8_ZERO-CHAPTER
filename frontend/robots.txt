@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /frontend/login/
+Disallow: /frontend/trang-ca-nhan/

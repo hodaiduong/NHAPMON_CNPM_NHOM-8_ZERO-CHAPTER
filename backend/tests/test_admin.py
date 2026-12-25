@@ -109,8 +109,8 @@ def test_permissions(admin, role, status, expected):
 
 
 @pytest.mark.parametrize("bad", [
-    {"title": None}, {"slug": 42}, {"slug": " "}, {"slug": "has space"},
-    {"title": "x" * 256}, {"visibility": "public"}, {"story_status": "published"},
+    {"title": None}, {"slug": 42}, {"slug": " "}, {"title": "x" * 256},
+    {"visibility": "public"}, {"story_status": "published"},
     {"description": []}, {"cover_path": "javascript:alert(1)"}, {"genre_ids": ["bad"]},
 ])
 def test_invalid_story(admin, bad):
@@ -119,6 +119,21 @@ def test_invalid_story(admin, bad):
     assert response.status_code == 400
     if "stories" in tables:
         tables["stories"].insert.assert_not_called()
+
+@pytest.mark.parametrize("raw,expected", [
+    ("Truyện Kiếm!", "truyen-kiem"),
+    ("Tấm Cám", "tam-cam"),
+    ("---", "truyen"),
+    ("has space", "has-space"),
+    ("ok-slug-123", "ok-slug-123"),
+])
+def test_slug_auto_clean(admin, raw, expected):
+    client, _db, _profile, tables = admin
+    response = client.post("/api/admin/stories", headers=HEADERS,
+                           json={"title": "Test", "slug": raw})
+    assert response.status_code == 201
+    row = tables["stories"].insert.call_args.args[0]
+    assert row["slug"] == expected
 
 
 def test_duplicate_slug(admin):
@@ -232,6 +247,9 @@ def test_published_search_and_reader():
         q = get_db.return_value.table.return_value.select.return_value
         q.eq.return_value = q
         q.ilike.return_value = q
+        q.or_.return_value = q
+        q.in_.return_value = q
+        q.range.return_value = q
         q.execute.return_value.data = [dict(
             id=7, title="Demo", story_status="ongoing",
             description="", cover_path=None, created_at="", updated_at="",
@@ -242,7 +260,8 @@ def test_published_search_and_reader():
             assert books[0]["totalChapters"] == 2
             assert books[0]["status"] == "DANG_TIEN_HANH"
         q.eq.assert_any_call("visibility", "published")
-        q.ilike.assert_called_once_with("title", "%Demo%")
+        # Tìm theo tên truyện: ilike title (tác giả được tra qua 2 query riêng).
+        q.ilike.assert_any_call("title", "%Demo%")
         assert client.get("/api/stories/search").status_code == 400
         q.execute.return_value.data = []
         assert client.get("/api/stories/7/chapters/5").status_code == 404

@@ -8,6 +8,8 @@
     <title>ZeroChapter — Chi tiết truyện</title>
 
     <link rel="icon" href="../giaodien/logo.svg">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../fonts/be-vietnam-pro-vietnamese-400-normal.woff2">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../fonts/be-vietnam-pro-vietnamese-600-normal.woff2">
     <link rel="stylesheet" href="../giaodien/fonts.css">
     <link rel="stylesheet" href="../giaodien/brand.css">
     <link rel="stylesheet" href="reader.css">
@@ -19,6 +21,9 @@
 
 <body>
 
+    <!-- Thanh tiến độ đọc (CSS scroll-driven, ẩn trên trình duyệt cũ) -->
+    <div id="readProgress" aria-hidden="true"></div>
+
     <!-- HEADER -->
     <header class="topbar">
         <nav class="shell topbar-inner">
@@ -27,7 +32,7 @@
 
                 <a class="tv2-logo"
    href="../giaodien/index.html">
-    <img src="../giaodien/logo.png"
+    <img src="../giaodien/logo.svg"
          alt="ZERO CHAPTER">
                 </a>
 

@@ -1,6 +1,6 @@
-# ZeroChapter_Nhom8_NhapMon_CNPM
+# ZEROCHAPTER_NHOM8_NHAPMON_CNPM
 
-# ZEROCHAPTER_NHOM_[TEN_NHOM]__ONLINE_READING_PLATFORM
+# ZEROCHAPTER — NHÓM 8 — NỀN TẢNG ĐỌC TRUYỆN TRỰC TUYẾN
 
 > **Học phần:** Nhập môn Công nghệ Phần mềm  
 > **Giảng viên hướng dẫn:** Trần Văn Long 
@@ -23,9 +23,9 @@
 | **STT** | **Họ và Tên** | **Mã số Sinh viên** | **Vai trò** | **Tài khoản GitHub** |
 | ------- | ------------- | ------------------- | ----------- | -------------------- |
 | 1 | Nguyễn Đăng Khánh | 25S1020053 | Scrum Master / Developer | NguyenDangKhanh |
-| 2 | Hồ Sỹ Hiếu |  | 25S1020036  / Developer | hosyhieu |
+| 2 | Hồ Sỹ Hiếu | 25S1020036 | Developer | hosyhieu |
 | 3 | Đào Hoàng Hải | 25S1020028 | Developer | hai20007 |
-| 4 | Nguyễn Phương Nam| 25S1020072 | Developer | dpnam432007 |
+| 4 | Nguyễn Phương Nam | 25S1020072 | Developer | dpnam432007 |
 | 5 | Lê Thị Nhi | 25S1020075 | Developer | nhile08 |
 | 6 | Nguyễn Đắc Thông | 25S1020104 | Developer | thongdocthan404 |
 | 7 | Hồ Đại Dương | 25S1020022 | Developer | hodaiduong |
@@ -61,8 +61,10 @@
 | **Thành phần** | **Công nghệ** | **Mục đích** |
 | -------------- | ------------- | ------------ |
 | Frontend | HTML, JavaScript | Xây dựng giao diện người dùng |
-| Backend | Pythonflash   | Xử lý nghiệp vụ và yêu cầu từ người dùng |
-| Database | ProgressSQL | Lưu trữ tài khoản, truyện, chương và dữ liệu hệ thống |
+| Backend | Python Flask | Xử lý nghiệp vụ và yêu cầu từ người dùng |
+| Database | PostgreSQL (Supabase) | Lưu trữ tài khoản, truyện, chương và dữ liệu hệ thống |
+| Deployment FE | Cloudflare Workers | Phục vụ frontend và proxy API |
+| Deployment BE | Render | Chạy backend Flask |
 | Code Editor | Visual Studio Code | Viết và chỉnh sửa mã nguồn |
 | Version Control | GitHub | Quản lý mã nguồn và phối hợp nhóm |
 | Project Management | Jira / GitHub Projects | Theo dõi và quản lý tiến độ dự án |
@@ -71,6 +73,57 @@
 
 ## 📁 6. Cấu trúc Dự án (Project Structure)
 
+```
+├── frontend/          # HTML/CSS/JS — giao diện (4 trang chính)
+│   ├── giaodien/      # Trang chủ + thư viện truyện
+│   ├── chitiettruyen/ # Trang đọc truyện
+│   ├── login/         # Đăng nhập/đăng ký/quên mật khẩu
+│   ├── trang-ca-nhan/ # Hồ sơ cá nhân
+│   └── admin/         # Dashboard quản trị
+├── backend/           # Flask API
+│   ├── app.py         # Khởi tạo app, đăng ký blueprint
+│   └── routes/        # auth, admin, reading, favorites, history, health
+├── supabase/          # Migration SQL (schema + RLS)
+├── cloudflare/        # Worker: phục vụ frontend + proxy /api → Render
+└── backend/tests/     # pytest
+```
+
+### Cách chạy cục bộ (local)
+
+```bash
+# 1. Backend Flask (từ thư mục backend)
+cd backend
+venv\Scripts\python.exe app.py        # Windows
+# Kiểm tra: http://127.0.0.1:5000/api/health
+
+# 2. Frontend tĩnh (từ thư mục gốc, terminal thứ 2)
+python -m http.server 5500 --directory frontend
+# Mở: http://localhost:5500/giaodien/index.html
+```
+
+### 🐳 Chạy bằng Docker (dễ nhất — không cần cài Python)
+
+Chỉ cần cài [Docker Desktop](https://www.docker.com/products/docker-desktop/), sau đó:
+
+```bash
+# 1. (Lần đầu) Tạo file cấu hình .env — chỉ cần điền SUPABASE_URL và SUPABASE_KEY
+copy backend\.env.example backend\.env    # Windows
+# cp backend/.env.example backend/.env    # macOS / Linux
+
+# 2. Khởi chạy toàn bộ dự án
+docker compose up --build
+
+# 3. Mở trình duyệt
+#    Frontend: http://localhost:8080/giaodien/index.html
+#    API:      http://localhost:8080/api/health
+```
+
+Chi tiết đầy đủ (dừng, khởi động lại, xem log, xử lý lỗi) xem mục **10. Docker** ở dưới.
+
+### Triển khai trực tuyến
+
+- Website: [https://iamduonq.id.vn](https://iamduonq.id.vn)
+- Frontend phục vụ bởi Cloudflare Workers (`cloudflare/worker.js`), API proxy về Flask trên Render (`render.yaml`).
 
 ## 📌 7. Mục tiêu Dự án (Project Goals)
 
@@ -92,4 +145,60 @@
 - Mã nguồn và tài liệu dự án được lưu trữ trên GitHub.
 
 ---
+
+
+## 🐳 10. Chạy bằng Docker (chi tiết)
+
+### Kiến trúc Docker
+
+```
+Trình duyệt ──► http://localhost:8080
+                    │
+              Nginx (container frontend)
+              ├── phục vụ file tĩnh trong frontend/
+              └── proxy /api/* ──► Flask + Gunicorn (container backend)
+                                        │
+                                        └──► Supabase (cloud, qua HTTPS)
+```
+
+- **Không có database nào chạy trong Docker** — Supabase vẫn là cơ sở dữ liệu chính.
+- Backend đọc cấu hình từ biến môi trường (`SUPABASE_URL`, `SUPABASE_KEY`...), không chứa khóa nào trong Dockerfile.
+
+### Cấu hình lần đầu
+
+Backend cần 2 biến môi trường để kết nối Supabase:
+
+1. Sao chép mẫu: `copy backend\.env.example backend\.env`
+2. Mở `backend\.env`, điền `SUPABASE_URL` và `SUPABASE_KEY` (khóa **publishable/anon**, lấy trong Dashboard Supabase → Project Settings → API).
+3. Nếu đã có `backend/.env` sẵn (máy của nhóm) — không cần làm gì, compose tự đọc.
+
+File `.env` đã có trong `.gitignore`, không bao giờ được commit.
+
+### Các lệnh thường dùng
+
+| Mục đích | Lệnh |
+| --- | --- |
+| Khởi chạy lần đầu | `docker compose up --build` |
+| Chạy nền (đóng terminal vẫn chạy) | `docker compose up -d --build` |
+| Dừng | `docker compose down` (thêm `-v` nếu muốn dọn sạch) |
+| Khởi động lại sau khi sửa code backend | `docker compose up -d --build backend` |
+| Khởi động lại sau khi sửa code frontend | chỉ cần refresh trình duyệt (Nginx mount trực tiếp thư mục) |
+| Xem log | `docker compose logs -f backend` hoặc `logs -f frontend` |
+| Kiểm tra trạng thái | `docker compose ps` |
+
+### Kiểm tra nhanh
+
+- Trang chủ: `http://localhost:8080/giaodien/index.html`
+- API health: `http://localhost:8080/api/health` → trả về `{"status": "success", ...}`
+- Đăng nhập/đọc truyện: dùng chính giao diện website như bản triển khai online.
+
+### Lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân & cách xử lý |
+| --- | --- |
+| Backend thoát ngay với lỗi "Thiếu SUPABASE_URL hoặc SUPABASE_KEY" | Chưa tạo `backend/.env` — xem **Cấu hình lần đầu** |
+| `/api/health` trả 503 | Supabase không truy cập được — kiểm tra URL/key, hoặc mạng chặn HTTPS |
+| Port 5000/8080 đã bận | Sửa phần `ports` trong `docker-compose.yml` (ví dụ `8081:80`) |
+| Trang trắng, lỗi CORS trong Console | `FRONTEND_URL` trong compose chưa chứa origin đang dùng |
+| Lần đầu `docker compose up` tải image rất lâu | Bình thường — các lần sau sẽ dùng cache |
 

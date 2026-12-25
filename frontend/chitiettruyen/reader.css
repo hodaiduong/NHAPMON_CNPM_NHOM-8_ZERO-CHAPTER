@@ -934,3 +934,34 @@ html[data-theme="cosmic"] .tv2-logo img {
         width: 110px;
     }
 }
+
+/* 30. THANH TIẾN ĐỘ ĐỌC (CSS scroll-driven animation) */
+
+#readProgress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 100;
+
+    width: 100%;
+    height: 3px;
+
+    background: var(--accent);
+
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+
+    animation: readProgress linear forwards;
+    animation-timeline: scroll(root);
+    pointer-events: none;
+}
+
+@keyframes readProgress {
+    from { transform: scaleX(0); }
+    to   { transform: scaleX(1); }
+}
+
+@supports not (animation-timeline: scroll()) {
+    /* Trình duyệt cũ: ẩn đi, không vỡ gì */
+    #readProgress { display: none; }
+}
