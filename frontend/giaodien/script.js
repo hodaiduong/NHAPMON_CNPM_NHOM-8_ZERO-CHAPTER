@@ -404,7 +404,9 @@ async function loadPersonalLibrary(){
  }
  try{
   if(account&&!preview){
+   const owner=account
    const [liked,recent]=await Promise.allSettled([api('favorites'),api('history')])
+   if(account!==owner)return
    if(Array.isArray(recent.value)){
     for(const entry of recent.value){
      if(isId(entry?.storyId)&&isId(entry.chapterId)&&isId(entry.pageNumber))
@@ -498,6 +500,7 @@ function bindAccount(){
    return
   }
   $('#loginMessage').textContent=''
+  $('#registerMessage').textContent=''
   $('#loginForm').hidden=register
   $('#registerForm').hidden=!register
   $('#access-title').textContent=register?'Đăng ký':'Đăng nhập'
@@ -513,7 +516,7 @@ function bindAccount(){
  dialog.onclose=()=>{
   for(const field of dialog.querySelectorAll('input[autocomplete$=password]'))field.value=''
  }
- if(!sessionKnown)return
+ if(preview)return
  enableForms()
  for(const action of ['login','register']){
   const form=$('#'+action+'Form')
@@ -521,20 +524,35 @@ function bindAccount(){
    e.preventDefault()
    const msg=$('#'+action+'Message')
    const button=form.querySelector('button[type=submit]')
+   if(button.disabled)return
    const payload={email:$('#'+action+'Email').value.trim(),password:$('#'+action+'Password').value}
    if(action==='register'){
     payload.name=$('#registerName').value.trim()
     if(payload.password!==$('#confirmPassword').value){msg.textContent='Mật khẩu xác nhận chưa khớp.';return}
    }
    button.disabled=true
+   $('#access .switch').disabled=true
    msg.textContent='Đang xử lý…'
    try{
     await api('auth/'+action,'POST',payload)
     if(action==='login'){
+     // Chỉ đóng hộp đăng nhập khi Flask đã xác nhận phiên và hồ sơ.
+     try{
+      await loadAccount()
+     }catch(error){
+      clearSession()
+      msg.textContent=error.serverMessage||'Chưa xác nhận được phiên đăng nhập. Vui lòng thử lại.'
+      return
+     }
+     if(!account){
+      clearSession()
+      msg.textContent='Phiên không hợp lệ hoặc tài khoản không còn quyền truy cập. Vui lòng đăng nhập lại.'
+      return
+     }
      form.reset()
      msg.textContent=''
      dialog.close()
-     await loadAccount()
+     notice('')
      bindAccount()
      await loadPersonalLibrary()
      renderShelf()
@@ -550,7 +568,10 @@ function bindAccount(){
      'Hãy mở thư xác nhận đăng ký, nhấn liên kết rồi quay lại đăng nhập. Kiểm tra cả thư rác.':'Đã đăng ký. Bạn có thể đăng nhập.'
    }catch(err){
     msg.textContent=err.serverMessage||(err.status===409?'Email đã được dùng.':err.status===403?'Tài khoản không được phép truy cập.':err.status===401?'Kiểm tra email và mật khẩu. Nếu mới đăng ký, hãy xác nhận email trước.':err.status===429?'Quá nhiều yêu cầu. Hãy thử lại sau.':err.status===503?'Máy chủ đang khởi động lại. Vui lòng thử lại sau vài giây.':'Không thể xử lý. Kiểm tra lại dữ liệu và máy chủ.')
-   }finally{button.disabled=false}
+   }finally{
+    button.disabled=false
+    $('#access .switch').disabled=false
+   }
   }
  }
 }
@@ -567,6 +588,7 @@ async function start(){
  if(!preview){
   try{await loadAccount()}
   catch(err){
+   sessionKnown=false
    sessionStorage.removeItem(sessionKey)
    notice(err?.serverMessage||'Không xác nhận được phiên đăng nhập. Vui lòng thử lại.',true)
   }
@@ -634,7 +656,8 @@ for(let i=0, count=shelf.childElementCount?0:4;i<count;i++){
  placeholder.setAttribute('aria-hidden','true')
  shelf.append(placeholder)
 }
-start().finally(()=>{
+// Đợi fields.js hoàn tất bọc các ô nhập trước khi đặt con trỏ.
+document.addEventListener('DOMContentLoaded',()=>start().finally(()=>{
  shelf.removeAttribute('aria-busy')
  shelf.querySelectorAll('.book-loading').forEach(item=>item.remove())
-}).catch(()=>notice('Không thể khởi tạo trang chủ.',true))
+}).catch(()=>notice('Không thể khởi tạo trang chủ.',true)),{once:true})

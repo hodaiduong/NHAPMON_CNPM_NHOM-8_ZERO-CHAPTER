@@ -88,3 +88,39 @@ test('Admin routes send Bearer token in Flask mode', async () => {
   assert.equal(seen[2].auth, 'Bearer old')
   assert.equal(seen[3].auth, 'Bearer old')
 })
+
+test('A delayed 401 cannot replay a profile write under a new account', async () => {
+  let finish
+  let writes = 0
+  const client = browser(async (url, opts) => {
+    if (url.pathname.endsWith('/login')) return Response.json(JSON.parse(opts.body))
+    if (url.pathname.endsWith('/profile')) {
+      writes++
+      if (writes > 1) return Response.json({})
+      return new Promise(resolve => { finish = resolve })
+    }
+    throw Error('Unexpected request')
+  })
+  await client.api('auth/login', 'POST', session)
+  const pending = client.api('profile', 'PUT', {name:'First'})
+  client.clearSession()
+  await client.api('auth/login', 'POST', {access_token:'other', refresh_token:'second'})
+  finish(new Response(null, {status:401}))
+  await assert.rejects(pending, /Phiên đã thay đổi/)
+  assert.equal(writes, 1)
+  assert.equal(client.hasSession(), true)
+})
+
+test('A temporary refresh outage keeps the session, a rejected token ends it', async () => {
+  let status = 503
+  const client = browser(async url => {
+    if (url.pathname.endsWith('/login')) return Response.json(session)
+    return new Response(null, {status:url.pathname.endsWith('/refresh') ? status : 401})
+  })
+  await client.api('auth/login', 'POST', {})
+  await assert.rejects(client.me(), {status:503})
+  assert.equal(client.hasSession(), true)
+  status = 400
+  assert.equal(await client.me(), null)
+  assert.equal(client.hasSession(), false)
+})
