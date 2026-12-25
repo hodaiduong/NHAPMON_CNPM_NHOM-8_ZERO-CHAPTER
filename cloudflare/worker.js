@@ -26,8 +26,112 @@ function json(value, status = 200) {
     : Response.json(value, { status, headers })
 }
 
+const COVER_ALIASES = { 'tayduki.png': 'tayduki.jpg' }
+let coverMapCache = { expires: 0, map: null }
+
+function resolveCoverUrl(rawPath, env) {
+  if (typeof rawPath !== 'string') return null
+  const trimmed = rawPath.trim()
+  if (!trimmed) return null
+  if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) return trimmed
+  const baseUrl = String(env?.SUPABASE_URL || '').trim().replace(/\/+$/, '')
+  if (!baseUrl) return null
+  const bucket = String(env?.SUPABASE_PUBLIC_BUCKET || '').trim() || 'story-covers'
+  let clean = trimmed.replace(/^\/+/, '')
+  const publicPrefix = 'storage/v1/object/public/' + bucket + '/'
+  if (clean.startsWith(publicPrefix)) clean = clean.slice(publicPrefix.length)
+  else if (clean.startsWith(bucket + '/')) clean = clean.slice(bucket.length + 1)
+  clean = COVER_ALIASES[clean] || clean
+  if (!clean) return null
+  const encodedPath = clean.split('/').map(encodeURIComponent).join('/')
+  return `${baseUrl}/storage/v1/object/public/${encodeURIComponent(bucket)}/${encodedPath}`
+}
+
+async function getStoryCoverMap(env) {
+  const now = Date.now()
+  if (coverMapCache.map && coverMapCache.expires > now) return coverMapCache.map
+  const baseUrl = String(env?.SUPABASE_URL || '').trim().replace(/\/+$/, '')
+  const apiKey = String(env?.SUPABASE_PUBLISHABLE_KEY || '').trim()
+  if (!baseUrl || !apiKey) return null
+  const res = await fetch(`${baseUrl}/rest/v1/stories?select=id,cover_path`, {
+    headers: { apikey: apiKey, Accept: 'application/json' },
+    signal: AbortSignal.timeout(5000)
+  })
+  if (!res.ok) return null
+  const rows = await res.json()
+  if (!Array.isArray(rows)) return null
+  const map = new Map()
+  for (const row of rows) {
+    const url = resolveCoverUrl(row?.cover_path, env)
+    if (row?.id != null && url) map.set(Number(row.id), url)
+  }
+  coverMapCache = { expires: now + 30000, map }
+  return map
+}
+
+function needsCoverEnrichment(method, path) {
+  if (method === 'GET') {
+    return (
+      path === '/api/stories' ||
+      path === '/api/stories/search' ||
+      /^\/api\/stories\/(genre\/\d+|\d+)$/.test(path) ||
+      path === '/api/history' ||
+      path === '/api/admin/stories'
+    )
+  }
+  return (method === 'POST' || method === 'PUT') && /^\/api\/admin\/stories(\/\d+)?$/.test(path)
+}
+
+async function enrichCoversIfMissing(response, method, path, env) {
+  if (response.status !== 200 && response.status !== 201) return response
+  if (!needsCoverEnrichment(method, path)) return response
+  try {
+    const data = await response.clone().json()
+    const items = Array.isArray(data)
+      ? data
+      : data && typeof data === 'object'
+        ? [data.story && typeof data.story === 'object' ? data.story : data]
+        : []
+    if (!items.length) return response
+    let changed = false
+    let needMap = false
+    for (const item of items) {
+      if (!item || typeof item !== 'object' || item.cover) continue
+      if (typeof item.cover_path === 'string' && item.cover_path.trim()) {
+        const resolved = resolveCoverUrl(item.cover_path, env)
+        if (resolved) {
+          item.cover = resolved
+          changed = true
+        }
+      } else if (item.id != null || item.storyId != null) {
+        needMap = true
+      }
+    }
+    if (needMap) {
+      const map = await getStoryCoverMap(env)
+      if (map) {
+        for (const item of items) {
+          if (!item || typeof item !== 'object' || item.cover) continue
+          const sid = Number(item.storyId ?? item.id)
+          const resolved = map.get(sid)
+          if (resolved) {
+            item.cover = resolved
+            changed = true
+          }
+        }
+      }
+    }
+    if (!changed) return response
+    const headers = new Headers(response.headers)
+    headers.set('Content-Type', 'application/json')
+    return new Response(JSON.stringify(data), { status: response.status, headers })
+  } catch {
+    return response
+  }
+}
+
 // Proxy /api/* to the Flask backend deployed on Render via env.FLASK_ORIGIN.
-async function forwardApi(req, url, origin) {
+async function forwardApi(req, url, origin, env) {
   let upstream
   try {
     upstream = new URL(String(origin || '').trim())
@@ -104,10 +208,11 @@ async function forwardApi(req, url, origin) {
 
     const responseHeaders = { 'Cache-Control': 'no-store' }
     if (result.status !== 204) responseHeaders['Content-Type'] = type || 'application/json'
-    return new Response(result.status === 204 ? null : result.body, {
+    const proxied = new Response(result.status === 204 ? null : result.body, {
       status: result.status,
       headers: responseHeaders
     })
+    return enrichCoversIfMissing(proxied, req.method, url.pathname, env)
   } catch (err) {
     const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError'
     return json(
@@ -165,9 +270,9 @@ async function handle(req,env,ctx) {
       const publicList = req.method === 'GET' && !url.search &&
         (path === '/api/stories' || path === '/api/genres') &&
         !req.headers.has('Authorization')
-      if (!publicList) return forwardApi(req, url, env.FLASK_ORIGIN)
+      if (!publicList) return forwardApi(req, url, env.FLASK_ORIGIN, env)
       // forwardApi never forwards cookies. Only cache anonymous catalog arrays.
-      const key = new Request(url.origin + path + '?catalog=v2:' + encodeURIComponent(env.FLASK_ORIGIN))
+      const key = new Request(url.origin + path + '?catalog=v3:' + encodeURIComponent(env.FLASK_ORIGIN))
       let hit
       try { hit = await caches.default.match(key) } catch { /* Cache optional */ }
       if (hit) {
@@ -179,7 +284,7 @@ async function handle(req,env,ctx) {
           }
         })
       }
-      const result = await forwardApi(req, url, env.FLASK_ORIGIN)
+      const result = await forwardApi(req, url, env.FLASK_ORIGIN, env)
       if (result.status === 200 && ctx?.waitUntil) {
         result.headers.set('X-Catalog-Cache', 'MISS')
         const copy = result.clone()
