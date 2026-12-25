@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import math
 import re
+from unicodedata import normalize
 from urllib.parse import urlparse
 from uuid import UUID
 
@@ -196,6 +197,13 @@ def _replace_chapter_pages(chapter_id, text_content=None, image_urls=None):
     return len(pages)
 
 
+def _slugify(value):
+    """Chuyển chuỗi bất kỳ (kể cả tiếng Việt có dấu) thành slug an toàn."""
+    base = normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
+    base = re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-")
+    return (base or "truyen")[:280]
+
+
 def _validate_story_payload(data, partial=False):
     if not isinstance(data, dict):
         return None, None, None, "Dữ liệu truyện không hợp lệ."
@@ -209,10 +217,8 @@ def _validate_story_payload(data, partial=False):
             return None, None, None, f"{field} phải có từ 1 đến {limit} ký tự."
         cleaned = value.strip()
         if field == "slug" and not SLUG_RE.fullmatch(cleaned):
-            # Allow simple ASCII slugs with lowercase letters, digits, hyphens
-            if any(ch.isspace() for ch in cleaned):
-                return None, None, None, "Slug không được chứa khoảng trắng."
-            cleaned = cleaned.lower()
+            # Slug sai định dạng (dấu tiếng Việt, ký tự lạ...) → tự tạo slug an toàn.
+            cleaned = _slugify(cleaned)
         row[field] = cleaned
 
     for field in ("description", "cover_path"):

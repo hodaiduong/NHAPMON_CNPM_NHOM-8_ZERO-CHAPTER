@@ -109,8 +109,8 @@ def test_permissions(admin, role, status, expected):
 
 
 @pytest.mark.parametrize("bad", [
-    {"title": None}, {"slug": 42}, {"slug": " "}, {"slug": "has space"},
-    {"title": "x" * 256}, {"visibility": "public"}, {"story_status": "published"},
+    {"title": None}, {"slug": 42}, {"slug": " "}, {"title": "x" * 256},
+    {"visibility": "public"}, {"story_status": "published"},
     {"description": []}, {"cover_path": "javascript:alert(1)"}, {"genre_ids": ["bad"]},
 ])
 def test_invalid_story(admin, bad):
@@ -119,6 +119,21 @@ def test_invalid_story(admin, bad):
     assert response.status_code == 400
     if "stories" in tables:
         tables["stories"].insert.assert_not_called()
+
+@pytest.mark.parametrize("raw,expected", [
+    ("Truyện Kiếm!", "truyen-kiem"),
+    ("Tấm Cám", "tam-cam"),
+    ("---", "truyen"),
+    ("has space", "has-space"),
+    ("ok-slug-123", "ok-slug-123"),
+])
+def test_slug_auto_clean(admin, raw, expected):
+    client, _db, _profile, tables = admin
+    response = client.post("/api/admin/stories", headers=HEADERS,
+                           json={"title": "Test", "slug": raw})
+    assert response.status_code == 201
+    row = tables["stories"].insert.call_args.args[0]
+    assert row["slug"] == expected
 
 
 def test_duplicate_slug(admin):
