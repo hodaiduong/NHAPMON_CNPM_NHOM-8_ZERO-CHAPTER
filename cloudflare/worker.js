@@ -1,8 +1,4 @@
-
 import {robots,sitemap,catalog as loadCatalog,decorate} from './seo.js'
-import { randomBytes, createHash, timingSafeEqual, scryptSync } from 'node:crypto'
-import { Buffer } from 'node:buffer'
-
 
 const home = '/trang-chu'
 const profile = '/trang-ca-nhan'
@@ -143,7 +139,6 @@ function notFound(req) {
 }
 
 export default {
-
   async fetch(req,env,ctx) {
     const response = await handle(req,env,ctx)
     const path = new URL(req.url).pathname
@@ -157,9 +152,6 @@ export default {
 }
 
 async function handle(req,env,ctx) {
-
-  async fetch(req, env, ctx) {
-
     const url = new URL(req.url)
     const path = url.pathname
 
@@ -211,11 +203,6 @@ async function handle(req,env,ctx) {
     const target = redirects.get(path)
     if (target) return Response.redirect(url.origin + target + url.search, path === "/" ? 301 : 302)
 
-
-    const target = redirects.get(path)
-    if (target) return Response.redirect(url.origin + target + url.search, 302)
-
-
     const file = pages.get(path)
     if (file) {
       const page = new URL(req.url)
@@ -225,25 +212,15 @@ async function handle(req,env,ctx) {
       const response = await env.ASSETS.fetch(new Request(url, req))
       if (response.status !== 200 || req.method !== 'GET') return response
       // Send the base before the browser preloads scripts and styles.
-
-      const mode = env.FLASK_ORIGIN ? 'flask' : 'd1'
       const rewriter = new HTMLRewriter().on('head', {
-
-      const html = new HTMLRewriter().on('head', {
-
         element(head) {
           head.prepend(`<base href="/frontend${file}"><meta name="zc-api" content="flask">`, { html: true })
         }
-
       })
       const noindex = decorate(rewriter,page,await books)
       const html = rewriter.transform(response)
       if (noindex) html.headers.set('X-Robots-Tag','noindex')
       html.headers.set('Cache-Control','no-store')
-
-      }).transform(response)
-      html.headers.set('Cache-Control', 'no-store')
-
       return html
     }
 
