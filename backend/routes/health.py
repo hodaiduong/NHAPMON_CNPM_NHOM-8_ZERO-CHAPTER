@@ -4,6 +4,14 @@ from time import perf_counter
 health_bp = Blueprint("health", __name__)
 
 
+@health_bp.route("/api/live", methods=["GET"])
+def liveness_check():
+    return jsonify({
+        "status": "ok",
+        "service": "ZeroChapter Backend"
+    }), 200
+
+
 @health_bp.route("/api/health", methods=["GET"])
 def health_check():
     start = perf_counter()
@@ -23,25 +31,12 @@ def health_check():
             type(exc).__name__,
             perf_counter() - start
         )
-
         return jsonify({
             "status": "error",
-
             "message": "Backend chạy nhưng không thể kết nối Supabase"
-        }), 503
-@health_bp.route("/api/live", methods=["GET"])
-def liveness_check():
-    return jsonify({
-        "status": "success",
-        "service": "ZeroChapter Backend"
-    }), 200
-
-            "message": "Backend chạy nhưng kiểm tra Supabase thất bại"
         }), 503
 
     finally:
-        elapsed = perf_counter() - start
         current_app.logger.info(
-            "Health check duration: %.2fs", elapsed
+            "Health check duration: %.2fs", perf_counter() - start
         )
-
