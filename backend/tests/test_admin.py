@@ -232,6 +232,8 @@ def test_published_search_and_reader():
         q = get_db.return_value.table.return_value.select.return_value
         q.eq.return_value = q
         q.ilike.return_value = q
+        q.or_.return_value = q
+        q.range.return_value = q
         q.execute.return_value.data = [dict(
             id=7, title="Demo", story_status="ongoing",
             description="", cover_path=None, created_at="", updated_at="",
@@ -242,7 +244,8 @@ def test_published_search_and_reader():
             assert books[0]["totalChapters"] == 2
             assert books[0]["status"] == "DANG_TIEN_HANH"
         q.eq.assert_any_call("visibility", "published")
-        q.ilike.assert_called_once_with("title", "%Demo%")
+        # Tìm theo tên truyện HOẶC tác giả (README mục 3).
+        q.or_.assert_called_once_with("title.ilike.%Demo%,authors.pen_name.ilike.%Demo%")
         assert client.get("/api/stories/search").status_code == 400
         q.execute.return_value.data = []
         assert client.get("/api/stories/7/chapters/5").status_code == 404

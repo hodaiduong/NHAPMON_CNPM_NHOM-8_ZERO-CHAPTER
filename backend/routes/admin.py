@@ -1,4 +1,5 @@
 """Admin endpoints backed by Python Flask + Supabase PostgreSQL (RLS via user JWT)."""
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import math
 import re
@@ -299,11 +300,24 @@ def admin_check():
 @admin_bp.get("/admin/overview")
 @require_admin
 def overview():
-    stories = g.client.table("stories").select("id,story_status,visibility").execute().data or []
-    chapters = g.client.table("chapters").select("id,visibility").execute().data or []
-    genres = g.client.table("genres").select("id").execute().data or []
-    authors = g.client.table("authors").select("id").execute().data or []
-    profiles = g.client.table("profiles").select("id,role,account_status").execute().data or []
+    # g chỉ hợp lệ trên thread gốc — bắt client ở đây, worker chỉ dùng biến cục bộ.
+    client = g.client
+
+    def fetch(table, cols):
+        return client.table(table).select(cols).execute().data or []
+
+    # 5 đếm song song thay vì tuần tự — giảm ~5 RTT còn 1.
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        f_stories = pool.submit(fetch, "stories", "id,story_status,visibility")
+        f_chapters = pool.submit(fetch, "chapters", "id,visibility")
+        f_genres = pool.submit(fetch, "genres", "id")
+        f_authors = pool.submit(fetch, "authors", "id")
+        f_profiles = pool.submit(fetch, "profiles", "id,role,account_status")
+        stories = f_stories.result()
+        chapters = f_chapters.result()
+        genres = f_genres.result()
+        authors = f_authors.result()
+        profiles = f_profiles.result()
     return jsonify(
         status="success",
         data={
@@ -812,40 +826,47 @@ def delete_author(author_id):
 # ------------------------------------------------------------
 # Quản lý Thành viên & Phân quyền (public.profiles)
 # ------------------------------------------------------------
+def _escape_ilike(keyword):
+    return (keyword.replace("\\", "\\\\")
+            .replace("%", "\\%").replace("_", "\\_")
+            .replace("(", "\\(").replace(")", "\\)")
+            .replace(",", "\\,"))
+
+
 @admin_bp.get("/admin/members")
 @require_admin
 def list_members():
     status_filter = request.args.get("status", "all").strip().lower()
     role_filter = request.args.get("role", "all").strip().lower()
-    keyword = request.args.get("q", "").strip().lower()
+    keyword = request.args.get("q", "").strip()
     if status_filter not in ("all", *VALID_ACCOUNT_STATUS):
         return error("Bộ lọc trạng thái không hợp lệ.", 400)
     if role_filter not in ("all", *VALID_ROLES):
         return error("Bộ lọc vai trò không hợp lệ.", 400)
+    if len(keyword) > 100:
+        return error("Từ khóa tìm kiếm quá dài.", 400)
 
+    # Lọc và đếm ngay trên PostgREST (không tải toàn bộ về Python).
+    cols = "id,username,display_name,avatar_url,role,account_status,created_at,updated_at"
+    base = g.client.table("profiles").select(cols)
+    if status_filter != "all":
+        base = base.eq("account_status", status_filter)
+    if role_filter != "all":
+        base = base.eq("role", role_filter)
+    if keyword:
+        escaped = _escape_ilike(keyword)
+        base = base.or_(f"display_name.ilike.%{escaped}%,username.ilike.%{escaped}%")
+
+    filtered = base.order("created_at", desc=True).execute().data or []
+
+    # Thống kê trên toàn bộ profiles (2 cột nhẹ, không phân trang).
     all_rows = (
         g.client.table("profiles")
-        .select("id,username,display_name,avatar_url,role,account_status,created_at,updated_at")
-        .order("created_at", desc=True)
+        .select("account_status,role")
         .execute()
         .data
         or []
     )
-    filtered = []
-    for row in all_rows:
-        if status_filter != "all" and row.get("account_status") != status_filter:
-            continue
-        if role_filter != "all" and row.get("role") != role_filter:
-            continue
-        if keyword:
-            haystack = " ".join([
-                str(row.get("display_name") or ""),
-                str(row.get("username") or ""),
-                str(row.get("id") or ""),
-            ]).lower()
-            if keyword not in haystack:
-                continue
-        filtered.append(row)
 
     return jsonify(
         status="success",
