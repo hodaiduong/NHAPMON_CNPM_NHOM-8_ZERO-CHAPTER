@@ -293,6 +293,10 @@
         }
 
         refreshCommentUser();
+
+        if (typeof updateCommentForm === "function" && state.story) {
+            updateCommentForm();
+        }
     }
 
     function currentUsername() {
@@ -1920,7 +1924,21 @@
 
     function commentCanSubmit() {
 
-        return commentsEnabled() && state.user;
+        return Boolean(state.story && state.user);
+    }
+
+    function updateCommentForm() {
+
+        const canSubmit = commentCanSubmit();
+
+        $("noteInput").disabled = !canSubmit;
+        $("saveNoteBtn").disabled = !canSubmit;
+
+        $("noteInput").placeholder = canSubmit
+            ? "Nhập bình luận của bạn..."
+            : "Vui lòng đăng nhập để bình luận.";
+
+        return canSubmit;
     }
 
     async function loadComments() {
@@ -1958,6 +1976,8 @@
 
             notesCache = [];
 
+            updateCommentForm();
+
             $("commentCount").textContent = "0";
 
             $("noteStatus").textContent =
@@ -1980,10 +2000,7 @@
 
         list.replaceChildren();
 
-        const canSubmit = commentCanSubmit();
-
-        $("noteInput").disabled = !canSubmit;
-        $("saveNoteBtn").disabled = !canSubmit;
+        const canSubmit = updateCommentForm();
 
         if (canSubmit) $("noteStatus").textContent = "";
 
