@@ -1,14 +1,18 @@
 // Cấu hình chung cho trang chủ, tài khoản và trang cá nhân.
 window.zcSession = (() => {
-  // Dùng Flask cục bộ khi chạy frontend trên localhost.
+  // Ưu tiên biến toàn cục nếu có, sau đó đọc thẻ <meta name="zc-api"> do Worker chèn.
+  const metaMode = typeof document !== 'undefined'
+    ? document.querySelector('meta[name="zc-api"]')?.getAttribute('content')
+    : null
+  const mode = window.zcBackendMode || metaMode || 'flask'
+  // Dùng Flask cục bộ khi chạy frontend trên localhost (trừ khi chủ động dùng D1 cùng origin).
   const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
-  const configured = isLocal
+  const configured = isLocal && mode !== 'd1'
     ? 'http://127.0.0.1:5000/api/'
     : '/api/'
   const base = new URL(configured, location.href)
-
-  // Flask dùng Bearer token. Chỉ bật cookie nếu chủ động dùng D1.
-  const cookieMode = window.zcBackendMode === 'd1' && base.origin === location.origin
+  // Flask dùng Bearer token. Chỉ bật cookie nếu chủ động dùng chế độ cookie cùng origin.
+  const cookieMode = mode === 'd1' && base.origin === location.origin
   const key = 'zerochapter_session:' + base.href
   const sessionKey = 'zerochapter_current_user'
   let refreshing
@@ -34,18 +38,14 @@ window.zcSession = (() => {
   async function api(path, method = 'GET', body, retry = true) {
     const url = new URL(path, base)
     if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) throw Error('API URL')
-    const privateRoute = /^(auth\/(me|logout)|profile|favorites|history)(\/|$)/.test(path)
+    const privateRoute = /^(auth\/(me|logout|admin-check)|profile|favorites|history|admin)(\/|$)/.test(path)
     const token = privateRoute && !cookieMode ? read()?.access : null
     const headers = {Accept: 'application/json'}
     if (token) headers.Authorization = 'Bearer ' + token
     if (body) headers['Content-Type'] = 'application/json'
-    // Flask accepts story_id while the D1 Worker uses storyId.
-    if (!cookieMode && path === 'favorites' && method === 'POST' && body?.storyId != null) {
-      body = {...body, story_id: body.storyId}
-    }
     const response = await fetch(url, {
       method, headers, body: JSON.stringify(body), cache: 'no-store', redirect: 'error',
-      credentials: cookieMode ? 'same-origin' : 'omit', signal: AbortSignal.timeout(15000)
+      credentials: cookieMode ? 'same-origin' : 'omit', signal: AbortSignal.timeout(45000)
     })
     if (response.status === 401 && privateRoute) {
       const current = read()
@@ -65,7 +65,14 @@ window.zcSession = (() => {
       }
       if (cookieMode || current?.access === token) clearSession()
     }
-    if (!response.ok) throw Object.assign(Error(path), {status: response.status})
+    if (!response.ok) {
+      let serverMessage = ''
+      try {
+        const errBody = await response.json()
+        if (typeof errBody?.message === 'string') serverMessage = errBody.message.trim()
+      } catch { /* Non-JSON error body */ }
+      throw Object.assign(Error(serverMessage || path), {status: response.status, serverMessage})
+    }
     const data = response.status === 204 ? null : await response.json()
     if (path === 'history' && method === 'GET' && Array.isArray(data)) {
       return data.map(item => ({

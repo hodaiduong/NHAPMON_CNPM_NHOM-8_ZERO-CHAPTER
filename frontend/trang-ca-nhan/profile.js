@@ -25,6 +25,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   for (const id of ["sidebarRoleBadge", "cardRoleBadge"]) {
     document.getElementById(id).textContent = role;
   }
+  if (currentUser.role === "admin") {
+    const adminHref = location.pathname === "/trang-ca-nhan" ? "/admin" : "../admin/admin.html";
+    const menuAdminLink = document.getElementById("menuAdminLink");
+    const sidebarAdminItem = document.getElementById("sidebarAdminItem");
+    const sidebarAdminLink = document.getElementById("sidebarAdminLink");
+    if (menuAdminLink) {
+      menuAdminLink.href = adminHref;
+      menuAdminLink.hidden = false;
+    }
+    if (sidebarAdminLink) sidebarAdminLink.href = adminHref;
+    if (sidebarAdminItem) sidebarAdminItem.hidden = false;
+  }
   const accountEmail = document.getElementById("accountEmail");
 
   if (accountEmail) {
@@ -245,7 +257,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       return showToast(error.status === 403 ? "Mật khẩu hiện tại chưa đúng." : "Không đổi được mật khẩu. Kiểm tra mật khẩu mới và phiên đăng nhập.");
     }
     e.target.reset();
-    showToast("Cập nhật mật khẩu thành công!");
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    clearSession();
+    showToast("Cập nhật mật khẩu thành công! Vui lòng đăng nhập lại.");
+    setTimeout(() => location.replace(home + "?access=login"), 900);
   });
 
   // 8. Gia hạn VIP & Kiểm tra quyền đổi Avatar
@@ -312,13 +328,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         const cover = document.createElement("span");
         cover.className = "story-cover";
         cover.setAttribute("aria-hidden", "true");
-        cover.textContent = Array.from(item.title.trim())[0] || "📖";
+        const storyTitle = String(item.title || "Truyện").trim() || "Truyện";
+        cover.textContent = Array.from(storyTitle)[0] || "📖";
         const info = document.createElement("div");
         const title = document.createElement("strong");
-        title.textContent = item.title;
+        title.textContent = storyTitle;
         const detail = document.createElement("p");
         detail.className = "muted-text";
-        detail.textContent = "Chương " + item.chapterNumber +
+        const chapterLabel = item.chapterNumber != null ? "Chương " + item.chapterNumber : "Đọc tiếp";
+        detail.textContent = chapterLabel +
           (item.pageNumber > 1 ? " · Trang " + item.pageNumber : "");
         const resume = document.createElement("small");
         resume.textContent = "Đọc tiếp →";
@@ -340,19 +358,30 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  // 9. Lịch sử bình luận
-  document.getElementById("commentHistoryList").innerHTML = state.commentHistory
-    .map(
-      (c) => `
-    <div class="comment-item">
-      <div class="row-between" style="font-size:12.5px;">
-        <strong style="color:var(--accent);">${c.story}</strong>
-        <span class="muted-text">${c.time}</span>
-      </div>
-      <div style="font-size:13.5px; margin-top:4px;">${c.content}</div>
-    </div>`
-    )
-    .join("");
+  // 9. Lịch sử bình luận (dùng DOM API để tránh XSS)
+  const historyList = document.getElementById("commentHistoryList");
+  if (historyList) {
+    historyList.replaceChildren();
+    state.commentHistory.forEach((c) => {
+      const box = document.createElement("div");
+      box.className = "comment-item";
+      const row = document.createElement("div");
+      row.className = "row-between";
+      row.style.fontSize = "12.5px";
+      const story = document.createElement("strong");
+      story.style.color = "var(--accent)";
+      story.textContent = c.story;
+      const time = document.createElement("span");
+      time.className = "muted-text";
+      time.textContent = c.time;
+      row.append(story, time);
+      const body = document.createElement("div");
+      body.style.cssText = "font-size:13.5px; margin-top:4px;";
+      body.textContent = c.content;
+      box.append(row, body);
+      historyList.append(box);
+    });
+  }
 
   // Thông báo & Tìm kiếm nhanh trên Header
   document.getElementById("notifBtn").addEventListener("click", () => {

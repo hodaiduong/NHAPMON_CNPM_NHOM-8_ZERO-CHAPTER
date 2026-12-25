@@ -1,6 +1,10 @@
 {
   "name": "zerochapter",
-  "workers_dev": true, "routes": [{"pattern":"iamduonq.id.vn/*","zone_name":"iamduonq.id.vn"},{"pattern":"www.iamduonq.id.vn/*","zone_name":"iamduonq.id.vn"}],
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "iamduonq.id.vn/*", "zone_name": "iamduonq.id.vn" },
+    { "pattern": "www.iamduonq.id.vn/*", "zone_name": "iamduonq.id.vn" }
+  ],
   "main": "worker.js",
   "vars": {
     "FLASK_ORIGIN": "https://zero-chapter-flask.onrender.com"
@@ -14,12 +18,5 @@
     "binding": "ASSETS",
     "html_handling": "none",
     "run_worker_first": true
-  },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "zerochapter-db",
-      "database_id": "9cb688b5-9262-4c03-b4fb-44951def2bef"
-    }
-  ]
+  }
 }

@@ -27,7 +27,7 @@ function bind(formId, messageId, submit) {
         409: 'Email đã được sử dụng.',
         429: 'Quá nhiều yêu cầu. Vui lòng thử lại sau.'
       }
-      message.textContent = errors[error.status] || error.validation ||
+      message.textContent = error.serverMessage || errors[error.status] || error.validation ||
         'Không thể kết nối dịch vụ tài khoản. Vui lòng thử lại sau.'
     } finally {
       button.disabled = false

@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ZeroChapter — Quản trị hệ thống</title>
+  <link rel="icon" href="../giaodien/logo.svg">
+  <link rel="stylesheet" href="../giaodien/fonts.css">
+  <link rel="stylesheet" href="admin.css">
+  <script src="../giaodien/appearance.js"></script>
+  <script defer src="../login/session.js"></script>
+  <script defer src="admin.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../giaodien/index.html" id="homeLink" aria-label="Về trang chủ ZeroChapter">
+        <img src="../giaodien/logo.svg" alt="" width="34" height="34">
+        <div>
+          <strong>ZEROCHAPTER</strong>
+          <small>Trang quản trị</small>
+        </div>
+      </a>
+      <div class="topbar-actions">
+        <a class="btn btn-ghost" href="../giaodien/index.html" id="navHome">Trang đọc</a>
+        <a class="btn btn-ghost" href="../trang-ca-nhan/trangcanhan.html" id="navProfile">Trang cá nhân</a>
+        <button type="button" class="icon-btn" id="themeBtn" aria-label="Đổi giao diện sáng/tối" title="Đổi giao diện">☾</button>
+        <div class="admin-pill" id="adminBadge" hidden>
+          <span class="dot"></span>
+          <span id="adminName">Admin</span>
+        </div>
+        <button type="button" class="btn btn-danger-soft" id="logoutBtn" hidden>Đăng xuất</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <div id="alertBanner" class="alert" role="status" aria-live="polite" hidden>
+      <span id="alertText"></span>
+      <button type="button" id="alertClose" aria-label="Đóng thông báo">✕</button>
+    </div>
+
+    <!-- Màn hình đang kiểm tra phiên -->
+    <section id="loadingView" class="gate-card">
+      <div class="spinner" aria-hidden="true"></div>
+      <h1>Đang kiểm tra quyền quản trị…</h1>
+      <p class="muted">Vui lòng chờ giây lát trong khi hệ thống xác thực phiên đăng nhập với máy chủ Flask.</p>
+    </section>
+
+    <!-- Màn hình đăng nhập Admin -->
+    <section id="loginView" class="gate-card" hidden>
+      <p class="eyebrow">XÁC THỰC QUẢN TRỊ</p>
+      <h1>Đăng nhập Admin ZeroChapter</h1>
+      <p class="muted">Sử dụng tài khoản đã được cấp quyền <code>role = 'admin'</code> trong bảng <code>profiles</code> trên Supabase.</p>
+      <form id="adminLoginForm" class="gate-form">
+        <label class="field">
+          <span>Email</span>
+          <input type="email" id="loginEmail" autocomplete="username" required placeholder="admin@example.com">
+        </label>
+        <label class="field">
+          <span>Mật khẩu</span>
+          <input type="password" id="loginPassword" autocomplete="current-password" required placeholder="Nhập mật khẩu">
+        </label>
+        <p id="loginError" class="form-error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary btn-block" id="loginSubmitBtn">Đăng nhập quản trị</button>
+      </form>
+      <div class="gate-links">
+        <a href="../giaodien/index.html" id="loginBackHome">← Về trang chủ</a>
+        <a href="../login/forgot-password.html" id="loginForgot">Quên mật khẩu?</a>
+      </div>
+    </section>
+
+    <!-- Màn hình từ chối quyền -->
+    <section id="deniedView" class="gate-card" hidden>
+      <p class="eyebrow danger-text">TRUY CẬP BỊ TỪ CHỐI</p>
+      <h1 id="deniedTitle">Tài khoản chưa có quyền Admin</h1>
+      <p class="muted" id="deniedMessage">Tài khoản hiện tại không có quyền truy cập bảng điều khiển quản trị.</p>
+      <div class="info-box" id="deniedAccountBox" hidden>
+        <div><strong>Email:</strong> <span id="deniedEmail"></span></div>
+        <div><strong>ID (UUID):</strong> <code id="deniedUserId"></code></div>
+        <div><strong>Vai trò hiện tại:</strong> <code id="deniedRole"></code></div>
+      </div>
+      <details class="sql-hint">
+        <summary>Hướng dẫn cấp quyền Admin trên Supabase</summary>
+        <p class="muted">Mở Supabase → SQL Editor và chạy lệnh sau (thay đúng UUID tài khoản):</p>
+        <pre id="grantSqlSnippet">update public.profiles
+set role = 'admin', account_status = 'active'
+where id = 'PASTE-USER-UUID-HERE';</pre>
+      </details>
+      <div class="gate-actions">
+        <button type="button" class="btn btn-primary" id="recheckBtn">Kiểm tra lại quyền</button>
+        <button type="button" class="btn btn-danger-soft" id="deniedLogoutBtn">Đăng xuất</button>
+        <a class="btn btn-ghost" href="../giaodien/index.html" id="deniedHomeLink">Về trang chủ</a>
+      </div>
+    </section>
+
+    <!-- Bảng điều khiển Admin chính -->
+    <div id="adminApp" hidden>
+      <nav class="tab-bar" aria-label="Menu quản trị">
+        <button type="button" class="tab-btn active" data-tab="overview">Tổng quan</button>
+        <button type="button" class="tab-btn" data-tab="stories">Truyện &amp; Chương</button>
+        <button type="button" class="tab-btn" data-tab="catalog">Thể loại &amp; Tác giả</button>
+        <button type="button" class="tab-btn" data-tab="members">Thành viên &amp; Quyền</button>
+        <button type="button" class="tab-btn" data-tab="logs">Nhật ký hoạt động</button>
+      </nav>
+
+      <!-- TAB 1: TỔNG QUAN -->
+      <section class="panel active" id="tab-overview">
+        <div class="panel-header">
+          <div>
+            <h2>Tổng quan hệ thống</h2>
+            <p class="muted">Dữ liệu trực tiếp từ PostgreSQL (Supabase) qua Flask API.</p>
+          </div>
+          <button type="button" class="btn btn-outline" id="refreshOverviewBtn">Làm mới</button>
+        </div>
+        <div class="stats-grid" id="overviewStats">
+          <div class="stat-card"><span>Tổng truyện</span><strong id="statStoriesTotal">0</strong></div>
+          <div class="stat-card"><span>Đã xuất bản</span><strong id="statStoriesPublished">0</strong></div>
+          <div class="stat-card"><span>Bản nháp / Ẩn</span><strong id="statStoriesHidden">0</strong></div>
+          <div class="stat-card"><span>Tổng chương</span><strong id="statChaptersTotal">0</strong></div>
+          <div class="stat-card"><span>Thể loại</span><strong id="statGenres">0</strong></div>
+          <div class="stat-card"><span>Tác giả</span><strong id="statAuthors">0</strong></div>
+          <div class="stat-card"><span>Thành viên</span><strong id="statMembersTotal">0</strong></div>
+          <div class="stat-card"><span>Tài khoản Admin</span><strong id="statMembersAdmins">0</strong></div>
+          <div class="stat-card"><span>Tài khoản bị khóa</span><strong id="statMembersLocked">0</strong></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: TRUYỆN & CHƯƠNG -->
+      <section class="panel" id="tab-stories">
+        <div class="workspace-grid">
+          <div class="stack">
+            <div class="card">
+              <div class="card-head">
+                <h2 id="storyFormHeading">Thêm truyện mới</h2>
+                <button type="button" class="btn-link" id="cancelStoryEditBtn" hidden>Hủy sửa</button>
+              </div>
+              <form id="storyForm" class="form-stack">
+                <input type="hidden" id="storyId">
+                <label class="field">
+                  <span>Tên truyện <b class="req">*</b></span>
+                  <input type="text" id="storyTitle" maxlength="255" required placeholder="Nhập tên truyện">
+                </label>
+                <label class="field">
+                  <span>Slug (URL định danh) <b class="req">*</b></span>
+                  <input type="text" id="storySlug" maxlength="280" required placeholder="vd: pham-nhan-tu-tien">
+                </label>
+                <div class="two-col">
+                  <label class="field">
+                    <span>Trạng thái sáng tác</span>
+                    <select id="storyStatus">
+                      <option value="ongoing">Đang ra</option>
+                      <option value="completed">Hoàn thành</option>
+                      <option value="paused">Tạm ngừng</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Hiển thị</span>
+                    <select id="storyVisibility">
+                      <option value="draft">Bản nháp (draft)</option>
+                      <option value="published">Xuất bản (published)</option>
+                      <option value="hidden">Ẩn (hidden)</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="field">
+                  <span>Ảnh bìa (URL HTTPS hoặc đường dẫn Storage)</span>
+                  <input type="text" id="storyCoverPath" placeholder="https://... hoặc covers/ten-truyen.jpg">
+                </label>
+                <label class="field">
+                  <span>Mô tả</span>
+                  <textarea id="storyDescription" rows="3" placeholder="Giới thiệu nội dung truyện…"></textarea>
+                </label>
+                <div class="field">
+                  <span>Thể loại</span>
+                  <div class="chip-grid" id="storyGenreChecks"></div>
+                </div>
+                <div class="field">
+                  <span>Tác giả</span>
+                  <div class="chip-grid" id="storyAuthorChecks"></div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block" id="saveStoryBtn">Lưu truyện</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Danh sách truyện</h2>
+                <button type="button" class="btn btn-outline btn-sm" id="refreshStoriesBtn">Làm mới</button>
+              </div>
+              <div class="filter-row">
+                <input type="search" id="storySearch" placeholder="Tìm tên truyện…" aria-label="Tìm truyện">
+                <select id="storyFilterVisibility" aria-label="Lọc hiển thị">
+                  <option value="all">Mọi hiển thị</option>
+                  <option value="published">Xuất bản</option>
+                  <option value="draft">Bản nháp</option>
+                  <option value="hidden">Ẩn</option>
+                </select>
+                <select id="storyFilterStatus" aria-label="Lọc trạng thái">
+                  <option value="all">Mọi trạng thái</option>
+                  <option value="ongoing">Đang ra</option>
+                  <option value="completed">Hoàn thành</option>
+                  <option value="paused">Tạm ngừng</option>
+                </select>
+              </div>
+              <div class="item-list" id="storyList"></div>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card sticky-card">
+              <div class="card-head">
+                <div>
+                  <p class="eyebrow">CHƯƠNG &amp; NỘI DUNG</p>
+                  <h2 id="selectedStoryTitle">Chọn một truyện để quản lý chương</h2>
+                </div>
+                <button type="button" class="btn-link" id="cancelChapterEditBtn" hidden>Hủy sửa</button>
+              </div>
+
+              <div id="chapterPlaceholder" class="empty-state">
+                Nhấn nút <strong>Chương</strong> ở danh sách truyện bên trái để thêm, sửa, xuất bản hoặc xóa chương.
+              </div>
+
+              <div id="chapterWorkspace" hidden>
+                <form id="chapterForm" class="form-stack">
+                  <input type="hidden" id="chapterId">
+                  <div class="two-col">
+                    <label class="field">
+                      <span>Số chương <b class="req">*</b></span>
+                      <input type="number" id="chapterNumber" step="0.01" min="0.01" required placeholder="1">
+                    </label>
+                    <label class="field">
+                      <span>Hiển thị</span>
+                      <select id="chapterVisibility">
+                        <option value="draft">Bản nháp</option>
+                        <option value="published">Xuất bản</option>
+                        <option value="hidden">Ẩn</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label class="field">
+                    <span>Tiêu đề chương</span>
+                    <input type="text" id="chapterTitle" maxlength="255" placeholder="VD: Khởi đầu hành trình">
+                  </label>
+                  <label class="field">
+                    <span>Nội dung chữ</span>
+                    <textarea id="chapterContent" rows="6" placeholder="Nhập nội dung chương truyện…"></textarea>
+                  </label>
+                  <label class="field">
+                    <span>Đường dẫn trang ảnh (mỗi URL/path cách nhau bằng dấu phẩy)</span>
+                    <input type="text" id="chapterImages" placeholder="https://..., chapter/page-1.jpg">
+                  </label>
+                  <div class="two-col">
+                    <button type="submit" class="btn btn-primary" id="saveChapterBtn">Lưu chương</button>
+                    <button type="button" class="btn btn-outline" id="bulkChapterBtn">Nhập hàng loạt</button>
+                  </div>
+                </form>
+
+                <div class="divider"></div>
+                <div class="card-head">
+                  <h3>Danh sách chương</h3>
+                  <span class="muted" id="chapterCount">0 chương</span>
+                </div>
+                <div class="item-list" id="chapterList"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: DANH MỤC -->
+      <section class="panel" id="tab-catalog">
+        <div class="two-col-panels">
+          <div class="card">
+            <div class="card-head">
+              <h2>Quản lý thể loại</h2>
+              <button type="button" class="btn-link" id="cancelGenreEditBtn" hidden>Hủy sửa</button>
+            </div>
+            <form id="genreForm" class="form-stack">
+              <input type="hidden" id="genreId">
+              <label class="field">
+                <span>Tên thể loại <b class="req">*</b></span>
+                <input type="text" id="genreName" maxlength="100" required placeholder="VD: Tiên hiệp">
+              </label>
+              <label class="field">
+                <span>Mô tả</span>
+                <input type="text" id="genreDesc" placeholder="Mô tả ngắn (tùy chọn)">
+              </label>
+              <button type="submit" class="btn btn-primary">Lưu thể loại</button>
+            </form>
+            <div class="divider"></div>
+            <div class="item-list" id="genreList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Quản lý tác giả</h2>
+              <button type="button" class="btn-link" id="cancelAuthorEditBtn" hidden>Hủy sửa</button>
+            </div>
+            <form id="authorForm" class="form-stack">
+              <input type="hidden" id="authorId">
+              <label class="field">
+                <span>Bút danh <b class="req">*</b></span>
+                <input type="text" id="authorPenName" maxlength="150" required placeholder="VD: Nam Cao">
+              </label>
+              <label class="field">
+                <span>Họ tên đầy đủ</span>
+                <input type="text" id="authorFullName" maxlength="150" placeholder="Tùy chọn">
+              </label>
+              <label class="field">
+                <span>Tiểu sử</span>
+                <textarea id="authorBio" rows="2" placeholder="Tùy chọn"></textarea>
+              </label>
+              <button type="submit" class="btn btn-primary">Lưu tác giả</button>
+            </form>
+            <div class="divider"></div>
+            <div class="item-list" id="authorList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: THÀNH VIÊN & QUYỀN -->
+      <section class="panel" id="tab-members">
+        <div class="card">
+          <div class="panel-header">
+            <div>
+              <h2>Thành viên &amp; Phân quyền</h2>
+              <p class="muted">Quản lý bảng <code>public.profiles</code> trên Supabase. Không thể tự khóa hoặc tự hạ quyền tài khoản đang đăng nhập.</p>
+            </div>
+            <button type="button" class="btn btn-outline" id="refreshMembersBtn">Làm mới</button>
+          </div>
+          <div class="stats-grid compact">
+            <div class="stat-card"><span>Tổng hồ sơ</span><strong id="memberTotal">0</strong></div>
+            <div class="stat-card"><span>Đang hoạt động</span><strong id="memberActive">0</strong></div>
+            <div class="stat-card"><span>Đã khóa</span><strong id="memberLocked">0</strong></div>
+            <div class="stat-card"><span>Admin</span><strong id="memberAdmins">0</strong></div>
+          </div>
+          <div class="filter-row">
+            <input type="search" id="memberSearch" placeholder="Tìm theo tên hiển thị, username hoặc UUID…" aria-label="Tìm thành viên">
+            <select id="memberStatusFilter" aria-label="Lọc trạng thái tài khoản">
+              <option value="all">Mọi trạng thái</option>
+              <option value="active">Đang hoạt động</option>
+              <option value="locked">Đã khóa</option>
+            </select>
+            <select id="memberRoleFilter" aria-label="Lọc vai trò">
+              <option value="all">Mọi vai trò</option>
+              <option value="admin">Admin</option>
+              <option value="reader">Độc giả (reader)</option>
+            </select>
+          </div>
+          <div class="item-list" id="memberList"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: NHẬT KÝ HOẠT ĐỘNG -->
+      <section class="panel" id="tab-logs">
+        <div class="card">
+          <div class="panel-header">
+            <div>
+              <h2>Nhật ký hoạt động quản trị</h2>
+              <p class="muted">50 thao tác gần nhất trong bảng <code>public.admin_activity_logs</code>.</p>
+            </div>
+            <button type="button" class="btn btn-outline" id="refreshLogsBtn">Làm mới</button>
+          </div>
+          <div class="item-list" id="logList"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Modal nhập chương hàng loạt -->
+  <dialog id="bulkDialog" class="dialog">
+    <form method="dialog" id="bulkForm" class="form-stack">
+      <h3>Nhập chương hàng loạt</h3>
+      <p class="muted">Mỗi dòng theo mẫu: <code>số_chương|tiêu_đề|nội_dung</code></p>
+      <textarea id="bulkTextarea" rows="8" placeholder="1|Chương mở đầu|Nội dung chương 1...&#10;2|Chương hai|Nội dung chương 2..."></textarea>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" id="bulkCancelBtn">Hủy</button>
+        <button type="button" class="btn btn-primary" id="bulkSubmitBtn">Nhập ngay</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

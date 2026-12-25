@@ -27,7 +27,7 @@ let books=[], favorites=new Set(), mode=0, term='', limit=pageSize
 // Bản Pages tĩnh chỉ dùng mẫu cho đến khi nhóm cấu hình URL Flask.
 const staticPages=location.hostname==='hodaiduong.github.io'&&configured==='/api/'
 const preview=location.protocol==='file:'||staticPages
-let account=null, sessionKnown=false, favoritesReady=false
+let account=null, sessionKnown=false, favoritesReady=false, catalogLoaded=false
 const pending=new Set()
 const isId=id=>Number.isSafeInteger(id)&&id>0
 const guestKey='zerochapter_tv1_guest_favorites'
@@ -42,7 +42,7 @@ function notice(message,retry=false){
  if(retry){
   const button=document.createElement('button')
   button.textContent='Thử lại'
-  button.onclick=()=>location.reload()
+  button.onclick=()=>{box.textContent='';start().catch(()=>notice('Không thể khởi tạo trang chủ.',true))}
   box.append(' ',button)
  }
 }
@@ -50,7 +50,10 @@ function storyUrl(book){
  return '../chitiettruyen/reader.html?comic='+book.id+(preview?'&demo=1':'')
 }
 function matches(b,key){
- return fold([b.title,...b.authors].join(' ')).includes(key)
+ const clean=key.trim()
+ if(!clean)return true
+ const haystack=fold([b.title,...b.authors,...b.genres].join(' '))
+ return clean.split(/\s+/).every(token=>haystack.includes(token))
 }
 function card(book){
  const li=document.createElement('li')
@@ -67,10 +70,11 @@ function card(book){
     const image=new Image()
     image.loading='lazy'
     image.alt=''
-    image.style.cssText='width:100%;height:100%;position:absolute;inset:0;object-fit:cover'
+    image.style.cssText='width:100%;height:100%;position:absolute;inset:0;object-fit:cover;border-radius:inherit'
     image.onload=()=>{cover.style.filter='none'}
     image.onerror=()=>image.remove()
     cover.style.position='relative'
+    cover.style.overflow='hidden'
     cover.append(image)
     image.src=url.href
    }
@@ -127,6 +131,11 @@ function favoriteToast(liked){
 function draw(){
  $('.heart').classList.toggle('active',mode===2)
  tabs.forEach((t,i)=>t.setAttribute('aria-pressed',i===mode))
+ if(!preview && !catalogLoaded){
+  $('#books').replaceChildren()
+  $('#more').hidden=true
+  return
+ }
  const key=fold(term),field=mode===1?'createdAt':'updatedAt'
  const results=books.filter(b=>
   (!genre.value||b.genres.includes(genre.value))&&matches(b,key)&&
@@ -174,19 +183,41 @@ $('#books').onclick=async e=>{
  requestAnimationFrame(()=>requestAnimationFrame(()=>heart?.classList.add('pulse')))
 }
 const filterTabs=['updated','new','fav','full']
-function applyFilters(i){
+function applyFilters(i,nextTerm=q.value.trim(),nextGenre=genre.value){
  const url=new URL(location.href)
  url.search=''
  url.hash='results'
- if(term)url.searchParams.set('q',term)
+ if(nextTerm)url.searchParams.set('q',nextTerm)
  if(i)url.searchParams.set('tab',filterTabs[i])
- if(genre.value)url.searchParams.set('genre',genre.value)
- if(url.href!==location.href)history.pushState(null,'',url)
- route()
+ if(nextGenre)url.searchParams.set('genre',nextGenre)
+ if(url.href!==location.href)history.replaceState(null,'',url)
+ mode=i
+ term=nextTerm
+ genre.value=nextGenre
+ q.value=term
+ limit=pageSize
+ $('#clear').hidden=!term&&!genre.value&&mode===0
+ $('#clear').textContent='Xóa bộ lọc'
+ $('.section-title').textContent=term?'Kết quả cho “'+term+'”':'Kho truyện'
+ suggest();draw()
 }
 tabs.forEach((t,i)=>t.onclick=()=>applyFilters(i))
 genre.onchange=()=>applyFilters(mode)
 const box=$('#searchBox'),trigger=$('#toggleSearch'),form=$('#searchForm')
+form.onsubmit=e=>{
+ e.preventDefault()
+ applyFilters(mode,q.value.trim())
+ openSearch(false)
+}
+$('#clear').onclick=e=>{
+ e.preventDefault()
+ q.value=''
+ genre.value=''
+ term=''
+ mode=0
+ try{sessionStorage.removeItem(viewKey)}catch{}
+ applyFilters(0,'','')
+}
 function openSearch(open){
  form.hidden=!open
  trigger.setAttribute('aria-expanded',open)
@@ -253,8 +284,8 @@ function route(view){
  const results=!location.hash||location.hash==='#results'
  mode=location.hash==='#fav'?2:location.hash==='#full'?3:
   results?Math.max(0,filterTabs.indexOf(params.get('tab'))):0
- term=results?(params.get('q')||'').trim():''
- const selected=results?params.get('genre'):''
+ term=(params.get('q')||'').trim()
+ const selected=params.get('genre')
  genre.value=[...genre.options].some(o=>o.value===selected)?selected:''
  q.value=term
  $('#clear').hidden=!term&&!genre.value&&mode===0
@@ -279,8 +310,28 @@ if(location.pathname==='/trang-chu'){
  document.querySelectorAll('a[href^="#"]').forEach(a=>a.href='/trang-chu'+a.hash)
  $('#searchForm').action='/trang-chu#results'
  $('#clear').href='/trang-chu#library'
+ const adminLink=$('#admin-link')
+ if(adminLink)adminLink.href='/admin'
 }
-document.querySelectorAll('a[href^="#"],a[href^="/trang-chu#"]').forEach(a=>a.onclick=e=>{if(location.hash===a.hash){e.preventDefault();route()}})
+document.querySelectorAll('a[href^="#"],a[href^="/trang-chu#"]').forEach(a=>a.onclick=e=>{
+ const hash=a.hash
+ if(hash==='#fav'||hash==='#full'){
+  e.preventDefault()
+  applyFilters(hash==='#fav'?2:3,q.value.trim(),genre.value)
+  $('#filters').scrollIntoView()
+ }else if(hash==='#library'){
+  e.preventDefault()
+  q.value=''
+  genre.value=''
+  term=''
+  mode=0
+  applyFilters(0,'','')
+  $('#library').scrollIntoView()
+ }else if(location.hash===hash){
+  e.preventDefault()
+  route()
+ }
+})
 
 // Thanh đầu trang: bỏ qua rung nhẹ và độ nảy ở hai đầu trang.
 const header=$('.site-header')
@@ -317,11 +368,55 @@ window.addEventListener('scroll',()=>{
  lastY=y
 },{passive:true})
 
-function validBook(b){
- return isId(b?.id)&&typeof b.title==='string'&&Array.isArray(b.authors)&&
-  b.authors.every(v=>typeof v==='string')&&Array.isArray(b.genres)&&b.genres.every(v=>typeof v==='string')&&Number.isInteger(b.totalChapters)&&b.totalChapters>=0&&
-  ['DANG_TIEN_HANH','HOAN_THANH','TAM_NGUNG'].includes(b.status)&&
-  Number.isFinite(Date.parse(b.createdAt))&&Number.isFinite(Date.parse(b.updatedAt))
+function normalizeBook(b){
+ if(!isId(b?.id)||typeof b.title!=='string'||!b.title.trim())return null
+ const status=['DANG_TIEN_HANH','HOAN_THANH','TAM_NGUNG'].includes(b.status)?b.status:'DANG_TIEN_HANH'
+ const authors=Array.isArray(b.authors)?b.authors.filter(v=>typeof v==='string'&&v.trim()):[]
+ const genres=Array.isArray(b.genres)?b.genres.filter(v=>typeof v==='string'&&v.trim()):[]
+ const totalRaw=Number(b.totalChapters)
+ const totalChapters=Number.isFinite(totalRaw)&&totalRaw>=0?Math.floor(totalRaw):0
+ const createdAt=Number.isFinite(Date.parse(b.createdAt))?b.createdAt:'1970-01-01T00:00:00Z'
+ const updatedAt=Number.isFinite(Date.parse(b.updatedAt))?b.updatedAt:createdAt
+ const cover=typeof b.cover==='string'&&b.cover.trim()?b.cover.trim():null
+ return {...b,title:b.title.trim(),authors,genres,totalChapters,status,createdAt,updatedAt,cover}
+}
+async function fetchWithWakeRetry(path){
+ const delays=[3000,5000,8000]
+ for(let attempt=0;;attempt++){
+  try{
+   return await api(path)
+  }catch(err){
+   const waking=!err?.status||[502,503,504].includes(err.status)||err?.name==='TimeoutError'
+   if(!waking||attempt>=delays.length)throw err
+   if(path==='stories'){
+    $('#result-count').textContent=`Máy chủ đang khởi động, đang tự thử lại (${attempt+1}/${delays.length})…`
+   }
+   await new Promise(resolve=>setTimeout(resolve,delays[attempt]))
+  }
+ }
+}
+async function loadPersonalLibrary(){
+ progress.clear()
+ favoritesReady=false
+ if(!sessionKnown){
+  notice('Không xác nhận được phiên đăng nhập. Tạm khóa yêu thích.',true)
+  return
+ }
+ try{
+  if(account&&!preview){
+   const [liked,recent]=await Promise.allSettled([api('favorites'),api('history')])
+   if(Array.isArray(recent.value)){
+    for(const entry of recent.value){
+     if(isId(entry?.storyId)&&isId(entry.chapterId)&&isId(entry.pageNumber))
+      progress.set(entry.storyId,entry)
+    }
+   }else notice('Chưa tải được lịch sử đọc.')
+   const ids=liked.value
+   if(!Array.isArray(ids)||!ids.every(isId))throw Error('favorites')
+   favorites=new Set(ids)
+  }else favorites=guestFavorites()
+  favoritesReady=true
+ }catch{notice('Không tải được yêu thích.')}
 }
 async function loadAccount(){
  account=await zcSession.me()
@@ -334,6 +429,8 @@ function bindAccount(){
  renderHomeAccount(logged?{displayName:account.name}:null)
  $('#register-link').hidden=logged
  $('#logout').hidden=!logged
+ const adminLink=$('#admin-link')
+ if(adminLink)adminLink.hidden=!(logged&&account?.role==='admin')
  if(sessionKnown){
   // Chỉ chia sẻ thông tin hiển thị, không chép token vào hồ sơ.
   if(account){
@@ -348,13 +445,31 @@ function bindAccount(){
    await api('auth/logout','POST')
   }catch(err){failed=err.status!==401}
   finally{
+   $('#logout').disabled=false
    clearSession()
-   location.replace(failed?'index.html?logout=local':'index.html')
+   account=null
+   sessionKnown=true
+   progress.clear()
+   favorites=guestFavorites()
+   favoritesReady=true
+   $('#user-menu').hidden=true
+   $('#account-link').removeAttribute('aria-expanded')
+   $('#account-link').removeAttribute('aria-controls')
+   bindAccount()
+   renderShelf()
+   draw()
+   notice(failed?'Đã xóa phiên trên tab này. Máy chủ chưa xác nhận đăng xuất.':'')
   }
  }
  if(logged){
+  document.querySelectorAll('[data-profile]').forEach(link=>{link.onclick=null})
+  $('#register-link').onclick=null
   zcMenu($('#account-link'),$('#user-menu'))
-  if(pendingAccountLink)location.assign($('#account-link').href)
+  if(pendingAccountLink){
+   const next=pendingAccountLink.href
+   pendingAccountLink=null
+   location.assign(next)
+  }
   return
  }
  let ready=false
@@ -416,7 +531,14 @@ function bindAccount(){
    try{
     await api('auth/'+action,'POST',payload)
     if(action==='login'){
-     location.reload()
+     form.reset()
+     msg.textContent=''
+     dialog.close()
+     await loadAccount()
+     bindAccount()
+     await loadPersonalLibrary()
+     renderShelf()
+     draw()
      return
     }
     form.reset()
@@ -427,43 +549,49 @@ function bindAccount(){
     $('#loginMessage').textContent=!cookieMode?
      'Hãy mở thư xác nhận đăng ký, nhấn liên kết rồi quay lại đăng nhập. Kiểm tra cả thư rác.':'Đã đăng ký. Bạn có thể đăng nhập.'
    }catch(err){
-    msg.textContent=err.status===409?'Email đã được dùng.':err.status===403?'Tài khoản không được phép truy cập.':err.status===401?'Kiểm tra email và mật khẩu. Nếu mới đăng ký, hãy xác nhận email trước.':err.status===429?'Quá nhiều yêu cầu. Hãy thử lại sau.':'Không thể xử lý. Kiểm tra lại dữ liệu và máy chủ.'
+    msg.textContent=err.serverMessage||(err.status===409?'Email đã được dùng.':err.status===403?'Tài khoản không được phép truy cập.':err.status===401?'Kiểm tra email và mật khẩu. Nếu mới đăng ký, hãy xác nhận email trước.':err.status===429?'Quá nhiều yêu cầu. Hãy thử lại sau.':err.status===503?'Máy chủ đang khởi động lại. Vui lòng thử lại sau vài giây.':'Không thể xử lý. Kiểm tra lại dữ liệu và máy chủ.')
    }finally{button.disabled=false}
   }
  }
 }
 async function start(){
  $('#result-count').textContent='Đang tải kho truyện…'
+ $('#api-status').textContent=''
+ catalogLoaded=false
  const params=new URLSearchParams(location.search)
  if(params.get('logout')==='local'){
   notice('Đã xóa phiên trên tab này. Máy chủ chưa xác nhận đăng xuất.')
   history.replaceState(null,'',location.pathname)
  }
- const catalogRequest=preview?null:Promise.allSettled([api('stories'),api('genres')])
+ const catalogRequest=preview?null:Promise.allSettled([fetchWithWakeRetry('stories'),fetchWithWakeRetry('genres')])
  if(!preview){
   try{await loadAccount()}
-  catch{
+  catch(err){
    sessionStorage.removeItem(sessionKey)
-   notice('Không xác nhận được phiên đăng nhập. Vui lòng thử lại.',true)
+   notice(err?.serverMessage||'Không xác nhận được phiên đăng nhập. Vui lòng thử lại.',true)
   }
  }
  if(!sessionKnown)account=null
  if(preview)sessionStorage.removeItem(sessionKey)
  bindAccount()
- const library=account&&!preview?Promise.allSettled([api('favorites'),api('history')]):null
  const [catalog,genres]=await catalogRequest||[]
  if(preview){
   if(staticPages)notice("Kho truyện mẫu · Cần kết nối máy chủ để đăng nhập.")
-  books=sample
+  books=sample.map(normalizeBook).filter(Boolean)
+  catalogLoaded=true
   favorites=guestFavorites()
   favoritesReady=true
-
- }else if(!Array.isArray(catalog.value)){
-  $('#result-count').textContent=''
-  notice('Không tải được kho truyện. Kiểm tra /api/stories và định dạng JSON.',true)
-  return
+ }else if(!Array.isArray(catalog?.value)){
+  const err=catalog?.reason
+  const detail=err?.serverMessage||(err?.status===503?'Máy chủ Flask trên Render đang khởi động lại (503). Đang hiển thị truyện mẫu tạm thời.':'Không tải được kho truyện từ máy chủ. Đang hiển thị truyện mẫu tạm thời.')
+  books=Array.isArray(sample)?sample.map(normalizeBook).filter(Boolean):[]
+  catalogLoaded=true
+  favorites=guestFavorites()
+  favoritesReady=true
+  notice(detail,true)
  }else{
-  books=catalog.value.filter(validBook)
+  books=catalog.value.map(normalizeBook).filter(Boolean)
+  catalogLoaded=true
   const skipped=catalog.value.length-books.length
   if(skipped && !books.length){
    $('#result-count').textContent=''
@@ -471,27 +599,13 @@ async function start(){
    return
   }
   if(skipped)notice('Đã bỏ qua '+skipped+' truyện có dữ liệu chưa hợp lệ.')
-  if(!sessionKnown)notice('Không xác nhận được phiên đăng nhập. Tạm khóa yêu thích.',true)
-  else try{
-   if(account){
-    const [liked,recent]=await library
-    if(Array.isArray(recent.value)){
-     for(const entry of recent.value){
-      if(isId(entry?.storyId)&&isId(entry.chapterId)&&isId(entry.pageNumber))
-       progress.set(entry.storyId,entry)
-     }
-    }else notice('Chưa tải được lịch sử đọc.',true)
-    const ids=liked.value
-    if(!Array.isArray(ids)||!ids.every(isId))throw Error('favorites')
-    favorites=new Set(ids)
-   }else favorites=guestFavorites()
-   favoritesReady=true
-  }catch{notice('Không tải được yêu thích.',true)}
+  await loadPersonalLibrary()
  }
  const names=new Set(books.flatMap(b=>b.genres))
- if(!preview&&Array.isArray(genres.value)){
+ if(!preview&&Array.isArray(genres?.value)){
   for(const g of genres.value)if(typeof g?.name==='string')names.add(g.name)
  }
+ genre.options.length=1
  for(const name of names)genre.add(new Option(name,name))
  renderShelf()
  restoreView()

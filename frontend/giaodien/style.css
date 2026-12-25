@@ -72,7 +72,7 @@ header{position:relative;z-index:2}
 #searchBox{position:relative}
 #toggleSearch{display:grid;place-items:center;padding:10px}
 #toggleSearch[aria-expanded=true]{color:var(--accent);border-color:var(--accent)}
-#searchForm{position:absolute;right:0;top:100%;width:min(410px,94vw);padding:14px;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 38px #001a2026;gap:8px}
+#searchForm{position:absolute;right:0;top:100%;z-index:40;width:min(410px,94vw);padding:14px;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 38px #001a2026;gap:8px}
 #query{flex:1;min-width:0;margin:0;font-size:16px}
 #matches{width:100%}
 #matches:empty{display:none}

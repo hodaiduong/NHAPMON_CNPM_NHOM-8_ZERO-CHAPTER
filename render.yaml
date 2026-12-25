@@ -9,12 +9,14 @@ services:
     healthCheckPath: /api/live
     envVars:
       - key: FRONTEND_URL
-        value: https://iamduonq.id.vn
+        value: https://iamduonq.id.vn,https://www.iamduonq.id.vn
       - key: FLASK_DEBUG
         value: "false"
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_KEY
+        sync: false
+      - key: SUPABASE_PUBLIC_BUCKET
         sync: false
       - key: SIGNUP_REDIRECT_URL
         value: https://iamduonq.id.vn/frontend/login/login.html

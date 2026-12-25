@@ -3,7 +3,7 @@
 # ZEROCHAPTER_NHOM_[TEN_NHOM]__ONLINE_READING_PLATFORM
 
 > **Học phần:** Nhập môn Công nghệ Phần mềm  
-> **Giảng viên hướng dẫn:** [Tên giảng viên]  
+> **Giảng viên hướng dẫn:** Trần Văn Long 
 > **Đơn vị:** Khoa Tin học - Trường Đại học Sư phạm, Đại học Huế
 
 # 📚 ZEROCHAPTER - NỀN TẢNG ĐỌC TRUYỆN TRỰC TUYẾN
@@ -23,7 +23,7 @@
 | **STT** | **Họ và Tên** | **Mã số Sinh viên** | **Vai trò** | **Tài khoản GitHub** |
 | ------- | ------------- | ------------------- | ----------- | -------------------- |
 | 1 | Nguyễn Đăng Khánh | 25S1020053 | Scrum Master / Developer | NguyenDangKhanh |
-| 2 | Hồ Sỹ Hiếu |  | Product Owner / Developer | [GitHub] |
+| 2 | Hồ Sỹ Hiếu |  | 25S1020036  / Developer | hosyhieu |
 | 3 | Đào Hoàng Hải | 25S1020028 | Developer | hai20007 |
 | 4 | Nguyễn Phương Nam| 25S1020072 | Developer | dpnam432007 |
 | 5 | Lê Thị Nhi | 25S1020075 | Developer | nhile08 |
@@ -61,8 +61,8 @@
 | **Thành phần** | **Công nghệ** | **Mục đích** |
 | -------------- | ------------- | ------------ |
 | Frontend | HTML, JavaScript | Xây dựng giao diện người dùng |
-| Backend | Node.js | Xử lý nghiệp vụ và yêu cầu từ người dùng |
-| Database | MySQL | Lưu trữ tài khoản, truyện, chương và dữ liệu hệ thống |
+| Backend | Pythonflash   | Xử lý nghiệp vụ và yêu cầu từ người dùng |
+| Database | ProgressSQL | Lưu trữ tài khoản, truyện, chương và dữ liệu hệ thống |
 | Code Editor | Visual Studio Code | Viết và chỉnh sửa mã nguồn |
 | Version Control | GitHub | Quản lý mã nguồn và phối hợp nhóm |
 | Project Management | Jira / GitHub Projects | Theo dõi và quản lý tiến độ dự án |
@@ -93,6 +93,3 @@
 
 ---
 
-**ZeroChapter – Every Story Begins with a Chapter.**
-
-[API chung và cách chạy kiểm thử](API.md)

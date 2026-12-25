@@ -10,16 +10,46 @@ def error(message, status):
     return jsonify(status="error", error=status, message=message), status
 
 
-def account(client, user, token):
+def account_with_reason(client, user, token):
     # Dùng JWT của chính người dùng để áp dụng RLS trên profiles.
     client.postgrest.auth(token)
     rows = (client.table("profiles").select("display_name,role,account_status")
             .eq("id", user.id).execute().data)
-    if not rows or rows[0]["account_status"] != "active":
-        return None
+    if not rows:
+        # Tự động fallback tạo hồ sơ reader nếu RLS cho phép (tài khoản cũ trước khi có trigger).
+        display_name = (
+            (getattr(user, "user_metadata", None) or {}).get("display_name")
+            or (user.email.split("@")[0] if user.email else "Độc giả")
+        )[:100]
+        try:
+            inserted = (
+                client.table("profiles")
+                .insert({
+                    "id": user.id,
+                    "display_name": display_name,
+                    "role": "reader",
+                    "account_status": "active",
+                })
+                .execute()
+                .data
+            )
+            if inserted:
+                return {"id": user.id, "email": user.email,
+                        "name": inserted[0].get("display_name") or display_name,
+                        "role": inserted[0].get("role") or "reader"}, None
+        except Exception:
+            pass
+        return None, "missing_profile"
+    if rows[0]["account_status"] != "active":
+        return None, "locked"
     return {"id": user.id, "email": user.email,
             "name": rows[0]["display_name"] or user.email.split("@")[0],
-            "role": rows[0]["role"]}
+            "role": rows[0]["role"]}, None
+
+
+def account(client, user, token):
+    profile, _reason = account_with_reason(client, user, token)
+    return profile
 
 
 def require_auth(func):
@@ -41,9 +71,12 @@ def require_auth(func):
         g.current_user = result.user
         g.client = client
         g.token = token
-        g.account = account(client, result.user, token)
-        if not g.account:
-            return error("Tài khoản không khả dụng.", 403)
+        profile, reason = account_with_reason(client, result.user, token)
+        if not profile:
+            if reason == "missing_profile":
+                return error("Tài khoản chưa có hồ sơ trên hệ thống. Hãy liên hệ quản trị viên.", 403)
+            return error("Tài khoản đã bị khóa.", 403)
+        g.account = profile
         return func(*args, **kwargs)
 
     return wrapper
