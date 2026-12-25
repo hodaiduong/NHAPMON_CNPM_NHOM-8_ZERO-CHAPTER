@@ -81,17 +81,49 @@ def stories(story_id=None, genre_id=None, search=False):
         keyword = request.args.get("keyword", "").strip()
         if not keyword or len(keyword) > 255:
             return error("Từ khóa cần từ 1 đến 255 ký tự.", 400)
+        client = get_supabase()
         escaped = _escape_ilike(keyword)
-        # Tìm theo tên truyện HOẶC tên tác giả (README mục 3 hứa tìm theo tác giả).
-        query = query.or_(f"title.ilike.%{escaped}%,authors.pen_name.ilike.%{escaped}%")
-    if genre_id is not None:
-        query = query.eq("story_genres.genre_id", genre_id)
-    if story_id is not None:
-        query = query.eq("id", story_id)
-    if limit is not None:
-        query = query.range(offset, offset + limit - 1)
+        base_cols = (relation + "id,title,description,cover_path,story_status,created_at,updated_at,"
+                     "authors(pen_name),genres(name),chapters(count)")
+        # or_ của PostgREST không đi qua quan hệ lồng — tìm 2 nhánh riêng rồi gộp theo id.
+        title_rows = (client.table("stories").select(base_cols)
+                      .eq("visibility", "published")
+                      .eq("chapters.visibility", "published")
+                      .ilike("title", f"%{escaped}%").execute().data or [])
+        author_ids = [a["id"] for a in (client.table("authors")
+                      .select("id").ilike("pen_name", f"%{escaped}%")
+                      .execute().data or [])]
+        author_rows = []
+        if author_ids:
+            story_ids = [
+                s["story_id"] for s in (client.table("story_authors")
+                                        .select("story_id").in_("author_id", author_ids)
+                                        .execute().data or [])
+                if isinstance(s, dict) and s.get("story_id") is not None
+            ]
+            if story_ids:
+                author_rows = (client.table("stories").select(base_cols)
+                               .eq("visibility", "published")
+                               .eq("chapters.visibility", "published")
+                               .in_("id", list(dict.fromkeys(story_ids)))
+                               .execute().data or [])
+        merged = {row["id"]: row for row in title_rows}
+        for row in author_rows:
+            merged.setdefault(row["id"], row)
+        rows = list(merged.values())
+        rows.sort(key=lambda r: r["id"])
+        if limit is not None:
+            rows = rows[offset:offset + limit]
+    else:
+        if genre_id is not None:
+            query = query.eq("story_genres.genre_id", genre_id)
+        if story_id is not None:
+            query = query.eq("id", story_id)
+        if limit is not None:
+            query = query.range(offset, offset + limit - 1)
+        rows = query.execute().data or []
     books = []
-    for row in query.execute().data or []:
+    for row in rows:
         books.append(dict(id=row["id"], title=row["title"], description=row["description"],
                           cover=asset(row["cover_path"]),
                           status=STATUS.get(row.get("story_status"), "DANG_TIEN_HANH"),
