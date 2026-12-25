@@ -130,8 +130,85 @@ async function enrichCoversIfMissing(response, method, path, env) {
   }
 }
 
+async function enforceCommentMutationAuth(req, path, env) {
+  const match = /^\/api\/comments\/(\d+)$/.exec(path)
+  if (!match || (req.method !== 'PUT' && req.method !== 'DELETE')) return null
+  const baseUrl = String(env?.SUPABASE_URL || '').trim().replace(/\/+$/, '')
+  const apiKey = String(env?.SUPABASE_PUBLISHABLE_KEY || '').trim()
+  if (!baseUrl || !apiKey) return null
+
+  const authHeader = req.headers.get('Authorization') || ''
+  const [scheme, rawToken] = authHeader.split(' ')
+  const token = (rawToken || '').trim()
+  if (!scheme || scheme.toLowerCase() !== 'bearer' || !token) {
+    return json({ error: 401, status: 'error', message: 'Bạn chưa đăng nhập.' }, 401)
+  }
+
+  try {
+    const userRes = await fetch(`${baseUrl}/auth/v1/user`, {
+      headers: { apikey: apiKey, Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(8000)
+    })
+    if (userRes.status === 401 || userRes.status === 403 || userRes.status === 400) {
+      return json({ error: 401, status: 'error', message: 'Phiên không hợp lệ hoặc đã hết hạn.' }, 401)
+    }
+    if (!userRes.ok) return null
+    const caller = await userRes.json()
+    const callerId = String(caller?.id || '').trim()
+    if (!callerId) {
+      return json({ error: 401, status: 'error', message: 'Phiên không hợp lệ hoặc đã hết hạn.' }, 401)
+    }
+
+    const commentId = match[1]
+    const commentRes = await fetch(
+      `${baseUrl}/rest/v1/comments?select=id,user_id&id=eq.${encodeURIComponent(commentId)}&limit=1`,
+      {
+        headers: { apikey: apiKey, Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        signal: AbortSignal.timeout(8000)
+      }
+    )
+    if (!commentRes.ok) return null
+    const comments = await commentRes.json()
+    if (!Array.isArray(comments) || !comments.length) {
+      return json({ error: 404, status: 'error', message: 'Không tìm thấy bình luận.' }, 404)
+    }
+    const ownerId = String(comments[0]?.user_id || '').trim()
+
+    if (req.method === 'PUT') {
+      if (ownerId !== callerId) {
+        return json({ error: 403, status: 'error', message: 'Bạn chỉ có thể sửa bình luận của chính mình.' }, 403)
+      }
+      return null
+    }
+
+    // DELETE: chỉ chủ bình luận hoặc tài khoản có role === 'admin' đang active mới được xóa.
+    if (ownerId === callerId) return null
+
+    const profRes = await fetch(
+      `${baseUrl}/rest/v1/profiles?select=role,account_status&id=eq.${encodeURIComponent(callerId)}&limit=1`,
+      {
+        headers: { apikey: apiKey, Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        signal: AbortSignal.timeout(8000)
+      }
+    )
+    if (!profRes.ok) {
+      return json({ error: 403, status: 'error', message: 'Chỉ người đăng hoặc Admin mới được xóa bình luận này.' }, 403)
+    }
+    const profiles = await profRes.json()
+    const prof = Array.isArray(profiles) ? profiles[0] : null
+    if (!prof || prof.account_status !== 'active' || prof.role !== 'admin') {
+      return json({ error: 403, status: 'error', message: 'Chỉ người đăng hoặc Admin mới được xóa bình luận này.' }, 403)
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
 // Proxy /api/* to the Flask backend deployed on Render via env.FLASK_ORIGIN.
 async function forwardApi(req, url, origin, env) {
+  const denied = await enforceCommentMutationAuth(req, url.pathname, env)
+  if (denied) return denied
   let upstream
   try {
     upstream = new URL(String(origin || '').trim())

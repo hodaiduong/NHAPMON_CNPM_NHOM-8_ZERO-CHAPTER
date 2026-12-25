@@ -641,6 +641,24 @@ async function start(){
  renderShelf()
  restoreView()
 }
+window.addEventListener('zc:auth-change',async()=>{
+ if(preview)return
+ try{
+  await loadAccount()
+ }catch{
+  account=null
+  sessionKnown=false
+ }
+ $('#user-menu').hidden=true
+ $('#account-link').removeAttribute('aria-expanded')
+ $('#account-link').removeAttribute('aria-controls')
+ bindAccount()
+ if(catalogLoaded){
+  await loadPersonalLibrary()
+  renderShelf()
+  draw()
+ }
+})
 window.addEventListener('pageshow',e=>{
  if(!e.persisted)return
  viewReady=false

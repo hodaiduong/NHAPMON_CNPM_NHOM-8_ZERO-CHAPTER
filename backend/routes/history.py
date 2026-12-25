@@ -43,15 +43,18 @@ def get_history():
             continue
         story = row.get("stories") or {}
         chapter = row.get("chapters") or {}
-        items.append({
+        cover = asset(story.get("cover_path"))
+        item = {
             "storyId": row["story_id"],
             "chapterId": row["last_chapter_id"],
             "pageNumber": row["last_page_number"],
             "lastReadAt": row["last_read_at"],
             "title": story.get("title") or "",
-            "cover": asset(story.get("cover_path")),
             "chapterNumber": chapter.get("chapter_number"),
-        })
+        }
+        if cover:
+            item["cover"] = cover
+        items.append(item)
     return jsonify(items), 200
 
 

@@ -261,13 +261,22 @@
 
             if (state.user) {
 
-                $("accountLink").textContent =
+                const label =
                     state.user.name ||
                     state.user.email ||
                     "Trang cá nhân";
 
+                $("accountLink").textContent =
+                    state.user.role === "admin"
+                        ? `${label} (Admin)`
+                        : label;
+
                 $("accountLink").href =
                     "../trang-ca-nhan/trangcanhan.html";
+
+                if ($("readerLogoutBtn")) {
+                    $("readerLogoutBtn").hidden = false;
+                }
 
             } else {
 
@@ -276,11 +285,19 @@
 
                 $("accountLink").href =
                     "../login/login.html";
+
+                if ($("readerLogoutBtn")) {
+                    $("readerLogoutBtn").hidden = true;
+                }
             }
 
         } catch (error) {
 
             state.user = null;
+
+            if ($("readerLogoutBtn")) {
+                $("readerLogoutBtn").hidden = true;
+            }
 
             state.sessionKnown =
                 Number(error?.status) === 401;
@@ -312,10 +329,42 @@
     function refreshCommentUser() {
         const name = currentUsername();
 
-        $("currentCommentUser").textContent = name;
+        $("currentCommentUser").textContent =
+            state.user?.role === "admin"
+                ? `${name} (Admin)`
+                : name;
 
         $("currentAvatar").textContent =
             name.charAt(0).toUpperCase() || "K";
+    }
+
+    if ($("readerLogoutBtn")) {
+        $("readerLogoutBtn").onclick = async () => {
+            const btn = $("readerLogoutBtn");
+            btn.disabled = true;
+            try {
+                await api("auth/logout", "POST");
+            } catch {
+                /* Xóa phiên cục bộ kể cả khi máy chủ không phản hồi */
+            } finally {
+                btn.disabled = false;
+                zcSession.clearSession();
+                state.user = null;
+                state.sessionKnown = true;
+                if (state.editingNote !== null) {
+                    resetNoteForm();
+                }
+                $("accountLink").textContent = "Đăng nhập";
+                $("accountLink").href = "../login/login.html";
+                btn.hidden = true;
+                state.favorites = getGuestFavorites();
+                state.history = [];
+                state.favoritesReady = true;
+                renderFavorite();
+                renderContinue();
+                renderNotes();
+            }
+        };
     }
 
     function getGuestFavorites() {
@@ -2044,15 +2093,29 @@
 
             card.className = "note-card";
 
+            const currentUserId =
+                state.sessionKnown && state.user?.id
+                    ? String(state.user.id).trim()
+                    : "";
+
+            const noteOwnerId =
+                note.userId != null
+                    ? String(note.userId).trim()
+                    : "";
+
             const isOwn = Boolean(
-                note.own ||
-                (state.user?.id &&
-                    note.userId &&
-                    String(note.userId) === String(state.user.id))
+                currentUserId &&
+                noteOwnerId &&
+                currentUserId === noteOwnerId
+            );
+
+            const isAdmin = Boolean(
+                currentUserId &&
+                state.user?.role === "admin"
             );
 
             const canDelete = Boolean(
-                isOwn || state.user?.role === "admin"
+                isOwn || isAdmin
             );
 
             // THÔNG TIN TÁC GIẢ
@@ -2199,7 +2262,10 @@
                 remove.className =
                     "btn btn-danger";
 
-                remove.textContent = "Xóa";
+                remove.textContent =
+                    !isOwn && isAdmin
+                        ? "Xóa (Admin)"
+                        : "Xóa";
 
                 remove.onclick = async () => {
 
@@ -2245,9 +2311,12 @@
 
                         $("noteStatus").textContent =
 
-                            error.status === 403
-                                ? "Bạn chỉ có thể xóa bình luận của chính mình."
-                                : "Không thể xóa bình luận. Vui lòng thử lại.";
+                            error.status === 401
+                                ? "Bạn cần đăng nhập để xóa bình luận."
+                                : error.status === 403
+                                    ? "Chỉ người đăng hoặc Admin mới được xóa bình luận này."
+                                    : error.serverMessage ||
+                                      "Không thể xóa bình luận. Vui lòng thử lại.";
                     }
                 };
 
@@ -2398,6 +2467,20 @@
     /* ======================================
        11. ĐỒNG BỘ TRẠNG THÁI
        ====================================== */
+
+    window.addEventListener(
+        "zc:auth-change",
+        async () => {
+            if (state.editingNote !== null) {
+                resetNoteForm();
+            }
+            await loadAccount();
+            await loadPersonalData();
+            renderFavorite();
+            renderContinue();
+            renderNotes();
+        }
+    );
 
     window.addEventListener(
         "storage",

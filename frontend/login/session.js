@@ -15,27 +15,85 @@ window.zcSession = (() => {
   const cookieMode = mode === 'd1' && base.origin === location.origin
   const key = 'zerochapter_session:' + base.href
   const sessionKey = 'zerochapter_current_user'
+  const syncKey = 'zerochapter_auth_sync:' + base.origin
+  const sharedStorage = (() => {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage ? localStorage : null
+    } catch {
+      return null
+    }
+  })()
   let refreshing
   let generation = 0
 
+  // Đồng bộ phiên cũ từ sessionStorage sang localStorage nếu tab đang giữ phiên hợp lệ.
+  try {
+    if (sharedStorage && !sharedStorage.getItem(key)) {
+      const existing = sessionStorage.getItem(key)
+      if (existing) sharedStorage.setItem(key, existing)
+    }
+  } catch { /* Ignore storage quota/privacy errors */ }
+
   function read() {
-    try { return JSON.parse(sessionStorage.getItem(key)) }
-    catch { return null }
+    try {
+      const raw = sharedStorage
+        ? (sharedStorage.getItem(key) ?? sessionStorage.getItem(key))
+        : sessionStorage.getItem(key)
+      return raw ? JSON.parse(raw) : null
+    } catch { return null }
   }
 
-  function clearSession() {
+  function clearSession(broadcast = true) {
     generation++
     refreshing = null
-    sessionStorage.removeItem(key)
-    sessionStorage.removeItem(sessionKey)
-    sessionStorage.removeItem('zerochapter_access_token:' + base.href)
+    try {
+      sessionStorage.removeItem(key)
+      sessionStorage.removeItem(sessionKey)
+      sessionStorage.removeItem('zerochapter_access_token:' + base.href)
+    } catch { /* Ignore */ }
+    if (sharedStorage) {
+      try {
+        sharedStorage.removeItem(key)
+        sharedStorage.removeItem(sessionKey)
+        sharedStorage.removeItem('zerochapter_access_token:' + base.href)
+        if (broadcast) sharedStorage.setItem(syncKey, JSON.stringify({type: 'logout', at: Date.now()}))
+      } catch { /* Ignore */ }
+    }
   }
 
-  function save(data) {
+  function save(data, broadcast = true) {
     if (!data?.access_token || !data.refresh_token) throw Error('Phiên không hợp lệ')
-    sessionStorage.setItem(key, JSON.stringify({
+    const serialized = JSON.stringify({
       access: data.access_token, refresh: data.refresh_token
-    }))
+    })
+    sessionStorage.setItem(key, serialized)
+    if (sharedStorage) {
+      try {
+        sharedStorage.setItem(key, serialized)
+        if (broadcast) sharedStorage.setItem(syncKey, JSON.stringify({type: 'login', at: Date.now()}))
+      } catch { /* Ignore */ }
+    }
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('storage', event => {
+      if (event.key !== key && event.key !== syncKey && event.key !== null) return
+      generation++
+      refreshing = null
+      try {
+        const latest = sharedStorage?.getItem(key)
+        if (latest) {
+          sessionStorage.setItem(key, latest)
+        } else {
+          sessionStorage.removeItem(key)
+          sessionStorage.removeItem(sessionKey)
+          sessionStorage.removeItem('zerochapter_access_token:' + base.href)
+        }
+      } catch { /* Ignore */ }
+      if (typeof window.dispatchEvent === 'function' && typeof Event === 'function') {
+        window.dispatchEvent(new Event('zc:auth-change'))
+      }
+    })
   }
 
   async function api(path, method = 'GET', body, retry = true) {
