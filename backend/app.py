@@ -13,6 +13,7 @@ from database.supabase_client import get_supabase
 from routes.auth.auth import auth_bp
 from routes.auth.middleware import error
 from routes.admin import admin_bp
+from routes.comments import comments_bp
 from routes.favorites import favorites_bp
 from routes.history import history_bp
 from routes.health import health_bp
@@ -26,7 +27,7 @@ origins = [origin.strip() for origin in os.getenv(
 ).split(",") if origin.strip()]
 CORS(app, resources={r"/api/*": {"origins": origins}})
 
-for blueprint in (health_bp, auth_bp, reading, favorites_bp, history_bp, admin_bp):
+for blueprint in (health_bp, auth_bp, reading, favorites_bp, history_bp, admin_bp, comments_bp):
     app.register_blueprint(blueprint)
 
 
