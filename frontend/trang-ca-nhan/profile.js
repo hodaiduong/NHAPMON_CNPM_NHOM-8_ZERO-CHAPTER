@@ -66,7 +66,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     vipDaysRemaining: 0,
     vipExpireDate: "15/12/2026",
     theme: zcAppearance.current(),
-    selectedGenres: ["Phiêu lưu", "Giả tưởng", "Trinh thám"],
+    // Gu đọc: danh sách thể loại lấy từ /api/genres (fallback danh sách cứng nếu API lỗi).
+    selectedGenres: Array.isArray(currentUser?.reading_taste)
+      ? currentUser.reading_taste.filter(g => typeof g === "string")
+      : [],
     allGenres: [
       "Phiêu lưu",
       "Giả tưởng",
@@ -84,6 +87,20 @@ document.addEventListener("DOMContentLoaded", async () => {
       { story: "Truyện mẫu 02 - Chương 8", time: "Hôm qua", content: "Bản audio đọc truyền cảm thật sự." }
     ],
   };
+
+  // Tải thể loại thật từ API; giữ danh sách cứng làm dự phòng khi lỗi.
+  api("genres").then(genres => {
+    if (Array.isArray(genres) && genres.length) {
+      const names = genres
+        .map(g => (typeof g?.name === "string" ? g.name.trim() : ""))
+        .filter(Boolean);
+      if (names.length) {
+        state.allGenres = names;
+        state.selectedGenres = state.selectedGenres.filter(g => names.includes(g));
+        renderGenres();
+      }
+    }
+  }).catch(() => { /* Giữ danh sách dự phòng */ });
 
   // Meta thông tin tiêu đề từng tab
   const tabMeta = {
@@ -237,8 +254,24 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   renderGenres();
 
-  document.getElementById("saveGenresBtn").addEventListener("click", () => {
-    showToast(`Đã lưu ${state.selectedGenres.length} thể loại vào Gu đọc!`);
+  const saveGenresBtn = document.getElementById("saveGenresBtn");
+  saveGenresBtn.addEventListener("click", async () => {
+    saveGenresBtn.disabled = true;
+    try {
+      await api("profile", "PUT", {
+        name: state.displayName.trim() || "Khách",
+        reading_taste: state.selectedGenres
+      });
+      currentUser.reading_taste = [...state.selectedGenres];
+      sessionStorage.setItem(sessionKey, JSON.stringify(currentUser));
+      showToast(`Đã lưu ${state.selectedGenres.length} thể loại vào Gu đọc!`);
+    } catch (error) {
+      showToast(error.status === 401
+        ? "Phiên đã hết hạn. Vui lòng đăng nhập lại."
+        : "Không lưu được gu đọc. Vui lòng thử lại.");
+    } finally {
+      saveGenresBtn.disabled = false;
+    }
   });
 
   // 7. Đổi mật khẩu
@@ -264,50 +297,52 @@ document.addEventListener("DOMContentLoaded", async () => {
     setTimeout(() => location.replace(home + "?access=login"), 900);
   });
 
-  // 8. Gia hạn VIP & Kiểm tra quyền đổi Avatar
+  // 8. VIP & Avatar: phần tử đã ẩn trong HTML (chưa có backend) — chỉ gắn sự kiện khi tồn tại.
   const vipModal = document.getElementById("vipModal");
 
-  document.getElementById("openVipModalBtn").addEventListener("click", () => {
-    vipModal.classList.add("open");
-  });
-
-  document.getElementById("closeVipModalBtn").addEventListener("click", () => {
-    vipModal.classList.remove("open");
-  });
-
-  vipModal.addEventListener("click", (e) => {
-    if (e.target === vipModal) vipModal.classList.remove("open");
-  });
-
-  document.querySelectorAll(".vip-plan-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const addDays = parseInt(btn.dataset.days, 10);
-      state.isVip = true;
-      state.vipDaysRemaining += addDays;
-
-      const expireDate = new Date(2026, 11, 15);
-      expireDate.setDate(expireDate.getDate() + state.vipDaysRemaining);
-      const formatted = expireDate.toLocaleDateString("vi-VN");
-
-      document.getElementById("vipExpireText").textContent = `${formatted} (còn ${state.vipDaysRemaining} ngày)`;
-      ["sidebarRoleBadge", "cardRoleBadge"].forEach((id) => {
-        const badge = document.getElementById(id);
-        badge.textContent = role + " · VIP";
-        badge.classList.add("vip");
-      });
-
+  const openVipBtn = document.getElementById("openVipModalBtn");
+  if (openVipBtn && vipModal) {
+    openVipBtn.addEventListener("click", () => vipModal.classList.add("open"));
+    document.getElementById("closeVipModalBtn")?.addEventListener("click", () => {
       vipModal.classList.remove("open");
-      showToast(`Gia hạn VIP thành công (+${addDays} ngày)!`);
     });
-  });
+    vipModal.addEventListener("click", (e) => {
+      if (e.target === vipModal) vipModal.classList.remove("open");
+    });
+    document.querySelectorAll(".vip-plan-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const addDays = parseInt(btn.dataset.days, 10);
+        state.isVip = true;
+        state.vipDaysRemaining += addDays;
 
-  document.getElementById("changeAvatarBtn").addEventListener("click", () => {
-    if (!state.isVip) {
-      showToast("Chỉ thành viên VIP còn hạn mới được đổi ảnh đại diện!");
-      return;
-    }
-    showToast("Đang mở trình tải lên ảnh đại diện VIP...");
-  });
+        const expireDate = new Date(2026, 11, 15);
+        expireDate.setDate(expireDate.getDate() + state.vipDaysRemaining);
+        const formatted = expireDate.toLocaleDateString("vi-VN");
+
+        const vipText = document.getElementById("vipExpireText");
+        if (vipText) vipText.textContent = `${formatted} (còn ${state.vipDaysRemaining} ngày)`;
+        ["sidebarRoleBadge", "cardRoleBadge"].forEach((id) => {
+          const badge = document.getElementById(id);
+          badge.textContent = role + " · VIP";
+          badge.classList.add("vip");
+        });
+
+        vipModal.classList.remove("open");
+        showToast(`Gia hạn VIP thành công (+${addDays} ngày)!`);
+      });
+    });
+  }
+
+  const changeAvatarBtn = document.getElementById("changeAvatarBtn");
+  if (changeAvatarBtn) {
+    changeAvatarBtn.addEventListener("click", () => {
+      if (!state.isVip) {
+        showToast("Chỉ thành viên VIP còn hạn mới được đổi ảnh đại diện!");
+        return;
+      }
+      showToast("Đang mở trình tải lên ảnh đại diện VIP...");
+    });
+  }
 
   async function loadReading() {
     const list = document.getElementById("readingList");
@@ -383,11 +418,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Thông báo & Tìm kiếm nhanh trên Header
-  document.getElementById("notifBtn").addEventListener("click", () => {
-    document.getElementById("notifCount").style.display = "none";
-    showToast("Bạn có 1 thông báo: Chào mừng đến với ZERO CHAPTER!");
-  });
+  // Thông báo & Tìm kiếm nhanh trên Header (chuông đã ẩn — chỉ gắn khi tồn tại)
+  const notifBtn = document.getElementById("notifBtn");
+  if (notifBtn) {
+    notifBtn.addEventListener("click", () => {
+      const count = document.getElementById("notifCount");
+      if (count) count.style.display = "none";
+      showToast("Bạn có 1 thông báo: Chào mừng đến với ZERO CHAPTER!");
+    });
+  }
 
   const search=document.getElementById("globalSearchInput");
   function findStories(){
