@@ -16,7 +16,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     currentUser = {...user, userId:user.id, source:"api"};
     sessionStorage.setItem(sessionKey, JSON.stringify(currentUser));
   } catch {
-    return location.replace(home);
+    const info = document.createElement("p");
+    info.setAttribute("role", "alert");
+    info.className = "card";
+    info.textContent = "Chưa tải được hồ sơ. Vui lòng kiểm tra kết nối. ";
+    const retry = document.createElement("button");
+    retry.className = "btn btn-primary";
+    retry.textContent = "Thử lại";
+    retry.onclick = () => location.reload();
+    const back = document.createElement("a");
+    back.href = home;
+    back.textContent = "Về trang chủ";
+    info.append(retry, " ", back);
+    document.body.replaceChildren(info);
+    return;
   }
   window.addEventListener("pageshow", event => {
     if (event.persisted) location.reload();
@@ -60,11 +73,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     location.replace(failed ? home + "?logout=local" : home);
   });
 
+  function sessionExpired(error) {
+    if (error.status !== 401 && zcSession.hasSession()) return false;
+    clearSession();
+    location.replace(home + "?access=login");
+    return true;
+  }
+
   const state = {
     displayName: currentUser?.name || "Khách",
     isVip: false,
     vipDaysRemaining: 0,
-    vipExpireDate: "15/12/2026",
+
     theme: zcAppearance.current(),
     // Gu đọc: danh sách thể loại lấy từ /api/genres (fallback danh sách cứng nếu API lỗi).
     selectedGenres: Array.isArray(currentUser?.reading_taste)
@@ -117,7 +137,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     "comment-history": {
       eyebrow: "HOẠT ĐỘNG",
       title: "Lịch sử bình luận",
-      desc: "Toàn bộ bình luận bạn đã đăng dưới các chương truyện."
+      desc: "Dữ liệu minh họa. Lịch sử bình luận chưa được kết nối với tài khoản."
     },
   };
 
@@ -222,9 +242,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     e.preventDefault();
     const newName = document.getElementById("displayNameInput").value.trim();
     if (newName.length < 2 || newName.length > 100) return showToast("Tên cần từ 2 đến 100 ký tự.");
+    const submit = e.target.querySelector('button[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true;
     try {
       await api("profile", "PUT", {name:newName});
-    } catch {return showToast("Không lưu được tên. Vui lòng kiểm tra phiên đăng nhập.");}
+    } catch (error) {
+      if (!sessionExpired(error)) showToast(error.serverMessage || "Không lưu được tên. Hãy thử lại.");
+      return;
+    } finally {
+      submit.disabled = false;
+    }
+    document.getElementById("displayNameInput").value = newName;
     state.displayName = currentUser.name = newName;
     sessionStorage.setItem(sessionKey, JSON.stringify(currentUser));
     syncUserDisplay();
@@ -252,6 +281,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  // Tùy chọn giao diện trên thiết bị, tách riêng theo tài khoản.
+  const genreKey = "zc:genres:" + zcSession.base.href + ":" + currentUser.id;
+  try {
+    const saved = JSON.parse(localStorage.getItem(genreKey));
+    if (Array.isArray(saved)) state.selectedGenres = state.allGenres.filter(g => saved.includes(g));
+  } catch {}
   renderGenres();
 
   const saveGenresBtn = document.getElementById("saveGenresBtn");
@@ -282,16 +317,22 @@ document.addEventListener("DOMContentLoaded", async () => {
       showToast("Mật khẩu mới cần tối thiểu 8 ký tự.");
       return;
     }
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    if (submitBtn.disabled) return;
+    if (newPass === document.getElementById("oldPass").value) {
+      return showToast("Mật khẩu mới phải khác mật khẩu hiện tại.");
+    }
+    submitBtn.disabled = true;
     try {
       await api("profile/password", "PUT", {
         oldPassword:document.getElementById("oldPass").value, password:newPass
       });
     } catch (error) {
-      return showToast(error.status === 403 ? "Mật khẩu hiện tại chưa đúng." : "Không đổi được mật khẩu. Kiểm tra mật khẩu mới và phiên đăng nhập.");
+      submitBtn.disabled = false;
+      if (!sessionExpired(error)) showToast(error.serverMessage || "Không đổi được mật khẩu. Hãy thử lại.");
+      return;
     }
     e.target.reset();
-    const submitBtn = e.target.querySelector('button[type="submit"]');
-    if (submitBtn) submitBtn.disabled = true;
     clearSession();
     showToast("Cập nhật mật khẩu thành công! Vui lòng đăng nhập lại.");
     setTimeout(() => location.replace(home + "?access=login"), 900);
@@ -343,6 +384,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       showToast("Đang mở trình tải lên ảnh đại diện VIP...");
     });
   }
+  document.getElementById("changeAvatarBtn").addEventListener("click", () => {
+    if (!state.isVip) {
+      showToast("Chỉ thành viên VIP còn hạn mới được đổi ảnh đại diện!");
+      return;
+    }
+    showToast("Bản mô phỏng chưa hỗ trợ tải ảnh đại diện.");
+  });
 
   async function loadReading() {
     const list = document.getElementById("readingList");
@@ -381,7 +429,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       status.textContent = entries.length ? "" : "Bạn chưa đọc truyện nào. Hãy mở một chương để lưu vào đây.";
     } catch (error) {
-      if (error.status === 401) return location.replace(home + "?access=login");
+      if (sessionExpired(error)) return;
       status.textContent = "Chưa tải được truyện đang đọc. ";
       const retry = document.createElement("button");
       retry.className = "btn btn-outline";
