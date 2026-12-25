@@ -73,7 +73,25 @@ def _serialize(row):
 
 
 def _comment_select():
-    return "id,story_id,chapter_id,content,created_at,updated_at,user_id,profiles(display_name,avatar_url)"
+    # Không embed profiles: comments.user_id không có FK tới profiles nên PostgREST báo lỗi.
+    return "id,story_id,chapter_id,content,created_at,updated_at,user_id"
+
+
+def _with_profiles(rows):
+    """Gắn display_name/avatar_url vào từng bình luận bằng truy vấn riêng (lỗi thì bỏ qua)."""
+    ids = list({r.get("user_id") for r in rows if r.get("user_id")})
+    if not ids:
+        return rows
+    try:
+        profiles = (get_supabase().table("profiles")
+                    .select("id,display_name,avatar_url")
+                    .in_("id", ids).execute().data) or []
+    except Exception:
+        return rows
+    by_id = {p["id"]: p for p in profiles}
+    for r in rows:
+        r["profiles"] = by_id.get(r.get("user_id")) or {}
+    return rows
 
 
 @comments_bp.get("/stories/<int:story_id>/comments")
@@ -95,7 +113,7 @@ def list_comments(story_id):
 
     rows = (query.order("created_at", desc=True)
             .range(offset, offset + limit - 1).execute().data) or []
-    return jsonify([_serialize(r) for r in rows])
+    return jsonify([_serialize(r) for r in _with_profiles(rows)])
 
 
 @comments_bp.get("/my/comments")
@@ -109,7 +127,7 @@ def my_comments():
             .order("created_at", desc=True)
             .range(offset, offset + limit - 1).execute().data) or []
     items = []
-    for r in rows:
+    for r in _with_profiles(rows):
         item = _serialize(r)
         item["storyTitle"] = (r.get("stories") or {}).get("title") or ""
         items.append(item)
@@ -153,13 +171,13 @@ def create_comment(story_id):
     # Lấy lại kèm profile để trả tên người dùng.
     saved = (client.table("comments").select(_comment_select())
              .eq("id", rows[0]["id"]).limit(1).execute().data) or rows
-    return jsonify(_serialize(saved[0])), 201
+    return jsonify(_serialize(_with_profiles(saved)[0])), 201
 
 
 def _get_comment(comment_id):
     rows = (g.client.table("comments").select(_comment_select())
             .eq("id", comment_id).limit(1).execute().data)
-    return rows[0] if rows else None
+    return _with_profiles(rows)[0] if rows else None
 
 
 @comments_bp.put("/comments/<int:comment_id>")
