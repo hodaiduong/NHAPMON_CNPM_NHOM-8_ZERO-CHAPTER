@@ -514,7 +514,7 @@ for(const link of document.querySelectorAll('#account-link,#register-link,[data-
 }
 const shelf=$('#books')
 shelf.setAttribute('aria-busy','true')
-for(let i=0;i<4;i++){
+for(let i=0, count=shelf.childElementCount?0:4;i<count;i++){
  const placeholder=document.createElement('li')
  placeholder.className='book-loading'
  placeholder.setAttribute('aria-hidden','true')

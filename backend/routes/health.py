@@ -21,3 +21,9 @@ def health_check():
             "status": "error",
             "message": "Backend chạy nhưng không thể kết nối Supabase"
         }), 503
+@health_bp.route("/api/live", methods=["GET"])
+def liveness_check():
+    return jsonify({
+        "status": "success",
+        "service": "ZeroChapter Backend"
+    }), 200

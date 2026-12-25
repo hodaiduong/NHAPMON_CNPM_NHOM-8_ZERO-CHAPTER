@@ -6,7 +6,7 @@ services:
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
-    healthCheckPath: /api/health
+    healthCheckPath: /api/live
     envVars:
       - key: FRONTEND_URL
         value: https://iamduonq.id.vn
