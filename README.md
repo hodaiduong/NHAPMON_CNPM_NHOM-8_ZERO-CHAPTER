@@ -37,7 +37,9 @@
    cd NHAPMON_CNPM_NHOM-8_ZERO-CHAPTER
 
    docker compose up --build ]
+ 
  Giao diện Web (Frontend): http://localhost:8080
+ 
  Website triển khai trực tuyến: https://iamduonq.id.vn
 
 6. Tài khoản dùng thử
