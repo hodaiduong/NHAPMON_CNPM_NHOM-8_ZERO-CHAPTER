@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="../giaodien/logo.svg">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../fonts/be-vietnam-pro-vietnamese-400-normal.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="../fonts/be-vietnam-pro-vietnamese-600-normal.woff2">
   <link rel="stylesheet" href="../giaodien/fonts.css">
   <title>ZeroChapter — Thông tin tài khoản</title>
   <style>
@@ -612,6 +614,8 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
     }
 
     .comment-item {
@@ -740,10 +744,12 @@
 
     <div class="header-actions">
       <button class="icon-btn" id="cycleThemeBtn" aria-label="Chế độ tối">☾</button>
+      <!-- TODO: hệ thống thông báo chưa có backend — ẩn chuông cho đến khi làm thật
       <button class="icon-btn" id="notifBtn" title="Thông báo">
         🔔
         <span class="notif-badge" id="notifCount">1</span>
       </button>
+      -->
       <div class="zc-account">
         <button type="button" class="user-pill" id="headerUserPill" aria-label="Menu tài khoản">
           <span class="avatar-circle" id="headerAvatar">Z</span>
@@ -832,7 +838,7 @@
           </div>
         </div>
 
-        <!-- Avatar Card -->
+        <!-- TODO: đổi ảnh đại diện chưa có backend upload — ẩn cho đến khi làm thật
         <div class="card row-between">
           <div style="display: flex; align-items: center; gap: 16px;">
             <div class="avatar-lg" id="mainAvatar">H</div>
@@ -843,6 +849,7 @@
           </div>
           <button class="btn btn-outline" id="changeAvatarBtn">Đổi ảnh</button>
         </div>
+        -->
 
         <!-- Account Info & VIP Card -->
         <div class="card">
@@ -857,12 +864,14 @@
                 <div style="font-size: 13.5px; color: var(--text-secondary); margin-top: 4px;">
                   ✉️ <span id="accountEmail">Chưa có thông tin email</span>
                 </div>
+                <!-- TODO: VIP chưa có backend thanh toán — ẩn dòng hết hạn và modal gia hạn
                 <div style="font-size: 13.5px; margin-top: 4px;">
-                  👑 Hết hạn VIP: <strong id="vipExpireText">15/12/2026 (còn 0 ngày)</strong>
+                  👑 VIP (mô phỏng): <strong id="vipExpireText">Chưa kích hoạt</strong>
                   <button type="button" id="openVipModalBtn" style="background:none; border:none; color:var(--accent); font-weight:700; cursor:pointer; text-decoration:underline; margin-left:6px;">
                     Gia hạn VIP
                   </button>
                 </div>
+                -->
               </div>
             </div>
           </div>
@@ -872,7 +881,7 @@
           <form id="profileForm" class="form-grid">
             <div class="form-group">
               <label for="displayNameInput">Tên hiển thị</label>
-              <input type="text" id="displayNameInput" class="input-field" value="Khách" required />
+              <input type="text" id="displayNameInput" minlength="2" maxlength="100" class="input-field" value="Khách" required />
             </div>
             <div class="form-group" style="justify-content: flex-end;">
               <button type="submit" class="btn btn-primary" style="width: fit-content;">Lưu tên hiển thị</button>
@@ -885,7 +894,7 @@
           <div class="row-between">
             <div>
               <div class="section-title">🪄 Gu đọc</div>
-              <p class="muted-text">Chọn thể loại yêu thích để ZeroChapter đề xuất truyện chuẩn gu cho bạn.</p>
+              <p class="muted-text">Lựa chọn của bạn được lưu trên trình duyệt này theo từng tài khoản.</p>
             </div>
             <button class="btn btn-primary" id="saveGenresBtn">Lưu gu đọc</button>
           </div>
@@ -898,11 +907,11 @@
           <form id="passwordForm" class="form-grid">
             <div class="form-group">
               <label for="oldPass">Mật khẩu hiện tại</label>
-              <input type="password" id="oldPass" class="input-field" placeholder="••••••••" required />
+              <input type="password" id="oldPass" autocomplete="current-password" class="input-field" placeholder="••••••••" required />
             </div>
             <div class="form-group">
               <label for="newPass">Mật khẩu mới</label>
-              <input type="password" id="newPass" class="input-field" placeholder="Tối thiểu 8 ký tự" required />
+              <input type="password" id="newPass" autocomplete="new-password" minlength="8" class="input-field" placeholder="Tối thiểu 8 ký tự" required />
             </div>
             <div class="form-group" style="justify-content: flex-end;">
               <button type="submit" class="btn btn-outline" style="width: fit-content;">Cập nhật mật khẩu</button>
@@ -934,10 +943,10 @@
   <div class="modal-backdrop" id="vipModal">
     <div class="modal-box">
       <div class="row-between">
-        <h3 style="font-size: 18px;">👑 Gia hạn gói VIP ZeroChapter</h3>
+        <h3 style="font-size: 18px;">👑 Mô phỏng gia hạn VIP</h3>
         <button id="closeVipModalBtn" style="background:none; border:none; font-size:18px; cursor:pointer; color:var(--text-secondary);">✕</button>
       </div>
-      <p class="muted-text" style="margin-top: 6px;">Đọc không quảng cáo, mở khóa ảnh đại diện riêng và nghe audio chất lượng cao.</p>
+      <p class="muted-text" style="margin-top: 6px;">Chỉ xem thử giao diện. Không thu tiền hoặc thay đổi quyền tài khoản.</p>
       <div class="vip-plans">
         <button class="vip-plan-btn" data-days="30">
           <span>Gói 1 Tháng (30 ngày)</span>

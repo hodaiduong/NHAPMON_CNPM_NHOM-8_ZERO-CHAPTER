@@ -7,7 +7,14 @@
 <meta name="description" content="Tìm truyện theo tên, tác giả và thể loại. Khám phá truyện mới cập nhật, mới đăng, đã hoàn thành và lưu truyện yêu thích trên ZeroChapter.">
 <meta property="og:title" content="ZeroChapter – Thư viện truyện chữ">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://iamduonq.id.vn/trang-chu">
+<meta property="og:image" content="https://iamduonq.id.vn/frontend/giaodien/logo.png">
+<meta property="og:site_name" content="ZeroChapter">
+<meta property="og:locale" content="vi_VN">
+<link rel="canonical" href="https://iamduonq.id.vn/trang-chu">
 <link rel="icon" href="logo.svg">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../fonts/be-vietnam-pro-vietnamese-400-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../fonts/be-vietnam-pro-vietnamese-600-normal.woff2">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css">
   <script defer src="samples.js"></script>
@@ -99,7 +106,7 @@
   <button type="submit">Đăng nhập</button>
  </form>
  <form id="registerForm" hidden>
-  <div><label for="registerName">Họ tên</label><input id="registerName" autocomplete="name" minlength="2" required></div>
+  <div><label for="registerName">Họ và tên (bắt buộc, 2–100 ký tự)</label><input id="registerName" autocomplete="name" minlength="2" pattern="\s*\S.{0,98}\S\s*" title="Nhập họ và tên từ 2 đến 100 ký tự, không tính khoảng trắng ở đầu và cuối." required></div>
   <div><label for="registerEmail">Email</label><input id="registerEmail" type="email" autocomplete="username" required></div>
   <div><label for="registerPassword">Mật khẩu</label><input id="registerPassword" type="password" minlength="8" autocomplete="new-password" required></div>
   <div><label for="confirmPassword">Nhập lại mật khẩu</label><input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required></div>

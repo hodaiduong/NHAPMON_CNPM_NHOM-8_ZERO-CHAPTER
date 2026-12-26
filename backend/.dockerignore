@@ -1,0 +1,19 @@
+# Không đưa các file này vào Docker image (build context)
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*.pyc
+.pytest_cache/
+.env
+.env.*
+!.env.example
+# File kiểm thử thủ công, không cần trong image production
+test_*.py
+check_*.py
+test_session.mjs
+tests/
+# Tài liệu
+*.md
+Procfile

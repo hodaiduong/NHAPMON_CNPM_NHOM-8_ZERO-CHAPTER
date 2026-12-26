@@ -13,6 +13,7 @@ def test_get_history_is_scoped_to_current_user(client, fake_db, user_a):
     assert data[0]["storyId"] == 101
     assert data[0]["chapterId"] == 201
     assert data[0]["pageNumber"] == 2
+    assert data[0]["cover"].endswith("/storage/v1/object/public/story-covers/sodo.png")
 
 
 def test_save_history_creates_reading_position(client, fake_db, user_a):

@@ -8,6 +8,8 @@
     <title>ZeroChapter — Chi tiết truyện</title>
 
     <link rel="icon" href="../giaodien/logo.svg">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../fonts/be-vietnam-pro-vietnamese-400-normal.woff2">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="../fonts/be-vietnam-pro-vietnamese-600-normal.woff2">
     <link rel="stylesheet" href="../giaodien/fonts.css">
     <link rel="stylesheet" href="../giaodien/brand.css">
     <link rel="stylesheet" href="reader.css">
@@ -19,16 +21,20 @@
 
 <body>
 
+    <!-- Thanh tiến độ đọc (CSS scroll-driven, ẩn trên trình duyệt cũ) -->
+    <div id="readProgress" aria-hidden="true"></div>
+
     <!-- HEADER -->
     <header class="topbar">
         <nav class="shell topbar-inner">
 
             <div class="nav-links">
 
-                <a class="tv2-logo"
-   href="../giaodien/index.html">
-    <img src="../giaodien/logo.png"
-         alt="ZERO CHAPTER">
+                <a class="brand zc-logo"
+                   href="../giaodien/index.html"
+                   aria-label="Trang chủ ZeroChapter">
+                    <img src="../giaodien/logo.png"
+                         alt="ZeroChapter">
                 </a>
 
                 <a class="btn btn-soft"
@@ -55,6 +61,13 @@
                    href="../login/login.html">
                     Đăng nhập
                 </a>
+
+                <button type="button"
+                        class="btn btn-soft"
+                        id="readerLogoutBtn"
+                        hidden>
+                    Đăng xuất
+                </button>
 
             </div>
 
@@ -354,7 +367,7 @@
 
         </section>
 
-        <!-- BÌNH LUẬN CÁ NHÂN -->
+        <!-- BÌNH LUẬN CÔNG KHAI -->
         <section id="journalPanel"
                  class="panel journal-panel"
                  hidden>
@@ -367,15 +380,14 @@
                 </h2>
 
                 <span class="local-badge">
-                    Cá nhân
+                    Công khai
                 </span>
 
             </div>
 
             <p class="muted">
                 Ghi lại cảm nhận và suy nghĩ của bạn về truyện.
-                Bình luận chỉ được lưu trên trình duyệt này,
-                không hiển thị công khai.
+                Bình luận được hiển thị công khai cho mọi độc giả.
             </p>
 
             <form id="noteForm">
@@ -395,7 +407,7 @@
                         </div>
 
                         <span class="muted">
-                            Nhật ký đọc truyện cá nhân
+                            Bình luận công khai
                         </span>
 
                     </div>
@@ -443,7 +455,7 @@
             <div class="comment-divider"></div>
 
             <h3 class="comment-heading">
-                Bình luận của bạn
+                Tất cả bình luận
             </h3>
 
             <div id="noteList"

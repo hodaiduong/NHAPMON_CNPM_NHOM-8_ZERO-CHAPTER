@@ -15,21 +15,37 @@ def check(browser, width):
     page = browser.new_page(viewport={"width": width, "height": 810})
     page.set_default_timeout(5000)
     statuses = []
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    me_status = 200
+    reset_limited = False
 
     def route(r):
         url = r.request.url
-        if url.startswith("http://127.0.0.1:5000/api/auth/"):
+        if url.startswith(("http://127.0.0.1:5000/api/auth/",
+                           "http://127.0.0.1:5000/api/profile",
+                           "http://127.0.0.1:5000/api/history")):
             headers = {"Access-Control-Allow-Origin": ORIGIN,
-                       "Access-Control-Allow-Headers": "content-type",
-                       "Access-Control-Allow-Methods": "POST, OPTIONS"}
+                       "Access-Control-Allow-Headers": "content-type, authorization",
+                       "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS"}
             if r.request.method == "OPTIONS":
                 return r.fulfill(status=204, headers=headers)
-            result = fixture.client.post(url.split("5000", 1)[1], json=r.request.post_data_json)
+            path = url.split("5000", 1)[1]
+            if path == "/api/auth/me" and me_status != 200:
+                return r.fulfill(status=me_status, headers=headers, json={"message": "Tạm gián đoạn"})
+            if path == "/api/auth/reset-password" and reset_limited:
+                return r.fulfill(status=429, headers=headers, json={})
+            result = fixture.client.open(
+                path, method=r.request.method, json=r.request.post_data_json,
+                headers={"Authorization": r.request.headers.get("authorization", "")})
+            if r.request.method == "GET" or result.status_code == 204:
+                return r.fulfill(status=result.status_code, headers=headers, body=result.data,
+                                 content_type="application/json")
             statuses.append(result.status_code)
             return r.fulfill(status=result.status_code, headers=headers, json=result.json)
         if url.startswith("http://127.0.0.1:5000/api/"):
             return r.fulfill(json=[], headers={"Access-Control-Allow-Origin": ORIGIN})
-        if url.startswith((ORIGIN + "/login/", ORIGIN + "/giaodien/")):
+        if url.startswith((ORIGIN + "/login/", ORIGIN + "/giaodien/", ORIGIN + "/trang-ca-nhan/")):
             file = ROOT / url.split("?", 1)[0].removeprefix(ORIGIN + "/")
             if file.is_file():
                 return r.fulfill(path=file)
@@ -105,6 +121,12 @@ def check(browser, width):
         assert page.url == callback
         page.fill("#newPassword", "Example123!")
         page.fill("#confirmPassword", "Example123!")
+        reset_limited = True
+        page.click("#submitRecovery")
+        page.get_by_text("Quá nhiều yêu cầu", exact=False).wait_for()
+        assert page.is_disabled("#submitRecovery")
+        reset_limited = False
+        page.clock.fast_forward(61000)
         page.click("#submitRecovery")
         page.get_by_text("Đã đổi mật khẩu").wait_for()
         page.goto(callback + "?code=valid-link")
@@ -118,6 +140,47 @@ def check(browser, width):
                 page.click("#loginForm button[type=submit]")
             assert login.value.status == expected
         assert statuses == [202, 400, 202, 200, 401, 200], statuses
+        page.wait_for_selector("#access", state="hidden")
+        page.locator("#account-label").filter(has_text="Thông").wait_for(state="attached")
+        assert page.is_visible("#account-avatar")
+        page.reload()
+        page.locator("#account-label").filter(has_text="Thông").wait_for(state="attached")
+        assert page.is_visible("#account-avatar")
+
+        page.goto(ORIGIN + "/trang-ca-nhan/trangcanhan.html")
+        page.locator("#accountEmail").filter(has_text=USER["email"]).wait_for()
+        page.click('[data-tab="reading"]')
+        page.wait_for_selector("#readingList a")
+        assert "comic=7&chapter=4&page=2" in page.get_attribute("#readingList a", "href")
+        page.click('[data-tab="account"]')
+        page.fill("#displayNameInput", "  Tên mới  ")
+        page.click("#profileForm button[type=submit]")
+        page.locator("#cardDisplayName").filter(has_text="Tên mới").wait_for()
+        page.fill("#oldPass", "Example123!")
+        page.fill("#newPass", "Example123!")
+        page.click("#passwordForm button[type=submit]")
+        page.locator("#toast").filter(has_text="phải khác").wait_for()
+        page.locator(".genre-chip").first.click()
+        page.click("#saveGenresBtn")
+        page.reload()
+        page.wait_for_selector(".genre-chip.selected")
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.click("#headerUserPill")
+        page.click("#logoutBtn")
+        page.wait_for_url(ORIGIN + "/giaodien/index.html")
+        assert not page.evaluate("zcSession.hasSession()")
+
+        for me_status in (503, 403):
+            page.goto(ORIGIN + "/giaodien/index.html?access=login")
+            page.fill("#loginEmail", USER["email"])
+            page.fill("#loginPassword", "Example123!")
+            page.click("#loginForm button[type=submit]")
+            page.wait_for_function("""() => {
+              const message = document.querySelector('#loginMessage')
+              return message.textContent && !document.querySelector('#loginForm [type=submit]').disabled
+            }""")
+            assert page.is_visible("#loginMessage") and not page.evaluate("zcSession.hasSession()")
+        assert not errors, errors
         print(width, statuses)
     finally:
         page.close()

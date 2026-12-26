@@ -19,10 +19,10 @@
 
             <form id="registerForm">
 
-                <label for="registerName">Họ và tên</label>
+                <label for="registerName">Họ và tên (bắt buộc, 2–100 ký tự)</label>
                 <input type="text" id="registerName"
                        placeholder="Nhập họ và tên"
-                       autocomplete="name" required>
+                       autocomplete="name" minlength="2" pattern="\s*\S.{0,98}\S\s*" title="Nhập họ và tên từ 2 đến 100 ký tự, không tính khoảng trắng ở đầu và cuối." required>
 
                 <label for="registerEmail">Email</label>
                 <input type="email" id="registerEmail"

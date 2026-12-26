@@ -261,13 +261,22 @@
 
             if (state.user) {
 
-                $("accountLink").textContent =
+                const label =
                     state.user.name ||
                     state.user.email ||
                     "Trang cá nhân";
 
+                $("accountLink").textContent =
+                    state.user.role === "admin"
+                        ? `${label} (Admin)`
+                        : label;
+
                 $("accountLink").href =
                     "../trang-ca-nhan/trangcanhan.html";
+
+                if ($("readerLogoutBtn")) {
+                    $("readerLogoutBtn").hidden = false;
+                }
 
             } else {
 
@@ -276,11 +285,19 @@
 
                 $("accountLink").href =
                     "../login/login.html";
+
+                if ($("readerLogoutBtn")) {
+                    $("readerLogoutBtn").hidden = true;
+                }
             }
 
         } catch (error) {
 
             state.user = null;
+
+            if ($("readerLogoutBtn")) {
+                $("readerLogoutBtn").hidden = true;
+            }
 
             state.sessionKnown =
                 Number(error?.status) === 401;
@@ -293,6 +310,10 @@
         }
 
         refreshCommentUser();
+
+        if (typeof renderNotes === "function" && state.story) {
+            renderNotes();
+        }
     }
 
     function currentUsername() {
@@ -308,10 +329,42 @@
     function refreshCommentUser() {
         const name = currentUsername();
 
-        $("currentCommentUser").textContent = name;
+        $("currentCommentUser").textContent =
+            state.user?.role === "admin"
+                ? `${name} (Admin)`
+                : name;
 
         $("currentAvatar").textContent =
             name.charAt(0).toUpperCase() || "K";
+    }
+
+    if ($("readerLogoutBtn")) {
+        $("readerLogoutBtn").onclick = async () => {
+            const btn = $("readerLogoutBtn");
+            btn.disabled = true;
+            try {
+                await api("auth/logout", "POST");
+            } catch {
+                /* Xóa phiên cục bộ kể cả khi máy chủ không phản hồi */
+            } finally {
+                btn.disabled = false;
+                zcSession.clearSession();
+                state.user = null;
+                state.sessionKnown = true;
+                if (state.editingNote !== null) {
+                    resetNoteForm();
+                }
+                $("accountLink").textContent = "Đăng nhập";
+                $("accountLink").href = "../login/login.html";
+                btn.hidden = true;
+                state.favorites = getGuestFavorites();
+                state.history = [];
+                state.favoritesReady = true;
+                renderFavorite();
+                renderContinue();
+                renderNotes();
+            }
+        };
     }
 
     function getGuestFavorites() {
@@ -672,7 +725,12 @@
         fallback.hidden = false;
 
         cover.hidden = true;
+        cover.onload = null;
+        cover.onerror = null;
         cover.removeAttribute("src");
+        cover.alt = story.title
+            ? `Ảnh bìa ${story.title}`
+            : "Ảnh bìa truyện";
 
         const source = safeImage(
             story.cover ??
@@ -682,11 +740,13 @@
 
         if (source) {
 
-            cover.onload = () => {
+            const showCover = () => {
 
                 cover.hidden = false;
                 fallback.hidden = true;
             };
+
+            cover.onload = showCover;
 
             cover.onerror = () => {
 
@@ -695,6 +755,10 @@
             };
 
             cover.src = source;
+
+            if (cover.complete && cover.naturalWidth > 0) {
+                showCover();
+            }
         }
 
         renderFavorite();
@@ -796,7 +860,7 @@
         updateUrl();
 
         renderContinue();
-        renderNotes();
+        loadComments();
 
         window.scrollTo(0, 0);
     }
@@ -1210,6 +1274,10 @@
             $("readerChapterHeading").textContent =
                 chapterTitle(chapter);
 
+            // SEO/UX: tiêu đề tab theo chương đang đọc.
+            document.title =
+                `${chapterTitle(chapter)} — ${story.title} | ZeroChapter`;
+
             $("chapterSelect").value =
                 String(index);
 
@@ -1237,7 +1305,7 @@
             updateUrl(chapter, page);
 
             applySettings();
-            renderNotes();
+            loadComments();
 
             await restorePosition(page, request);
 
@@ -1854,81 +1922,36 @@
 
 
     /* ======================================
-       10. BÌNH LUẬN CÁ NHÂN
-       Lưu cục bộ - không sử dụng Supabase
+       10. BÌNH LUẬN CÔNG KHAI
+       Lưu trên Supabase qua API
        ====================================== */
 
-    function journalKey() {
+    /* Bình luận công khai — lưu trên Supabase qua API (/api/stories/<id>/comments).
+       Đăng nhập bắt buộc để gửi; khách vẫn đọc được bình luận. */
 
-        if (
-            !state.story ||
-            !state.sessionKnown
-        ) {
+    function currentStoryId() {
 
-            return null;
-        }
-
-        const account = state.user
-
-            ? `user:${state.user.id}`
-
-            : "guest";
-
-        const backend =
-            zcSession.base?.href ||
-            String(
-                zcSession.base ||
-                location.origin
-            );
-
-        // Mỗi tài khoản và truyện có một bộ
-        // bình luận riêng trên trình duyệt.
-
-        return [
-
-            "zerochapter_tv2_notes",
-
-            backend,
-
-            account,
-
-            state.story.id
-
-        ].map(encodeURIComponent).join(":");
+        return state.story
+            ? Number(state.story.id)
+            : null;
     }
 
-    function getNotes() {
+    function currentChapterId() {
 
-        const key = journalKey();
+        const chapter =
+            state.chapters[state.chapterIndex];
 
-        if (!key) return [];
+        return chapter
+            ? Number(chapter.id)
+            : null;
+    }
 
-        const notes = readLocal(
-            key,
-            []
+    function commentsEnabled() {
+
+        return Boolean(
+            state.story &&
+            state.sessionKnown
         );
-
-        return Array.isArray(notes)
-
-            ? notes.filter(item =>
-
-                item &&
-                typeof item.id === "string" &&
-                typeof item.content === "string"
-            )
-
-            : [];
-    }
-
-    function setNotes(notes) {
-
-        const key = journalKey();
-
-        return key
-
-            ? writeLocal(key, notes)
-
-            : false;
     }
 
     function updateCharacterCount() {
@@ -1957,16 +1980,79 @@
         updateCharacterCount();
     }
 
-    function renderNotes() {
+    let notesCache = [];
 
-        const key = journalKey();
+    function commentCanSubmit() {
 
-        if (state.noteKey !== key) {
+        return Boolean(state.story && state.user);
+    }
 
-            resetNoteForm();
+    function updateCommentForm() {
 
-            state.noteKey = key;
+        const canSubmit = commentCanSubmit();
+
+        $("noteInput").disabled = !canSubmit;
+        $("saveNoteBtn").disabled = !canSubmit;
+
+        $("noteInput").placeholder = canSubmit
+            ? "Nhập bình luận của bạn..."
+            : "Vui lòng đăng nhập để bình luận.";
+
+        return canSubmit;
+    }
+
+    async function loadComments() {
+
+        const list = $("noteList");
+
+        list.replaceChildren();
+
+        $("commentCount").textContent = "…";
+
+        $("noteInput").disabled = true;
+        $("saveNoteBtn").disabled = true;
+
+        $("noteStatus").textContent = "";
+
+        const storyId = currentStoryId();
+
+        if (!storyId) return;
+
+        try {
+
+            const query = new URLSearchParams();
+
+            const chapterId = currentChapterId();
+
+            if (chapterId) query.set("chapter_id", String(chapterId));
+
+            const notes = await api(
+                `stories/${storyId}/comments?` + query
+            );
+
+            notesCache = Array.isArray(notes) ? notes : [];
+
+        } catch (error) {
+
+            notesCache = [];
+
+            updateCommentForm();
+
+            $("commentCount").textContent = "0";
+
+            $("noteStatus").textContent =
+                "Chưa tải được bình luận. " +
+                (error.status >= 500
+                    ? "Máy chủ bận, thử lại sau."
+                    : "Truyện chưa mở bình luận.");
+
+            return;
         }
+
+        renderNotes();
+    }
+
+    function renderNotes() {
 
         refreshCommentUser();
 
@@ -1974,22 +2060,11 @@
 
         list.replaceChildren();
 
-        $("noteInput").disabled = !key;
-        $("saveNoteBtn").disabled = !key;
+        const canSubmit = updateCommentForm();
 
-        $("noteStatus").textContent = "";
+        if (canSubmit) $("noteStatus").textContent = "";
 
-        if (!key) {
-
-            $("commentCount").textContent = "0";
-
-            $("noteStatus").textContent =
-                "Chưa xác minh được phiên tài khoản.";
-
-            return;
-        }
-
-        const notes = getNotes();
+        const notes = notesCache;
 
         $("commentCount").textContent =
             String(notes.length);
@@ -2018,6 +2093,30 @@
 
             card.className = "note-card";
 
+            const currentUserId =
+                state.sessionKnown && state.user?.id
+                    ? String(state.user.id).trim()
+                    : "";
+
+            const noteOwnerId =
+                note.userId != null
+                    ? String(note.userId).trim()
+                    : "";
+
+            const isOwn = Boolean(
+                currentUserId &&
+                noteOwnerId &&
+                currentUserId === noteOwnerId
+            );
+
+            const isAdmin = Boolean(
+                currentUserId &&
+                state.user?.role === "admin"
+            );
+
+            const canDelete = Boolean(
+                isOwn || isAdmin
+            );
 
             // THÔNG TIN TÁC GIẢ
 
@@ -2027,8 +2126,12 @@
             author.className =
                 "comment-author";
 
+            const rawAuthor = String(note.author || "").trim();
+
             const username =
-                currentUsername();
+                isOwn && (!rawAuthor || rawAuthor === "Độc giả") && state.user
+                    ? currentUsername()
+                    : rawAuthor || "Độc giả";
 
             const avatar =
                 document.createElement("div");
@@ -2073,8 +2176,6 @@
 
             meta.textContent = [
 
-                note.chapterTitle,
-
                 dateLabel,
 
                 note.updatedAt !== note.createdAt
@@ -2089,7 +2190,6 @@
 
             author.append(avatar, info);
 
-
             // NỘI DUNG BÌNH LUẬN
 
             const content =
@@ -2102,126 +2202,161 @@
             content.textContent =
                 note.content;
 
+            // NÚT THAO TÁC — chủ sở hữu được sửa/xóa, admin được xóa (API kiểm tra lại bằng token).
 
-            // NÚT THAO TÁC
+            if (isOwn || canDelete) {
 
-            const actions =
-                document.createElement("div");
+                const actions =
+                    document.createElement("div");
 
-            actions.className =
-                "note-actions";
+                actions.className =
+                    "note-actions";
 
-            const edit =
-                document.createElement("button");
+                if (isOwn) {
 
-            edit.type = "button";
+                    const edit =
+                        document.createElement("button");
 
-            edit.className =
-                "btn btn-outline";
+                    edit.type = "button";
 
-            edit.textContent =
-                "Chỉnh sửa";
+                    edit.className =
+                        "btn btn-outline";
 
-            edit.onclick = () => {
+                    edit.textContent =
+                        "Chỉnh sửa";
 
-                state.editingNote =
-                    note.id;
+                    edit.onclick = () => {
 
-                $("noteInput").value =
-                    note.content;
+                        state.editingNote =
+                            note.id;
 
-                $("saveNoteBtn").textContent =
-                    "Cập nhật bình luận";
+                        $("noteInput").value =
+                            note.content;
 
-                $("cancelNoteBtn").hidden =
-                    false;
+                        $("saveNoteBtn").textContent =
+                            "Cập nhật bình luận";
 
-                updateCharacterCount();
+                        $("cancelNoteBtn").hidden =
+                            false;
 
-                $("noteInput").focus();
+                        updateCharacterCount();
 
-                $("noteInput").scrollIntoView({
+                        $("noteInput").focus();
 
-                    behavior: "smooth",
+                        $("noteInput").scrollIntoView({
 
-                    block: "center"
-                });
-            };
+                            behavior: "smooth",
 
-            const remove =
-                document.createElement("button");
+                            block: "center"
+                        });
+                    };
 
-            remove.type = "button";
-
-            remove.className =
-                "btn btn-danger";
-
-            remove.textContent = "Xóa";
-
-            remove.onclick = () => {
-
-                if (
-
-                    !confirm(
-                        "Bạn muốn xóa bình luận này?"
-                    )
-
-                ) {
-                    return;
+                    actions.append(edit);
                 }
 
-                const next = getNotes().filter(
+                const remove =
+                    document.createElement("button");
 
-                    item => item.id !== note.id
-                );
+                remove.type = "button";
 
-                if (setNotes(next)) {
+                remove.className =
+                    "btn btn-danger";
+
+                remove.textContent =
+                    !isOwn && isAdmin
+                        ? "Xóa (Admin)"
+                        : "Xóa";
+
+                remove.onclick = async () => {
 
                     if (
-                        state.editingNote === note.id
-                    ) {
 
-                        resetNoteForm();
+                        !confirm(
+                            "Bạn muốn xóa bình luận này?"
+                        )
+
+                    ) {
+                        return;
                     }
 
-                    renderNotes();
+                    remove.disabled = true;
 
-                    $("noteStatus").textContent =
-                        "Đã xóa bình luận.";
+                    try {
 
-                } else {
+                        await api(
+                            `comments/${note.id}`,
+                            "DELETE"
+                        );
 
-                    $("noteStatus").textContent =
-                        "Không thể xóa bình luận.";
-                }
-            };
+                        notesCache = notesCache.filter(
 
-            actions.append(edit, remove);
+                            item => item.id !== note.id
+                        );
 
-            card.append(
+                        if (
+                            state.editingNote === note.id
+                        ) {
 
-                author,
+                            resetNoteForm();
+                        }
 
-                content,
+                        renderNotes();
 
-                actions
-            );
+                        $("noteStatus").textContent =
+                            "Đã xóa bình luận.";
+
+                    } catch (error) {
+
+                        remove.disabled = false;
+
+                        $("noteStatus").textContent =
+
+                            error.status === 401
+                                ? "Bạn cần đăng nhập để xóa bình luận."
+                                : error.status === 403
+                                    ? "Chỉ người đăng hoặc Admin mới được xóa bình luận này."
+                                    : error.serverMessage ||
+                                      "Không thể xóa bình luận. Vui lòng thử lại.";
+                    }
+                };
+
+                actions.append(remove);
+
+                card.append(
+
+                    author,
+
+                    content,
+
+                    actions
+                );
+
+            } else {
+
+                card.append(
+
+                    author,
+
+                    content
+                );
+            }
 
             list.append(card);
         });
     }
 
+    /* GỬI VÀ CẬP NHẬT BÌNH LUẬN — qua API */
 
-    /* GỬI VÀ CẬP NHẬT BÌNH LUẬN */
-
-    $("noteForm").onsubmit = event => {
+    $("noteForm").onsubmit = async event => {
 
         event.preventDefault();
 
-        if (!journalKey()) {
+        if (!commentCanSubmit()) {
 
             $("noteStatus").textContent =
-                "Chưa xác minh được phiên tài khoản.";
+                state.user
+                    ? "Chưa mở truyện để bình luận."
+                    : "Đăng nhập để gửi bình luận.";
 
             return;
         }
@@ -2245,90 +2380,81 @@
             return;
         }
 
-        const notes = getNotes();
+        const submitBtn =
+            $("saveNoteBtn");
 
-        const now =
-            new Date().toISOString();
+        submitBtn.disabled = true;
 
         const editing =
             state.editingNote !== null;
 
-        if (editing) {
+        const storyId = currentStoryId();
 
-            const note = notes.find(
+        try {
 
-                item =>
-                    item.id === state.editingNote
-            );
+            let saved;
 
-            if (!note) {
+            if (editing) {
 
-                resetNoteForm();
-                renderNotes();
+                saved = await api(
+                    `comments/${state.editingNote}`,
+                    "PUT",
+                    { content }
+                );
 
-                $("noteStatus").textContent =
-                    "Bình luận không còn tồn tại.";
+            } else {
 
-                return;
+                saved = await api(
+                    `stories/${storyId}/comments`,
+                    "POST",
+                    {
+                        content,
+                        chapterId: currentChapterId()
+                    }
+                );
             }
 
-            note.content = content;
+            if (editing) {
 
-            note.updatedAt = now;
+                const index = notesCache.findIndex(
 
-        } else {
+                    item => item.id === saved.id
+                );
 
-            const chapter =
-                state.chapters[state.chapterIndex];
+                if (index >= 0) notesCache[index] = saved;
 
-            notes.unshift({
+                else notesCache.unshift(saved);
 
-                id:
-                    window.crypto?.randomUUID
+            } else {
 
-                        ? window.crypto.randomUUID()
+                notesCache.unshift(saved);
+            }
 
-                        : `${Date.now()}-${Math.random()}`,
+            resetNoteForm();
 
-                chapterId:
-                    chapter?.id ?? null,
-
-                chapterTitle:
-                    chapter
-
-                        ? chapterTitle(chapter)
-
-                        : "Bình luận về truyện",
-
-                content: content,
-
-                createdAt: now,
-
-                updatedAt: now
-
-            });
-        }
-
-        if (!setNotes(notes)) {
+            renderNotes();
 
             $("noteStatus").textContent =
-                "Không lưu được bình luận. " +
-                "Kiểm tra bộ nhớ trình duyệt.";
 
-            return;
+                editing
+
+                    ? "Đã cập nhật bình luận."
+
+                    : "Đã gửi bình luận.";
+
+        } catch (error) {
+
+            submitBtn.disabled = false;
+
+            $("noteStatus").textContent =
+
+                error.status === 401
+                    ? "Phiên đã hết hạn. Vui lòng đăng nhập lại."
+                    : error.status === 403
+                        ? "Bạn không có quyền với bình luận này."
+                        : error.serverMessage ||
+                          "Không lưu được bình luận. Vui lòng thử lại.";
         }
-
-        resetNoteForm();
-
-        renderNotes();
-
-        $("noteStatus").textContent =
-
-            editing
-
-                ? "Đã cập nhật bình luận."
-
-                : "Đã gửi bình luận cá nhân.";
     };
 
     $("cancelNoteBtn").onclick = () => {
@@ -2338,10 +2464,23 @@
         $("noteStatus").textContent = "";
     };
 
-
     /* ======================================
        11. ĐỒNG BỘ TRẠNG THÁI
        ====================================== */
+
+    window.addEventListener(
+        "zc:auth-change",
+        async () => {
+            if (state.editingNote !== null) {
+                resetNoteForm();
+            }
+            await loadAccount();
+            await loadPersonalData();
+            renderFavorite();
+            renderContinue();
+            renderNotes();
+        }
+    );
 
     window.addEventListener(
         "storage",
@@ -2363,13 +2502,6 @@
                 renderFavorite();
             }
 
-            if (
-                event.key &&
-                event.key === journalKey()
-            ) {
-
-                renderNotes();
-            }
         }
     );
 

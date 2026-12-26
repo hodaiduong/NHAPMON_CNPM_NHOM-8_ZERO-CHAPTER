@@ -13,6 +13,7 @@ from database.supabase_client import get_supabase
 from routes.auth.auth import auth_bp
 from routes.auth.middleware import error
 from routes.admin import admin_bp
+from routes.comments import comments_bp
 from routes.favorites import favorites_bp
 from routes.history import history_bp
 from routes.health import health_bp
@@ -21,12 +22,17 @@ from routes.reading import reading
 app = Flask(__name__)
 app.extensions["supabase"] = get_supabase()
 
-origins = [origin.strip() for origin in os.getenv(
-    "FRONTEND_URL", "http://localhost:5500,http://127.0.0.1:5500"
-).split(",") if origin.strip()]
+origins = list(dict.fromkeys(
+    origin.strip()
+    for origin in os.getenv(
+        "FRONTEND_URL",
+        "http://localhost:8080,http://127.0.0.1:8080,http://localhost:5500,http://127.0.0.1:5500,http://localhost:5501,http://127.0.0.1:5501",
+    ).split(",")
+    if origin.strip()
+))
 CORS(app, resources={r"/api/*": {"origins": origins}})
 
-for blueprint in (health_bp, auth_bp, reading, favorites_bp, history_bp, admin_bp):
+for blueprint in (health_bp, auth_bp, reading, favorites_bp, history_bp, admin_bp, comments_bp):
     app.register_blueprint(blueprint)
 
 
