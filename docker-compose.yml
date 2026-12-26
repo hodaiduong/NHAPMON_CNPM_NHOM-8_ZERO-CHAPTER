@@ -1,31 +1,33 @@
-# docker-compose.yml — Khởi chạy toàn bộ ZeroChapter bằng một lệnh:
+# docker-compose.yml — Khởi chạy toàn bộ ZeroChapter chỉ bằng một lệnh ngay sau khi clone:
 #   docker compose up --build
 #
 # Kiến trúc:
-#   backend  : Flask + Gunicorn (image tự build từ backend/Dockerfile), port 5000
-#   frontend : Nginx phục vụ frontend tĩnh + proxy /api/* về backend, port 8080
-# Database vẫn là Supabase (cloud) — KHÔNG có PostgreSQL nào chạy trong Docker.
+#   backend  : Flask + Gunicorn (image tự build từ backend/Dockerfile), mạng nội bộ Docker port 5000
+#   frontend : Nginx phục vụ frontend tĩnh + reverse proxy /api/* về backend, mở ra máy host port 8080
+# Database là PostgreSQL trên Supabase (cloud) — KHÔNG có PostgreSQL nào chạy trong Docker.
 
 services:
   backend:
     build: ./backend
     container_name: zerochapter-backend
     restart: unless-stopped
-    ports:
-      - "5000:5000"
+    # Chỉ mở cổng 5000 trong mạng nội bộ Docker để Nginx proxy sang (http://backend:5000),
+    # tránh xung đột cổng 5000 sẵn có trên máy host (ví dụ AirPlay Receiver trên macOS hoặc Flask local).
+    expose:
+      - "5000"
     environment:
-      # Giá trị mặc định cho môi trường Docker cục bộ.
-      # Lưu ý: giá trị trong `environment` luôn ĐÈ lên giá trị trong `env_file`.
-      # Cụ thể: SUPABASE_URL / SUPABASE_KEY chỉ lấy từ backend/.env (env_file bên dưới),
-      # nên nếu bạn đổi .env thì compose không cần sửa gì thêm.
+      # Giá trị dành riêng cho môi trường Docker (ghi đè các biến tương ứng trong env_file).
+      # SUPABASE_URL / SUPABASE_KEY không đặt ở đây để cho phép backend/.env ghi đè linh hoạt.
       PORT: "5000"
       FLASK_DEBUG: "false"
-      SIGNUP_REDIRECT_URL: "http://localhost:8080/login/login.html"
-      # CORS: cho phép frontend mở từ Nginx (8080) và từ http.server (5500)
-      FRONTEND_URL: "http://localhost:8080,http://127.0.0.1:8080,http://localhost:5500,http://127.0.0.1:5500"
+      SIGNUP_REDIRECT_URL: "http://localhost:${FRONTEND_PORT:-8080}/login/login.html"
+      # CORS: cho phép frontend mở từ Nginx (FRONTEND_PORT / 8080) và từ dev server tĩnh (5500/5501)
+      FRONTEND_URL: "http://localhost:${FRONTEND_PORT:-8080},http://127.0.0.1:${FRONTEND_PORT:-8080},http://localhost:5500,http://127.0.0.1:5500,http://localhost:5501,http://127.0.0.1:5501"
     env_file:
-      # Đọc SUPABASE_URL / SUPABASE_KEY từ backend/.env (không commit file này).
-      # Nếu chưa có, sao chép: cp backend/.env.example backend/.env
+      # 1. Nạp sẵn cấu hình Supabase publishable từ backend/.env.example để clone về chạy được ngay.
+      # 2. Nếu người dùng tạo backend/.env riêng, các biến trong backend/.env sẽ tự động ghi đè lên trên.
+      - path: ./backend/.env.example
+        required: true
       - path: ./backend/.env
         required: false
     healthcheck:
@@ -40,7 +42,7 @@ services:
     container_name: zerochapter-frontend
     restart: unless-stopped
     ports:
-      - "8080:80"
+      - "${FRONTEND_PORT:-8080}:80"
     volumes:
       # Phục vụ thư mục frontend tĩnh (không cần rebuild khi sửa HTML/CSS/JS)
       - ./frontend:/usr/share/nginx/html:ro

@@ -1,7 +1,9 @@
 Flask
 Flask-Cors
-# 2.34+ yêu cầu Python >=3.11; 2.33.0 là phiên bản cuối hỗ trợ Python 3.9
-supabase>=2.33.0,<2.34
+# supabase >=2.34.3 hỗ trợ đầy đủ PKCE recovery trên Python >=3.11 (Docker, Render);
+# giữ nhánh 2.33.0 tương thích ngược cho máy cục bộ còn dùng Python 3.9/3.10.
+supabase>=2.34.3,<3; python_version >= '3.11'
+supabase>=2.33.0,<2.34; python_version < '3.11'
 python-dotenv
 PyJWT
 gunicorn>=22; sys_platform != 'win32'

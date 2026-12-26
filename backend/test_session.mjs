@@ -63,6 +63,28 @@ test('D1 continues to use same-origin cookies', async () => {
   assert.equal((await client.me()).name, user.name)
 })
 
+test('Docker Nginx port 8080 uses same-origin /api/ proxy with Bearer tokens while static dev port 5500 targets local Flask 5000', async () => {
+  const seenDocker = []
+  const dockerClient = browser(async (url, options) => {
+    seenDocker.push({href: url.href, auth: options.headers.Authorization, credentials: options.credentials})
+    if (url.pathname === '/api/auth/login') return Response.json(session)
+    return Response.json({user})
+  }, 8080, 'flask')
+  assert.equal(dockerClient.configured, '/api/')
+  assert.equal(dockerClient.base.href, 'http://localhost:8080/api/')
+  assert.equal(dockerClient.cookieMode, false)
+  await dockerClient.api('auth/login', 'POST', {})
+  await dockerClient.me()
+  assert.equal(seenDocker[0].href, 'http://localhost:8080/api/auth/login')
+  assert.equal(seenDocker[1].href, 'http://localhost:8080/api/auth/me')
+  assert.equal(seenDocker[1].auth, 'Bearer old')
+  assert.equal(seenDocker[1].credentials, 'omit')
+
+  const staticClient = browser(async () => Response.json([]), 5500, 'flask')
+  assert.equal(staticClient.configured, 'http://127.0.0.1:5000/api/')
+  assert.equal(staticClient.base.href, 'http://127.0.0.1:5000/api/')
+})
+
 test('Registration never saves a session, even if the server returns tokens', async () => {
   for (const data of [{confirmation_required: true}, session]) {
     const client = browser(async () => Response.json(data, {status: 201}))

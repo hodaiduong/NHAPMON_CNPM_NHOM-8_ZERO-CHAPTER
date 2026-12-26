@@ -5,9 +5,12 @@ window.zcSession = (() => {
     ? document.querySelector('meta[name="zc-api"]')?.getAttribute('content')
     : null
   const mode = window.zcBackendMode || metaMode || 'flask'
-  // Dùng Flask cục bộ khi chạy frontend trên localhost (trừ khi chủ động dùng D1 cùng origin).
+  // Chỉ gọi trực tiếp Flask cục bộ (127.0.0.1:5000) khi mở bằng máy chủ tệp tĩnh không có reverse proxy
+  // (http.server / Live Server ở cổng 5500-5502). Khi chạy qua Docker Nginx (8080/...) hoặc Worker/production,
+  // luôn gọi '/api/' cùng origin để đi qua reverse proxy mà không phụ thuộc cổng 5000 trên máy host.
   const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
-  const configured = isLocal && mode !== 'd1'
+  const isStaticDevPort = ['5500', '5501', '5502'].includes(location.port)
+  const configured = isLocal && isStaticDevPort && mode !== 'd1'
     ? 'http://127.0.0.1:5000/api/'
     : '/api/'
   const base = new URL(configured, location.href)
