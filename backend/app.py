@@ -22,9 +22,14 @@ from routes.reading import reading
 app = Flask(__name__)
 app.extensions["supabase"] = get_supabase()
 
-origins = [origin.strip() for origin in os.getenv(
-    "FRONTEND_URL", "http://localhost:5500,http://127.0.0.1:5500"
-).split(",") if origin.strip()]
+origins = list(dict.fromkeys(
+    origin.strip()
+    for origin in os.getenv(
+        "FRONTEND_URL",
+        "http://localhost:8080,http://127.0.0.1:8080,http://localhost:5500,http://127.0.0.1:5500,http://localhost:5501,http://127.0.0.1:5501",
+    ).split(",")
+    if origin.strip()
+))
 CORS(app, resources={r"/api/*": {"origins": origins}})
 
 for blueprint in (health_bp, auth_bp, reading, favorites_bp, history_bp, admin_bp, comments_bp):

@@ -1,7 +1,7 @@
 # Dockerfile — đóng gói Backend Flask của ZeroChapter
-# Image gốc: python:3.9-slim (khớp với Python 3.9.11 mà nhóm đang dùng)
+# Image gốc: python:3.12-slim (tương thích đầy đủ với supabase >= 2.34.3 PKCE và Render production)
 
-FROM python:3.9-slim
+FROM python:3.12-slim
 
 # Biến môi trường mặc định trong container
 ENV PYTHONDONTWRITEBYTECODE=1 \

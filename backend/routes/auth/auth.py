@@ -5,8 +5,10 @@ from urllib.parse import urljoin
 from flask import Blueprint, g, jsonify, request
 from httpx import HTTPError
 from postgrest.exceptions import APIError
+import supabase_auth
 from supabase_auth.constants import STORAGE_KEY
 from supabase_auth.errors import AuthApiError, AuthError
+from supabase_auth.helpers import generate_pkce_challenge, generate_pkce_verifier
 
 from database.supabase_client import create_supabase_client
 from routes.auth.middleware import account_with_reason, error, require_auth
@@ -176,12 +178,29 @@ def forgot_password():
     client = create_supabase_client()
     login_url = os.getenv("SIGNUP_REDIRECT_URL", "").strip() or "http://localhost:5500/login/login.html"
     redirect = urljoin(login_url, "forgot-password.html")
-    client.auth.reset_password_for_email(email, {"redirect_to": redirect})
-    # Each request uses a fresh SDK client. Return only this request's PKCE verifier.
-    stored = client.options.storage.get_item(f"{STORAGE_KEY}-code-verifier") or ""
-    verifier, _, kind = stored.partition("/")
-    if not verifier or kind != "PASSWORD_RECOVERY":
-        return error("Không thể khởi tạo yêu cầu khôi phục.", 503)
+    sdk_ver = tuple(int(p) for p in supabase_auth.__version__.split(".")[:2] if p.isdigit())
+    if sdk_ver >= (2, 34):
+        client.auth.reset_password_for_email(email, {"redirect_to": redirect})
+        # Each request uses a fresh SDK client. Return only this request's PKCE verifier.
+        stored = client.options.storage.get_item(f"{STORAGE_KEY}-code-verifier") or ""
+        verifier, _, kind = stored.partition("/")
+        if not verifier or kind != "PASSWORD_RECOVERY":
+            return error("Không thể khởi tạo yêu cầu khôi phục.", 503)
+    else:
+        # Tương thích ngược cho supabase-auth 2.33.x trên Python <3.11 (chưa tự gắn PKCE khi recover).
+        verifier = generate_pkce_verifier()
+        challenge = generate_pkce_challenge(verifier)
+        client.auth._request(
+            "POST",
+            "recover",
+            body={
+                "email": email,
+                "code_challenge": challenge,
+                "code_challenge_method": "plain" if verifier == challenge else "s256",
+                "gotrue_meta_security": {"captcha_token": None},
+            },
+            redirect_to=redirect,
+        )
     return jsonify(status="success", verifier=verifier), 202
 
 

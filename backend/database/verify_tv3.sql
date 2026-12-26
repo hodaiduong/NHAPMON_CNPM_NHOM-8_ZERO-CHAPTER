@@ -5,7 +5,8 @@ declare
   t text;
 begin
   foreach t in array array['profiles','authors','genres','stories','chapters',
-    'chapter_pages','story_authors','story_genres','favorites','reading_history','admin_activity_logs']
+    'chapter_pages','story_authors','story_genres','favorites','reading_history',
+    'admin_activity_logs','comments']
   loop
     if not exists (select from pg_tables where schemaname = 'public' and tablename = t and rowsecurity) then
       raise exception 'Thiếu bảng hoặc chưa bật RLS: %', t;
@@ -27,10 +28,11 @@ select exists(select from public.stories) as co_truyen,
        exists(select from public.chapters) as co_chuong,
        exists(select from public.chapter_pages) as co_trang,
        exists(select from public.story_authors) as co_tac_gia,
-       exists(select from public.story_genres) as co_the_loai;
+       exists(select from public.story_genres) as co_the_loai,
+       exists(select from public.comments) as co_binh_luan;
 reset role;
 set local role authenticated;
-select id, display_name, role, account_status from public.profiles limit 0;
+select id, display_name, role, account_status, reading_taste from public.profiles limit 0;
 select user_id, story_id, last_chapter_id, last_page_number, last_read_at
 from public.reading_history limit 0;
 rollback;
