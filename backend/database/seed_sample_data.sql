@@ -225,7 +225,7 @@ FROM (
         ('hai-dua-tre', 'haiduatre.png'),
         ('truyen-kieu', 'truyenkieu.png'),
         ('luc-van-tien', 'lucvantien.png'),
-        ('tay-du-ky', 'tayduki.png'),
+        ('tay-du-ky', 'tayduki.jpg'),
         ('tam-quoc-dien-nghia', 'tamquocdiennghia.png'),
         ('thuy-hu', 'thuyhu.png'),
         ('hong-lau-mong', 'honglaumong.png'),

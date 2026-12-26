@@ -70,13 +70,22 @@ function card(book){
     const image=new Image()
     image.loading='lazy'
     image.alt=''
-    image.style.cssText='width:100%;height:100%;position:absolute;inset:0;object-fit:cover;border-radius:inherit'
-    image.onload=()=>{cover.style.filter='none'}
-    image.onerror=()=>image.remove()
+    image.style.cssText='width:100%;height:100%;position:absolute;inset:0;object-fit:cover;border-radius:inherit;opacity:0;transition:opacity .2s'
+    const reveal=()=>{
+     cover.style.filter='none'
+     cover.firstChild.hidden=true
+     image.style.opacity='1'
+    }
+    image.onload=reveal
+    image.onerror=()=>{
+     cover.firstChild.hidden=false
+     image.remove()
+    }
     cover.style.position='relative'
     cover.style.overflow='hidden'
     cover.append(image)
     image.src=url.href
+    if(image.complete&&image.naturalWidth>0)reveal()
    }
   }catch{/* Giữ bìa mặc định nếu URL sai. */}
  }
@@ -632,6 +641,24 @@ async function start(){
  renderShelf()
  restoreView()
 }
+window.addEventListener('zc:auth-change',async()=>{
+ if(preview)return
+ try{
+  await loadAccount()
+ }catch{
+  account=null
+  sessionKnown=false
+ }
+ $('#user-menu').hidden=true
+ $('#account-link').removeAttribute('aria-expanded')
+ $('#account-link').removeAttribute('aria-controls')
+ bindAccount()
+ if(catalogLoaded){
+  await loadPersonalLibrary()
+  renderShelf()
+  draw()
+ }
+})
 window.addEventListener('pageshow',e=>{
  if(!e.persisted)return
  viewReady=false

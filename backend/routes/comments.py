@@ -216,7 +216,9 @@ def update_comment(comment_id):
     comment = _get_comment(comment_id)
     if not comment:
         return error("Không tìm thấy bình luận.", 404)
-    if comment.get("user_id") != g.current_user.id:
+    owner_id = str(comment.get("user_id") or "").strip()
+    caller_id = str(g.current_user.id or "").strip()
+    if not caller_id or owner_id != caller_id:
         return error("Bạn chỉ có thể sửa bình luận của chính mình.", 403)
 
     data = request.get_json(silent=True)
@@ -226,7 +228,7 @@ def update_comment(comment_id):
 
     rows = (g.client.table("comments")
             .update({"content": content, "updated_at": datetime.now(timezone.utc).isoformat()})
-            .eq("id", comment_id).execute().data or [])
+            .eq("id", comment_id).eq("user_id", caller_id).execute().data or [])
     if not rows:
         return error("Không cập nhật được bình luận.", 503)
     saved = _get_comment(comment_id) or rows[0]
@@ -239,9 +241,14 @@ def delete_comment(comment_id):
     comment = _get_comment(comment_id)
     if not comment:
         return error("Không tìm thấy bình luận.", 404)
+    owner_id = str(comment.get("user_id") or "").strip()
+    caller_id = str(g.current_user.id or "").strip()
     is_admin = g.account.get("role") == "admin"
-    if comment.get("user_id") != g.current_user.id and not is_admin:
-        return error("Bạn chỉ có thể xóa bình luận của chính mình.", 403)
+    if not caller_id or (owner_id != caller_id and not is_admin):
+        return error("Chỉ người đăng hoặc Admin mới được xóa bình luận này.", 403)
 
-    g.client.table("comments").delete().eq("id", comment_id).execute()
+    deleted = (g.client.table("comments").delete()
+               .eq("id", comment_id).execute().data)
+    if not deleted:
+        return error("Chỉ người đăng hoặc Admin mới được xóa bình luận này.", 403)
     return "", 204

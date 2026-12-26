@@ -413,6 +413,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         cover.setAttribute("aria-hidden", "true");
         const storyTitle = String(item.title || "Truyện").trim() || "Truyện";
         cover.textContent = Array.from(storyTitle)[0] || "📖";
+        if (typeof item.cover === "string" && item.cover.trim()) {
+          try {
+            const coverUrl = new URL(item.cover.trim(), location.href);
+            if (["http:", "https:"].includes(coverUrl.protocol)) {
+              const img = new Image();
+              img.loading = "lazy";
+              img.alt = "";
+              img.style.cssText = "width:100%;height:100%;position:absolute;inset:0;object-fit:cover;border-radius:inherit";
+              img.onerror = () => img.remove();
+              cover.append(img);
+              img.src = coverUrl.href;
+            }
+          } catch { /* Giữ bìa chữ cái mặc định */ }
+        }
         const info = document.createElement("div");
         const title = document.createElement("strong");
         title.textContent = storyTitle;

@@ -51,7 +51,7 @@ class Query:
                 for r in found:
                     story = next((x for x in self.db.tables["stories"] if x["id"] == r["story_id"]), {})
                     chapter = next((x for x in self.db.tables["chapters"] if x["id"] == r["last_chapter_id"]), {})
-                    r["stories"] = {"title": story.get("title")}
+                    r["stories"] = {"title": story.get("title"), "cover_path": story.get("cover_path")}
                     r["chapters"] = {"chapter_number": chapter.get("chapter_number")}
             if self.sort:
                 found.sort(key=lambda x: x.get(self.sort[0]) or "", reverse=self.sort[1])
@@ -81,7 +81,7 @@ class FakeSupabase:
         self.tables = {
             "favorites": [], "reading_history": [],
             "stories": [
-                {"id": 101, "title": "Published", "visibility": "published"},
+                {"id": 101, "title": "Published", "visibility": "published", "cover_path": "sodo.png"},
                 {"id": 102, "title": "Draft", "visibility": "draft"},
                 {"id": 103, "title": "Second", "visibility": "published"},
             ],

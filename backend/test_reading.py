@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 with patch.dict(os.environ, SUPABASE_URL="https://example.supabase.co", SUPABASE_KEY="test"):
     from flask import Flask
-    from routes.reading import reading
+    from routes.reading import asset, reading
 
 
 class ReaderTest(unittest.TestCase):
@@ -62,6 +62,15 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual(len(response.json["items"]), 2)
         self.assertEqual(response.json["items"][1]["page_type"], "image")
         pages.eq.assert_any_call("chapter_id", 8)
+
+    def test_asset_resolves_default_story_covers_bucket_and_aliases(self):
+        with patch.dict(os.environ, {"SUPABASE_PUBLIC_BUCKET": ""}, clear=False):
+            self.assertIsNone(asset(None))
+            self.assertIsNone(asset("   "))
+            self.assertEqual(asset("https://cdn.example.com/a.jpg"), "https://cdn.example.com/a.jpg")
+            self.assertTrue(asset("sodo.png").endswith("/storage/v1/object/public/story-covers/sodo.png"))
+            self.assertTrue(asset("story-covers/sodo.png").endswith("/storage/v1/object/public/story-covers/sodo.png"))
+            self.assertTrue(asset("tayduki.png").endswith("/storage/v1/object/public/story-covers/tayduki.jpg"))
 
 
 if __name__ == "__main__":

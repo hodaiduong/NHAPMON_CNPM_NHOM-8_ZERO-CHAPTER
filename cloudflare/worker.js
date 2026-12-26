@@ -26,8 +26,189 @@ function json(value, status = 200) {
     : Response.json(value, { status, headers })
 }
 
+const COVER_ALIASES = { 'tayduki.png': 'tayduki.jpg' }
+let coverMapCache = { expires: 0, map: null }
+
+function resolveCoverUrl(rawPath, env) {
+  if (typeof rawPath !== 'string') return null
+  const trimmed = rawPath.trim()
+  if (!trimmed) return null
+  if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) return trimmed
+  const baseUrl = String(env?.SUPABASE_URL || '').trim().replace(/\/+$/, '')
+  if (!baseUrl) return null
+  const bucket = String(env?.SUPABASE_PUBLIC_BUCKET || '').trim() || 'story-covers'
+  let clean = trimmed.replace(/^\/+/, '')
+  const publicPrefix = 'storage/v1/object/public/' + bucket + '/'
+  if (clean.startsWith(publicPrefix)) clean = clean.slice(publicPrefix.length)
+  else if (clean.startsWith(bucket + '/')) clean = clean.slice(bucket.length + 1)
+  clean = COVER_ALIASES[clean] || clean
+  if (!clean) return null
+  const encodedPath = clean.split('/').map(encodeURIComponent).join('/')
+  return `${baseUrl}/storage/v1/object/public/${encodeURIComponent(bucket)}/${encodedPath}`
+}
+
+async function getStoryCoverMap(env) {
+  const now = Date.now()
+  if (coverMapCache.map && coverMapCache.expires > now) return coverMapCache.map
+  const baseUrl = String(env?.SUPABASE_URL || '').trim().replace(/\/+$/, '')
+  const apiKey = String(env?.SUPABASE_PUBLISHABLE_KEY || '').trim()
+  if (!baseUrl || !apiKey) return null
+  const res = await fetch(`${baseUrl}/rest/v1/stories?select=id,cover_path`, {
+    headers: { apikey: apiKey, Accept: 'application/json' },
+    signal: AbortSignal.timeout(5000)
+  })
+  if (!res.ok) return null
+  const rows = await res.json()
+  if (!Array.isArray(rows)) return null
+  const map = new Map()
+  for (const row of rows) {
+    const url = resolveCoverUrl(row?.cover_path, env)
+    if (row?.id != null && url) map.set(Number(row.id), url)
+  }
+  coverMapCache = { expires: now + 30000, map }
+  return map
+}
+
+function needsCoverEnrichment(method, path) {
+  if (method === 'GET') {
+    return (
+      path === '/api/stories' ||
+      path === '/api/stories/search' ||
+      /^\/api\/stories\/(genre\/\d+|\d+)$/.test(path) ||
+      path === '/api/history' ||
+      path === '/api/admin/stories'
+    )
+  }
+  return (method === 'POST' || method === 'PUT') && /^\/api\/admin\/stories(\/\d+)?$/.test(path)
+}
+
+async function enrichCoversIfMissing(response, method, path, env) {
+  if (response.status !== 200 && response.status !== 201) return response
+  if (!needsCoverEnrichment(method, path)) return response
+  try {
+    const data = await response.clone().json()
+    const items = Array.isArray(data)
+      ? data
+      : data && typeof data === 'object'
+        ? [data.story && typeof data.story === 'object' ? data.story : data]
+        : []
+    if (!items.length) return response
+    let changed = false
+    let needMap = false
+    for (const item of items) {
+      if (!item || typeof item !== 'object' || item.cover) continue
+      if (typeof item.cover_path === 'string' && item.cover_path.trim()) {
+        const resolved = resolveCoverUrl(item.cover_path, env)
+        if (resolved) {
+          item.cover = resolved
+          changed = true
+        }
+      } else if (item.id != null || item.storyId != null) {
+        needMap = true
+      }
+    }
+    if (needMap) {
+      const map = await getStoryCoverMap(env)
+      if (map) {
+        for (const item of items) {
+          if (!item || typeof item !== 'object' || item.cover) continue
+          const sid = Number(item.storyId ?? item.id)
+          const resolved = map.get(sid)
+          if (resolved) {
+            item.cover = resolved
+            changed = true
+          }
+        }
+      }
+    }
+    if (!changed) return response
+    const headers = new Headers(response.headers)
+    headers.set('Content-Type', 'application/json')
+    return new Response(JSON.stringify(data), { status: response.status, headers })
+  } catch {
+    return response
+  }
+}
+
+async function enforceCommentMutationAuth(req, path, env) {
+  const match = /^\/api\/comments\/(\d+)$/.exec(path)
+  if (!match || (req.method !== 'PUT' && req.method !== 'DELETE')) return null
+  const baseUrl = String(env?.SUPABASE_URL || '').trim().replace(/\/+$/, '')
+  const apiKey = String(env?.SUPABASE_PUBLISHABLE_KEY || '').trim()
+  if (!baseUrl || !apiKey) return null
+
+  const authHeader = req.headers.get('Authorization') || ''
+  const [scheme, rawToken] = authHeader.split(' ')
+  const token = (rawToken || '').trim()
+  if (!scheme || scheme.toLowerCase() !== 'bearer' || !token) {
+    return json({ error: 401, status: 'error', message: 'Bạn chưa đăng nhập.' }, 401)
+  }
+
+  try {
+    const userRes = await fetch(`${baseUrl}/auth/v1/user`, {
+      headers: { apikey: apiKey, Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(8000)
+    })
+    if (userRes.status === 401 || userRes.status === 403 || userRes.status === 400) {
+      return json({ error: 401, status: 'error', message: 'Phiên không hợp lệ hoặc đã hết hạn.' }, 401)
+    }
+    if (!userRes.ok) return null
+    const caller = await userRes.json()
+    const callerId = String(caller?.id || '').trim()
+    if (!callerId) {
+      return json({ error: 401, status: 'error', message: 'Phiên không hợp lệ hoặc đã hết hạn.' }, 401)
+    }
+
+    const commentId = match[1]
+    const commentRes = await fetch(
+      `${baseUrl}/rest/v1/comments?select=id,user_id&id=eq.${encodeURIComponent(commentId)}&limit=1`,
+      {
+        headers: { apikey: apiKey, Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        signal: AbortSignal.timeout(8000)
+      }
+    )
+    if (!commentRes.ok) return null
+    const comments = await commentRes.json()
+    if (!Array.isArray(comments) || !comments.length) {
+      return json({ error: 404, status: 'error', message: 'Không tìm thấy bình luận.' }, 404)
+    }
+    const ownerId = String(comments[0]?.user_id || '').trim()
+
+    if (req.method === 'PUT') {
+      if (ownerId !== callerId) {
+        return json({ error: 403, status: 'error', message: 'Bạn chỉ có thể sửa bình luận của chính mình.' }, 403)
+      }
+      return null
+    }
+
+    // DELETE: chỉ chủ bình luận hoặc tài khoản có role === 'admin' đang active mới được xóa.
+    if (ownerId === callerId) return null
+
+    const profRes = await fetch(
+      `${baseUrl}/rest/v1/profiles?select=role,account_status&id=eq.${encodeURIComponent(callerId)}&limit=1`,
+      {
+        headers: { apikey: apiKey, Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        signal: AbortSignal.timeout(8000)
+      }
+    )
+    if (!profRes.ok) {
+      return json({ error: 403, status: 'error', message: 'Chỉ người đăng hoặc Admin mới được xóa bình luận này.' }, 403)
+    }
+    const profiles = await profRes.json()
+    const prof = Array.isArray(profiles) ? profiles[0] : null
+    if (!prof || prof.account_status !== 'active' || prof.role !== 'admin') {
+      return json({ error: 403, status: 'error', message: 'Chỉ người đăng hoặc Admin mới được xóa bình luận này.' }, 403)
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
 // Proxy /api/* to the Flask backend deployed on Render via env.FLASK_ORIGIN.
-async function forwardApi(req, url, origin) {
+async function forwardApi(req, url, origin, env) {
+  const denied = await enforceCommentMutationAuth(req, url.pathname, env)
+  if (denied) return denied
   let upstream
   try {
     upstream = new URL(String(origin || '').trim())
@@ -104,10 +285,11 @@ async function forwardApi(req, url, origin) {
 
     const responseHeaders = { 'Cache-Control': 'no-store' }
     if (result.status !== 204) responseHeaders['Content-Type'] = type || 'application/json'
-    return new Response(result.status === 204 ? null : result.body, {
+    const proxied = new Response(result.status === 204 ? null : result.body, {
       status: result.status,
       headers: responseHeaders
     })
+    return enrichCoversIfMissing(proxied, req.method, url.pathname, env)
   } catch (err) {
     const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError'
     return json(
@@ -165,9 +347,9 @@ async function handle(req,env,ctx) {
       const publicList = req.method === 'GET' && !url.search &&
         (path === '/api/stories' || path === '/api/genres') &&
         !req.headers.has('Authorization')
-      if (!publicList) return forwardApi(req, url, env.FLASK_ORIGIN)
+      if (!publicList) return forwardApi(req, url, env.FLASK_ORIGIN, env)
       // forwardApi never forwards cookies. Only cache anonymous catalog arrays.
-      const key = new Request(url.origin + path + '?catalog=' + encodeURIComponent(env.FLASK_ORIGIN))
+      const key = new Request(url.origin + path + '?catalog=v3:' + encodeURIComponent(env.FLASK_ORIGIN))
       let hit
       try { hit = await caches.default.match(key) } catch { /* Cache optional */ }
       if (hit) {
@@ -179,13 +361,14 @@ async function handle(req,env,ctx) {
           }
         })
       }
-      const result = await forwardApi(req, url, env.FLASK_ORIGIN)
+      const result = await forwardApi(req, url, env.FLASK_ORIGIN, env)
       if (result.status === 200 && ctx?.waitUntil) {
         result.headers.set('X-Catalog-Cache', 'MISS')
         const copy = result.clone()
         ctx.waitUntil((async () => {
           const data = await copy.json()
           if (!Array.isArray(data)) return
+          if (path === '/api/stories' && data.length > 1 && data.filter(b => b?.cover).length <= 1) return
           await caches.default.put(key, new Response(JSON.stringify(data), {
             headers: {
               'Content-Type': 'application/json',
