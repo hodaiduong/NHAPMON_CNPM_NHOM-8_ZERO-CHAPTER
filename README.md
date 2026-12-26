@@ -129,15 +129,15 @@ Thông tin tài khoản demo được cung cấp riêng cho giảng viên. Khôn
 
 ## Thành viên
 
-| GitHub | Email commit | Vai trò | 
-| --- | --- | --- |
-| NguyenDangKhanh-Lang | kurumiftchloe@gmail.com | Nhóm viên / Developer — cơ sở dữ liệu |
-| hosyhieu | hosyhieu22022007@gmail.com | Nhóm Viên — tích hợp backend và triển khai |
-| hai20007 | daoh27706@gmail.com | Nhóm Viên — quản trị nội dung |
-| pnam432007-beep | pnam432007@gmail.com | Nhóm Viên — API yêu thích và lịch sử đọc |
-| nhile08 | nhile24cp@gmail.com | Nhóm Viên — chi tiết truyện, chương và trình đọc |
-| thongdocthan404 | thongviptom1@gmail.com | Nhóm Viên — xác thực và tài khoản |
-| hodaiduong & daiho007 | hoduong122007@gmail.com | Nhóm Trưởng — trang chủ, tích hợp giao diện và hỗ trợ triển khai |
+Mã SV | Họ Và Tên | GitHub | Email commit | Vai trò | 
+
+| 25S1020053 | Nguyễn Đăng Khánh | NguyenDangKhanh-Lang | kurumiftchloe@gmail.com | thành viên  — cơ sở dữ liệu |
+| 25S1020036 | Hồ Sỹ Hiếu | hosyhieu | hosyhieu22022007@gmail.com | thành viên — tích hợp backend và triển khai |
+| 25S1020028 | Đào Hoàng Hải | hai20007 | daoh27706@gmail.com | thành viên — quản trị nội dung |
+| 25S1020072 | Nguyễn Phương Nam | pnam432007-beep | pnam432007@gmail.com | thành viên — API yêu thích và lịch sử đọc, kiểm thử |
+| 25S1020075 | Lê Thị Nhi | nhile08 | nhile24cp@gmail.com | thành viên — chi tiết truyện, chương và trình đọc |
+| 25S1020104 | Nguyễn Đắc Thông | thongdocthan404 | thongviptom1@gmail.com | thành viên — xác thực và tài khoản |
+| 25S1020022 | Hồ Đại Dương | hodaiduong & daiho007 | hoduong122007@gmail.com | Nhóm Trưởng — trang chủ, tích hợp giao diện và hỗ trợ triển khai |
 
 
 
