@@ -32,14 +32,15 @@
 3. Tạo cơ sở dữ liệu: Không cần
   
 4. Chạy chương trình: [
-                      git clone https://github.com/hodaiduong/NHAPMON_CNPM_NHOM-8_ZERO-CHAPTER.git
-                      cd NHAPMON_CNPM_NHOM-8_ZERO-CHAPTER
-                      docker compose up --build
-                      ]
+   git clone https://github.com/hodaiduong/NHAPMON_CNPM_NHOM-8_ZERO-CHAPTER.git
+
+   cd NHAPMON_CNPM_NHOM-8_ZERO-CHAPTER
+
+   docker compose up --build ]
  Giao diện Web (Frontend): http://localhost:8080
  Website triển khai trực tuyến: https://iamduonq.id.vn
 
-5. Tài khoản dùng thử
+6. Tài khoản dùng thử
 
 | **Thành phần** | **Công nghệ** | **Mục đích** |
 | -------------- | ------------- | ------------ |
