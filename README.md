@@ -124,18 +124,6 @@ Tài liệu API: [API.md](API.md). Hướng dẫn xác thực: [backend/TV3.md](
 └── backend/tests/     # pytest
 ```
 
-### Cách chạy cục bộ (local)
-
-```bash
-# 1. Backend Flask (từ thư mục backend)
-cd backend
-venv\Scripts\python.exe app.py        # Windows
-# Kiểm tra: http://127.0.0.1:5000/api/health
-
-# 2. Frontend tĩnh (từ thư mục gốc, terminal thứ 2)
-python -m http.server 5500 --directory frontend
-# Mở: http://localhost:5500/giaodien/index.html
-```
 
 ### 🐳 Chạy bằng Docker (dễ nhất — không cần cài Python)
 
@@ -179,31 +167,7 @@ Chi tiết đầy đủ (dừng, khởi động lại, xem log, xử lý lỗi) 
 - Giao diện quản trị dành cho Admin.
 - Mã nguồn và tài liệu dự án được lưu trữ trên GitHub.
 
-### Cấu trúc dự án
 
-```text
-.
-├── frontend/
-│   ├── index.html          # Điều hướng tới trang chủ
-│   ├── giaodien/           # Trang chủ và danh sách truyện
-│   ├── chitiettruyen/      # Trình đọc truyện
-│   ├── login/              # Xác thực tài khoản
-│   ├── trang-ca-nhan/      # Hồ sơ và thư viện cá nhân
-│   └── admin/              # Giao diện quản trị
-├── backend/
-│   ├── app.py              # Khởi tạo Flask và đăng ký blueprint
-│   ├── routes/             # Các API nghiệp vụ
-│   ├── database/           # Kết nối và script cơ sở dữ liệu
-│   ├── tests/              # Kiểm thử pytest
-│   ├── requirements.txt
-│   └── Dockerfile
-├── supabase/migrations/    # Migration PostgreSQL
-├── cloudflare/             # Worker phục vụ frontend và chuyển tiếp API
-├── docker/nginx.conf       # Cấu hình Nginx và reverse proxy
-├── docker-compose.yml
-├── render.yaml
-└── API.md
-```
 
 ### Minh chứng lịch sử GitHub
 
