@@ -2,113 +2,44 @@
 
 # ZEROCHAPTER_NHOM8_NHAPMON_CNPM
 
-
 # ZEROCHAPTER — NHÓM 8 — NỀN TẢNG ĐỌC TRUYỆN TRỰC TUYẾN
 
 > **Học phần:** Nhập môn Công nghệ Phần mềm  
-> **Giảng viên hướng dẫn:** Trần Văn Long  
+> **Giảng viên hướng dẫn:** Trần Văn Long 
 > **Đơn vị:** Khoa Tin học - Trường Đại học Sư phạm, Đại học Huế
 
 ## Giới thiệu
 
-- **Nhóm:** 8
-- **Đề tài:** Nền tảng đọc truyện trực tuyến ZeroChapter.
-- **Mô tả:** ZeroChapter giúp độc giả tìm kiếm truyện theo tên, tác giả và thể loại, đọc truyện theo chương, lưu truyện yêu thích, theo dõi lịch sử đọc và tương tác qua bình luận. Hệ thống cung cấp giao diện quản trị để quản lý truyện, chương, thể loại, tác giả và tài khoản người dùng.
-- **Công nghệ sử dụng:**
-  - Frontend: HTML5, CSS3, Vanilla JavaScript (ES6+), giao tiếp REST API qua `fetch`.
-  - Backend: Python 3.12, Flask, Flask-Cors, supabase-py, python-dotenv, PyJWT, Gunicorn.
-  - Cơ sở dữ liệu: PostgreSQL 17.12 trên Supabase Cloud; Supabase Auth, Storage và Row Level Security (RLS).
-  - Đóng gói và triển khai: Docker, Docker Compose, Nginx; Cloudflare Workers (frontend) và Render (backend).
-  - Kiểm thử: pytest, unittest, Node.js Test Runner (`node:test`).
-  - Quản lý dự án và mã nguồn: Jira, Git, GitHub.
-- **Link Jira:** [Backlog dự án](https://kurumiftchloe.atlassian.net/jira/software/projects/BDTT/boards/4/backlog)
-- **Link GitHub:** [Repository ZeroChapter](https://github.com/hodaiduong/NHAPMON_CNPM_NHOM-8_ZERO-CHAPTER)
-- **Website triển khai trực tuyến:** [https://iamduonq.id.vn](https://iamduonq.id.vn)
+- Nhóm: 8 
+- Đề tài: Nền tảng đọc truyện trực tiếp
+- Mô tả:  ZeroChapter là nền tảng đọc truyện trực tuyến được xây dựng nhằm mang đến cho người dùng không gian đọc truyện tiện lợi, thân thiện và dễ dàng tiếp cận nhiều thể loại nội dung khác nhau. 
+          Hệ thống cho phép độc giả tìm kiếm truyện, đọc từng chương, lưu truyện yêu thích, theo dõi lịch sử đọc . Đồng thời, ZeroChapter cung cấp các công cụ quản lý nội dung giúp quản trị viên dễ dàng đăng tải, chỉnh sửa và quản lý truyện.
+
+-  **Công nghệ:
+   Ngôn ngữ lập trình: Python, JavaScript (ES6+), HTML5, CSS3, SQL.
+   Frontend: HTML5, CSS3, Vanilla JavaScript (giao tiếp RESTful API qua `fetch`).
+   Backend: Python Flask (`Flask-Cors`, `supabase-py`, `python-dotenv`), chạy production bằng Gunicorn.
+   Cơ sở dữ liệu & Xác thực: **PostgreSQL trên **Supabase** (tích hợp **Supabase Auth** quản lý tài khoản JWT/PKCE, Row Level Security - RLS phân quyền dữ liệu, và Superbase Storage lưu trữ ảnh bìa).
+   Đóng gói & Triển khai: Docker, Docker Compose, Nginx (Web server & Reverse Proxy); triển khai trực tuyến trên Cloudflare Workers (Frontend) và Render (Backend).
+   Kiểm thử & Quản lý mã nguồn: `pytest`, `unittest`, Node.js Test Runner (`node:test`), Git & GitHub.
+- Link Jira: https://kurumiftchloe.atlassian.net/jira/software/projects/BDTT/boards/4/backlog
+- Link Github :https://github.com/hodaiduong/NHAPMON_CNPM_NHOM-8_ZERO-CHAPTER
 
 ## Cài đặt và chạy
 
-### 1. Yêu cầu
+1. Yêu cầu: [Docker Desktop >= 24.0 (có sẵn Docker Compose), kết nối Internet; Hệ quản trị CSDL: PostgreSQL 17 trên nền tảng Supabase Cloud.
+2. Cài thư viện: Không cần
+3. Tạo cơ sở dữ liệu: Không cần
+  
+4. Chạy chương trình: [
+                      git clone https://github.com/hodaiduong/NHAPMON_CNPM_NHOM-8_ZERO-CHAPTER.git
+                      cd NHAPMON_CNPM_NHOM-8_ZERO-CHAPTER
+                      docker compose up --build
+                      ]
+ Giao diện Web (Frontend): http://localhost:8080
+ Website triển khai trực tuyến: https://iamduonq.id.vn
 
-- Git để tải mã nguồn.
-- Docker Desktop hoặc Docker Engine có Docker Compose v2.24.0 trở lên (cần hỗ trợ `env_file.required`).
-- Kết nối Internet để tải Docker image, cài thư viện và kết nối Supabase.
-- Hệ quản trị cơ sở dữ liệu: PostgreSQL 17 trên Supabase Cloud. Không cần cài PostgreSQL trên máy cá nhân.
-- Python 3.12 và Node.js 22 LTS nếu muốn chạy các bộ kiểm thử ngoài Docker. Không bắt buộc cài hai môi trường này trên máy host khi chỉ chạy ứng dụng bằng Docker.
-
-Kiểm tra môi trường:
-
-```bash
-git --version
-docker --version
-docker compose version
-```
-
-### 2. Cài thư viện
-
-Không cần cài thủ công khi dùng Docker. Trong quá trình build, `backend/Dockerfile` tự cài các thư viện trong [backend/requirements.txt](backend/requirements.txt). Nginx phục vụ trực tiếp HTML, CSS và JavaScript của frontend.
-
-### 3. Tạo cơ sở dữ liệu
-
-Không cần tạo cơ sở dữ liệu mới để chạy bản demo sử dụng Supabase Cloud của nhóm. Docker Compose nạp cấu hình publishable từ [backend/.env.example](backend/.env.example); nếu có `backend/.env`, các giá trị trong file đó được dùng để ghi đè cấu hình mẫu.
-
-Các script cơ sở dữ liệu:
-
-- [supabase/migrations/](supabase/migrations/): schema ban đầu và các bản migration theo thứ tự thời gian.
-- [backend/database/schema.sql](backend/database/schema.sql): tài liệu/script schema.
-- [backend/database/verify_tv3.sql](backend/database/verify_tv3.sql): kiểm tra cấu trúc và quyền đọc liên quan đến tài khoản.
-
-**Không chạy lại schema hoặc migration trên cơ sở dữ liệu đang vận hành.** Khi khởi tạo một dự án Supabase mới, cần áp dụng các migration theo thứ tự và cấu hình Auth, Storage, dữ liệu mẫu, URL chuyển hướng phù hợp với dự án mới. Không đưa khóa `service_role`, secret key hoặc file `.env` cá nhân lên GitHub.
-
-### 4. Chạy chương trình
-
-Khởi động Docker Desktop (hoặc Docker Engine), mở Terminal/Git Bash và thực hiện:
-
-```bash
-git clone https://github.com/hodaiduong/NHAPMON_CNPM_NHOM-8_ZERO-CHAPTER.git
-cd NHAPMON_CNPM_NHOM-8_ZERO-CHAPTER
-docker compose up --build
-```
-
-Mở trình duyệt sau khi container backend và frontend đã khởi động:
-
-
-| Thành phần | Địa chỉ |
-| --- | --- |
-| Trang chủ cục bộ | <http://localhost:8080> |
-| Trang chủ (đường dẫn trực tiếp) | <http://localhost:8080/giaodien/index.html> |
-| Trang đăng nhập | <http://localhost:8080/login/login.html> |
-| Trang quản trị | <http://localhost:8080/admin/admin.html> |
-| API kiểm tra tiến trình backend | <http://localhost:8080/api/live> |
-| API kiểm tra kết nối cơ sở dữ liệu | <http://localhost:8080/api/health> |
-| Website trực tuyến | <https://iamduonq.id.vn> |
-
-
-
-Kiểm tra trạng thái container:
-
-```bash
-docker compose ps
-docker compose logs backend
-```
-
-Nếu cổng 8080 bị chiếm, có thể đổi cổng bằng biến `FRONTEND_PORT` trong Git Bash:
-
-```bash
-FRONTEND_PORT=8081 docker compose up --build
-```
-
-Mở <http://localhost:8081>. Các luồng xác thực qua email cần URL chuyển hướng tương ứng được Supabase cho phép.
-
-Dừng chương trình:
-
-```bash
-docker compose down
-```
-
-Lệnh này không xóa dữ liệu Supabase Cloud.
-
-
-### 5. Tài khoản dùng thử
+5. Tài khoản dùng thử
 
 | **Thành phần** | **Công nghệ** | **Mục đích** |
 | -------------- | ------------- | ------------ |
