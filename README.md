@@ -64,7 +64,7 @@ Thông tin tài khoản demo được cung cấp riêng cho giảng viên. Khôn
 ## Thành viên
 
 Mã SV | Họ Và Tên | GitHub | Email commit | Vai trò | 
-
+| ------- | ------- | ------ | ------- | ------------ |
 | 25S1020053 | Nguyễn Đăng Khánh | NguyenDangKhanh-Lang | kurumiftchloe@gmail.com | thành viên  — cơ sở dữ liệu |
 | 25S1020036 | Hồ Sỹ Hiếu | hosyhieu | hosyhieu22022007@gmail.com | thành viên — tích hợp backend và triển khai |
 | 25S1020028 | Đào Hoàng Hải | hai20007 | daoh27706@gmail.com | thành viên — quản trị nội dung |
