@@ -825,10 +825,6 @@ textarea {
         gap: 7px;
     }
 
-    .topbar .brand img {
-        width: 110px;
-    }
-
     .panel {
         padding: 17px;
         border-radius: 13px;
@@ -902,36 +898,6 @@ textarea {
     * {
         scroll-behavior: auto !important;
         transition: none !important;
-    }
-}
-.tv2-logo {
-    display: flex;
-    align-items: center;
-    width: 150px;
-    flex-shrink: 0;
-    margin-right: 8px;
-}
-
-.tv2-logo img {
-    display: block;
-    position: static;
-    width: 100%;
-    height: auto;
-    max-height: none;
-    object-fit: contain;
-    clip-path: none;
-    opacity: 1;
-    visibility: visible;
-}
-
-html[data-theme="cosmic"] .tv2-logo img {
-    filter: invert(1);
-    mix-blend-mode: screen;
-}
-
-@media (max-width: 600px) {
-    .tv2-logo {
-        width: 110px;
     }
 }
 
