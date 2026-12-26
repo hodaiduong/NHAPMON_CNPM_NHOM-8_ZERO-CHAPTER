@@ -23,7 +23,7 @@
    Đóng gói & Triển khai: Docker, Docker Compose, Nginx (Web server & Reverse Proxy); triển khai trực tuyến trên Cloudflare Workers (Frontend) và Render (Backend).
    Kiểm thử & Quản lý mã nguồn: `pytest`, `unittest`, Node.js Test Runner (`node:test`), Git & GitHub.
 - Link Jira: https://kurumiftchloe.atlassian.net/jira/software/projects/BDTT/boards/4/backlog
-- Link Github :https://github.com/hodaiduong/NHAPMON_CNPM_NHOM-8_ZERO-CHAPTER
+- Link Github : https://github.com/hodaiduong/NHAPMON_CNPM_NHOM-8_ZERO-CHAPTER
 
 ## Cài đặt và chạy
 
@@ -38,7 +38,7 @@
 
    docker compose up --build ]
  
- Giao diện Web (Frontend): http://localhost:8080
+ Giao diện Web (Frontend): http://localhost:8080](https://hodaiduong.github.io/NHAPMON_CNPM_NHOM-8_ZERO-CHAPTER/
  
  Website triển khai trực tuyến: https://iamduonq.id.vn
 
